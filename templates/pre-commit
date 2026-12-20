@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+python3 tools/vanguard/vanguard.py format "$REPO_ROOT"
+python3 tools/vanguard/vanguard.py ste100 "$REPO_ROOT"
+python3 tools/vanguard/vanguard.py sysml-verify "$REPO_ROOT"

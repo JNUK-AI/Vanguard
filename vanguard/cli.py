@@ -1,0 +1,151 @@
+"""Unified CLI entry point for Vanguard."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+import sys
+from typing import Any
+
+from .abi import verify_abi_refinement
+from .config import load_config
+from .coverage_check import run_coverage_check
+from .dag_check import run_dag_check
+from .doxygen_check import run_doxygen_check
+from .format_check import run_format_check
+from .hooks import install_pre_commit_hook, load_hook_module
+from .proofs import run_bmc_proofs, run_smt_proofs, run_tla_checks, verify_executed_proofs
+from .sanitizers_check import run_sanitizers_check
+from .ste100_check import run_ste100_check
+from .sysml import validate_sysml_models
+from .toolchain import verify_toolchain_lock
+from .traceability import (
+    audit_requirements_and_traceability,
+    audit_zero_orphan_code,
+    print_traceability_summary,
+    write_traceability_markdown,
+)
+
+
+def _cmd_sysml_verify(args: argparse.Namespace) -> int:
+    config = load_config(args.source_root, args.config)
+    build_dir = args.build_dir.resolve() if args.build_dir else None
+    doxygen_xml = args.doxygen_xml.resolve() if args.doxygen_xml else None
+    if doxygen_xml is None and build_dir is not None:
+        candidate = build_dir / "docs" / "doxygen" / "xml"
+        if candidate.is_dir():
+            doxygen_xml = candidate
+
+    hook_mod = load_hook_module(config)
+    try:
+        tools = verify_toolchain_lock(config)
+        sysml_files = validate_sysml_models(config, tools)
+        abi_counts = verify_abi_refinement(config)
+        requirements, trace_rows = audit_requirements_and_traceability(config, sysml_files)
+        orphan_audit = audit_zero_orphan_code(config, trace_rows, doxygen_xml)
+
+        extra_report: dict[str, Any] = {}
+        if hook_mod is not None:
+            if hasattr(hook_mod, "post_traceability_audit"):
+                hook_mod.post_traceability_audit(config.source_root, trace_rows, orphan_audit)
+            if hasattr(hook_mod, "extra_sysml_audits"):
+                extra = hook_mod.extra_sysml_audits(config.source_root, trace_rows, orphan_audit)
+                if isinstance(extra, dict):
+                    extra_report.update(extra)
+
+        smt_results = run_smt_proofs(config, tools)
+        tla_results = run_tla_checks(config, tools)
+        bmc_results = run_bmc_proofs(config, tools)
+
+        executed_files = {r["file"] for r in (*smt_results, *tla_results, *bmc_results)}
+        verify_executed_proofs(trace_rows, executed_files)
+        counts = print_traceability_summary(trace_rows)
+
+        report: dict[str, Any] = {
+            "status": "PASS",
+            "sysml_files": [str(p.relative_to(config.source_root)) for p in sysml_files],
+            "requirements_count": len(requirements),
+            "status_counts": counts,
+            "abi_refinement": abi_counts,
+            "orphan_code_audit": orphan_audit,
+            **extra_report,
+            "traceability": trace_rows,
+            "smt": smt_results,
+            "tla": tla_results,
+            "bmc": bmc_results,
+        }
+        if build_dir is not None:
+            out_dir = build_dir / "verification"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            report_path = out_dir / "sysml_verify_report.json"
+            matrix_path = out_dir / "traceability_matrix.md"
+            report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+            write_traceability_markdown(matrix_path, trace_rows, counts)
+            print(f"\nWrote verification report to {report_path}")
+            print(f"Wrote traceability matrix to {matrix_path}")
+
+        print("\nsysml_verify passed.")
+        return 0
+    except RuntimeError as exc:
+        print(f"sysml_verify FAILED: {exc}", file=sys.stderr)
+        return 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Construct the Vanguard command-line argument parser."""
+    parser = argparse.ArgumentParser(prog="vanguard", description="Shared SysML v2 formal verification suite")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    def add_common(p: argparse.ArgumentParser, need_build: bool = False) -> None:
+        p.add_argument("source_root", type=pathlib.Path)
+        if need_build:
+            p.add_argument("build_dir", type=pathlib.Path)
+        p.add_argument("--config", type=pathlib.Path, default=None)
+
+    p_sysml = sub.add_parser("sysml-verify", help="Run SysML v2 validation, traceability, ABI, and formal proofs")
+    p_sysml.add_argument("source_root", type=pathlib.Path)
+    p_sysml.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
+    p_sysml.add_argument("--config", type=pathlib.Path, default=None)
+    p_sysml.add_argument("--doxygen-xml", type=pathlib.Path, default=None)
+
+    add_common(sub.add_parser("format", help="Verify WebKit / clang-format style"))
+    add_common(sub.add_parser("doxygen", help="Run Doxygen and verify AST comment coverage"), need_build=True)
+
+    p_ste = sub.add_parser("ste100", help="Check ASD-STE100 style rules")
+    p_ste.add_argument("source_root", type=pathlib.Path)
+    p_ste.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
+    p_ste.add_argument("--config", type=pathlib.Path, default=None)
+
+    add_common(sub.add_parser("coverage", help="Run gcov host test coverage check"), need_build=True)
+    add_common(sub.add_parser("sanitizers", help="Run libFuzzer and ASan/UBSan host tests"), need_build=True)
+    add_common(sub.add_parser("dag", help="Check module DAG and library isolation rules"))
+
+    p_hook = sub.add_parser("install-hooks", help="Install the Git pre-commit hook template")
+    p_hook.add_argument("source_root", type=pathlib.Path)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Dispatch Vanguard CLI subcommands."""
+    args = build_parser().parse_args(argv)
+    if args.command == "sysml-verify":
+        return _cmd_sysml_verify(args)
+    if args.command == "install-hooks":
+        return install_pre_commit_hook(args.source_root)
+
+    config = load_config(args.source_root, args.config)
+    if args.command == "format":
+        return run_format_check(config)
+    if args.command == "doxygen":
+        return run_doxygen_check(config, args.build_dir)
+    if args.command == "ste100":
+        return run_ste100_check(config, args.build_dir)
+    if args.command == "coverage":
+        return run_coverage_check(config, args.build_dir)
+    if args.command == "sanitizers":
+        return run_sanitizers_check(config, args.build_dir)
+    if args.command == "dag":
+        return run_dag_check(config)
+    return 2
