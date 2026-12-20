@@ -122,6 +122,31 @@ class VanguardTests(unittest.TestCase):
             errs = check_library_isolation(root, "lib", ["src/"], ["/src/"], {".hpp"})
             self.assertEqual(len(errs), 1)
 
+    def test_ste100_doxygen_xml_mode_and_diagnostics(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            xml_dir = root / "xml"
+            xml_dir.mkdir()
+            (xml_dir / "class_demo.xml").write_text(
+                "<doxygen><compounddef><briefdescription><para>Check target layout.</para></briefdescription></compounddef></doxygen>",
+                encoding="utf-8",
+            )
+            diag_cpp = root / "Diagnostics.cpp"
+            diag_cpp.write_text('const char* f() { return "Expected semicolon."; }\n', encoding="utf-8")
+            (root / "vanguard.toml").write_text(
+                '[ste100]\nmode = "doxygen_xml"\ndiagnostics_files = ["Diagnostics.cpp"]\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(run_ste100_check(load_config(root), doxygen_xml_dir=xml_dir), 0)
+
+            bad_cpp = root / "BadDiag.cpp"
+            bad_cpp.write_text('const char* f() { return "This should fail properly."; }\n', encoding="utf-8")
+            (root / "vanguard.toml").write_text(
+                '[ste100]\nmode = "doxygen_xml"\ndiagnostics_files = ["BadDiag.cpp"]\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(run_ste100_check(load_config(root), doxygen_xml_dir=xml_dir), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

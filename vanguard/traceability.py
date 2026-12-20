@@ -295,9 +295,17 @@ def audit_zero_orphan_code(
         )
 
     result: dict[str, Any] = {"files_checked": total_files, "orphans": 0}
+    if ratcheted:
+        result["ratcheted_modules"] = sorted(ratcheted)
+        result["dangling_ids"] = 0
     if symbol_checked:
         result["symbols_checked"] = symbol_checked
-    print(f"[PASS] Zero orphan implementation code verified ({total_files} files checked)")
+        print(
+            f"[PASS] Zero orphan implementation code verified ({total_files} files checked, "
+            f"{symbol_checked} symbols traced)"
+        )
+    else:
+        print(f"[PASS] Zero orphan implementation code verified ({total_files} files checked)")
     return result
 
 

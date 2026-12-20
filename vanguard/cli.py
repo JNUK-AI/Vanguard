@@ -42,6 +42,8 @@ def _cmd_sysml_verify(args: argparse.Namespace) -> int:
         tools = verify_toolchain_lock(config)
         sysml_files = validate_sysml_models(config, tools)
         abi_counts = verify_abi_refinement(config)
+        if hook_mod is not None and hasattr(hook_mod, "extra_abi_checks"):
+            hook_mod.extra_abi_checks(config.source_root, abi_counts)
         requirements, trace_rows = audit_requirements_and_traceability(config, sysml_files)
         orphan_audit = audit_zero_orphan_code(config, trace_rows, doxygen_xml)
 
@@ -116,6 +118,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ste.add_argument("source_root", type=pathlib.Path)
     p_ste.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
     p_ste.add_argument("--config", type=pathlib.Path, default=None)
+    p_ste.add_argument("--doxygen-xml", type=pathlib.Path, default=None)
 
     add_common(sub.add_parser("coverage", help="Run gcov host test coverage check"), need_build=True)
     add_common(sub.add_parser("sanitizers", help="Run libFuzzer and ASan/UBSan host tests"), need_build=True)
@@ -141,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "doxygen":
         return run_doxygen_check(config, args.build_dir)
     if args.command == "ste100":
-        return run_ste100_check(config, args.build_dir)
+        return run_ste100_check(config, args.build_dir, args.doxygen_xml)
     if args.command == "coverage":
         return run_coverage_check(config, args.build_dir)
     if args.command == "sanitizers":
