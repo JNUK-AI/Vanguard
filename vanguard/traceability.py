@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import pathlib
 import re
 import sys
@@ -9,13 +10,13 @@ import xml.etree.ElementTree as ET
 from typing import Any
 
 from .config import VanguardConfig
-from .sysml import check_docs_and_wired_defs, check_strict_hygiene, extract_block
+from .sysml import check_docs_and_wired_defs, check_strict_hygiene, extract_block, strip_sysml_comments
 
 REQ_DECL_RE = re.compile(
     r"\brequirement(?:\s+def)?\s+(?:<'([^']+)'>\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\{"
 )
-NORM_REF_RE = re.compile(r"@NormativeRef\s*\{([^}]*)\}", re.DOTALL)
-VERIFY_TRACE_RE = re.compile(r"@VerificationTrace\s*\{([^}]*)\}", re.DOTALL)
+NORM_REF_RE = re.compile(r"@NormativeRef\s*\{")
+VERIFY_TRACE_RE = re.compile(r"@VerificationTrace\s*\{")
 ATTR_ASSIGN_RE = re.compile(
     r"(?:'([A-Za-z_][A-Za-z0-9_]*)'|([A-Za-z_][A-Za-z0-9_]*))\s*=\s*\"([^\"]*)\""
 )
@@ -23,7 +24,10 @@ VALID_TRACE_STATUSES = {"verified", "audited_tcb", "planned"}
 
 
 def parse_attrs(block: str) -> dict[str, str]:
-    """Parse key = \"value\" attribute assignments inside a SysML metadata annotation."""
+    """Parse key = \"value\" attribute assignments inside a SysML metadata annotation.
+
+    @satisfies REQ-VG-003
+    """
     attrs: dict[str, str] = {}
     for match in ATTR_ASSIGN_RE.finditer(block):
         key = match.group(1) or match.group(2)
@@ -35,7 +39,10 @@ def audit_requirements_and_traceability(
     config: VanguardConfig,
     sysml_files: list[pathlib.Path],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Audit @NormativeRef, @VerificationTrace, doc blocks, and wired definitions."""
+    """Audit @NormativeRef, @VerificationTrace, doc blocks, and wired definitions.
+
+    @satisfies REQ-VG-003
+    """
     source_root = config.source_root
     trace_cfg = config.traceability
     sysml_cfg = config.sysml
@@ -53,16 +60,18 @@ def audit_requirements_and_traceability(
     for path in sysml_files:
         rel = str(path.relative_to(source_root))
         text = path.read_text(encoding="utf-8")
+        cleaned = strip_sysml_comments(text)
 
-        for match in REQ_DECL_RE.finditer(text):
+        for match in REQ_DECL_RE.finditer(cleaned):
             req_id = match.group(1) or match.group(2)
             req_name = match.group(2)
-            body = extract_block(text, match.end() - 1)
+            body = extract_block(cleaned, match.end() - 1)
             norm_match = NORM_REF_RE.search(body)
             if not norm_match:
                 errors.append(f"{rel}: requirement '{req_id}' ({req_name}) is missing @NormativeRef")
                 continue
-            attrs = parse_attrs(norm_match.group(1))
+            norm_body = extract_block(body, norm_match.end() - 1)
+            attrs = parse_attrs(norm_body)
             missing = [k for k in norm_fields if not attrs.get(k)]
             if missing:
                 errors.append(f"{rel}: requirement '{req_id}' @NormativeRef missing {missing}")
@@ -76,8 +85,9 @@ def audit_requirements_and_traceability(
                 }
             )
 
-        for match in VERIFY_TRACE_RE.finditer(text):
-            attrs = parse_attrs(match.group(1))
+        for match in VERIFY_TRACE_RE.finditer(cleaned):
+            trace_body = extract_block(cleaned, match.end() - 1)
+            attrs = parse_attrs(trace_body)
             req_id = attrs.get("requirementId", "")
             if not req_id:
                 errors.append(f"{rel}: @VerificationTrace is missing requirementId")
@@ -131,6 +141,12 @@ def audit_requirements_and_traceability(
         errors.extend(check_strict_hygiene(source_root, sysml_files))
 
     trace_rows: list[dict[str, Any]] = []
+    known_req_ids = {req["id"] for req in requirements}
+    for extra_id in sorted(set(traces) - known_req_ids):
+        errors.append(
+            f"{traces[extra_id]['file']}: orphan @VerificationTrace for unknown requirementId '{extra_id}'"
+        )
+
     for req in requirements:
         req_id = req["id"]
         trace = traces.get(req_id)
@@ -164,12 +180,129 @@ def audit_requirements_and_traceability(
     return requirements, trace_rows
 
 
+def _iter_scoped_files(
+    source_root: pathlib.Path,
+    roots: list[str],
+    exts: set[str],
+    exclude_under: dict[str, Any],
+) -> list[pathlib.Path]:
+    """Yield files matching exts under configured directory or single-file roots.
+
+    @satisfies REQ-VG-003
+    """
+    seen: set[pathlib.Path] = set()
+    files: list[pathlib.Path] = []
+    for root_name in roots:
+        base = source_root / root_name
+        if not base.exists():
+            continue
+        excluded_parts = set(exclude_under.get(root_name, []))
+        if base.is_file():
+            if base.suffix in exts and base not in seen:
+                seen.add(base)
+                files.append(base)
+            continue
+        for f in sorted(base.rglob("*")):
+            if not f.is_file() or f.suffix not in exts:
+                continue
+            rel_path = f.relative_to(source_root)
+            if excluded_parts and any(part in excluded_parts for part in rel_path.parts):
+                continue
+            if f not in seen:
+                seen.add(f)
+                files.append(f)
+    return files
+
+
+def _file_matches_req(
+    source_root: pathlib.Path,
+    rel: str,
+    req_id: str,
+    req_to_files: dict[str, set[str]],
+    req_to_dirs: dict[str, set[pathlib.Path]],
+) -> bool:
+    """Return True if a file path is covered by req_id's component entries.
+
+    @satisfies REQ-VG-003
+    """
+    if rel in req_to_files.get(req_id, set()):
+        return True
+    dirs = req_to_dirs.get(req_id, set())
+    if not dirs:
+        return False
+    resolved = (source_root / rel).resolve()
+    return any(d == resolved or d in resolved.parents for d in dirs)
+
+
+def _audit_python_symbols(
+    source_root: pathlib.Path,
+    py_files: list[pathlib.Path],
+    known_req_ids: set[str],
+    satisfies_re: re.Pattern[str],
+    req_to_files: dict[str, set[str]],
+    req_to_dirs: dict[str, set[pathlib.Path]],
+    strict_component_match: bool,
+) -> tuple[int, list[str], list[str], list[str]]:
+    """Audit Python AST classes, methods, and functions for @satisfies annotations.
+
+    @satisfies REQ-VG-003
+    """
+    checked = 0
+    orphans: list[str] = []
+    dangling: list[str] = []
+    mismatches: list[str] = []
+    satisfies_clause_re = re.compile(r"@satisfies\b([^\n]*)", re.IGNORECASE)
+
+    def visit_node(
+        node: ast.AST,
+        rel: str,
+        prefix: str,
+    ) -> None:
+        nonlocal checked
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            kind = "class" if isinstance(node, ast.ClassDef) else "function"
+            qualname = f"{prefix}{node.name}" if prefix else node.name
+            checked += 1
+            doc = ast.get_docstring(node) or ""
+            cited: list[str] = []
+            for clause in satisfies_clause_re.findall(doc):
+                cited.extend(satisfies_re.findall(clause))
+            if not cited:
+                orphans.append(f"{kind} {qualname} ({rel}:{node.lineno})")
+            for rid in cited:
+                if rid not in known_req_ids:
+                    dangling.append(f"{qualname} ({rel}:{node.lineno}): {rid}")
+                elif strict_component_match and not _file_matches_req(
+                    source_root, rel, rid, req_to_files, req_to_dirs
+                ):
+                    mismatches.append(
+                        f"{qualname} ({rel}:{node.lineno}): cites {rid}, whose component does not cover {rel}"
+                    )
+            for rid in satisfies_re.findall(doc):
+                if rid not in known_req_ids and rid not in cited:
+                    dangling.append(f"{qualname} ({rel}:{node.lineno}): {rid}")
+            if isinstance(node, ast.ClassDef):
+                for child in node.body:
+                    visit_node(child, rel, f"{qualname}.")
+
+    for py_file in py_files:
+        rel = py_file.relative_to(source_root).as_posix()
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=rel)
+        for item in tree.body:
+            visit_node(item, rel, "")
+
+    return checked, orphans, dangling, mismatches
+
+
 def audit_zero_orphan_code(
     config: VanguardConfig,
     trace_rows: list[dict[str, Any]],
     doxygen_xml_dir: pathlib.Path | None = None,
 ) -> dict[str, Any]:
-    """Audit implementation files and optional Doxygen XML symbols against traceability."""
+    """Audit implementation files and optional Doxygen/Python AST symbols against traceability.
+
+    @satisfies REQ-VG-003
+    """
     source_root = config.source_root
     trace_cfg = config.traceability
     impl_roots = list(trace_cfg.get("impl_roots", []))
@@ -180,18 +313,26 @@ def audit_zero_orphan_code(
     exclude_under = trace_cfg.get("exclude_under", {})
     traced_files: set[str] = set()
     traced_dirs: set[pathlib.Path] = set()
+    req_to_files: dict[str, set[str]] = {}
+    req_to_dirs: dict[str, set[pathlib.Path]] = {}
     known_req_ids: set[str] = set()
     for row in trace_rows:
-        known_req_ids.add(row["id"])
+        rid = row["id"]
+        known_req_ids.add(rid)
+        req_to_files.setdefault(rid, set())
+        req_to_dirs.setdefault(rid, set())
         for part in row.get("component", "").split(","):
             clean = part.strip()
             if not clean:
                 continue
             target = source_root / clean
             if target.is_dir():
-                traced_dirs.add(target.resolve())
+                resolved_dir = target.resolve()
+                traced_dirs.add(resolved_dir)
+                req_to_dirs[rid].add(resolved_dir)
             else:
                 traced_files.add(clean)
+                req_to_files[rid].add(clean)
 
     tcb_candidates: list[pathlib.Path] = [source_root / p for p in trace_cfg.get("tcb_files", [])]
     for pattern in trace_cfg.get("tcb_globs", []):
@@ -205,27 +346,25 @@ def audit_zero_orphan_code(
                 for match in tcb_re.finditer(tcb_path.read_text(encoding="utf-8")):
                     tcb_files.add(match.group(1))
 
+    missing_tcb_files: list[str] = []
+    if trace_cfg.get("strict_tcb_paths", False):
+        for tcb_rel in sorted(tcb_files):
+            if not (source_root / tcb_rel).exists():
+                missing_tcb_files.append(tcb_rel)
+
+    scoped_impl_files = _iter_scoped_files(source_root, impl_roots, exts, exclude_under)
     total_files = 0
     orphans: list[str] = []
-    for root_name in impl_roots:
-        base = source_root / root_name
-        if not base.exists():
+    for f in scoped_impl_files:
+        rel_path = f.relative_to(source_root)
+        total_files += 1
+        rel = rel_path.as_posix()
+        if rel in traced_files or rel in tcb_files:
             continue
-        excluded_parts = set(exclude_under.get(root_name, []))
-        for f in sorted(base.rglob("*")):
-            if not f.is_file() or f.suffix not in exts:
-                continue
-            rel_path = f.relative_to(source_root)
-            if excluded_parts and any(part in excluded_parts for part in rel_path.parts):
-                continue
-            total_files += 1
-            rel = str(rel_path)
-            if rel in traced_files or rel in tcb_files:
-                continue
-            resolved = f.resolve()
-            if any(d == resolved or d in resolved.parents for d in traced_dirs):
-                continue
-            orphans.append(rel)
+        resolved = f.resolve()
+        if any(d == resolved or d in resolved.parents for d in traced_dirs):
+            continue
+        orphans.append(rel)
 
     missing_component_models: list[str] = []
     for comp_glob in trace_cfg.get("component_model_globs", []):
@@ -252,7 +391,9 @@ def audit_zero_orphan_code(
     symbol_checked = 0
     symbol_orphans: list[str] = []
     dangling_ids: list[str] = []
+    component_mismatches: list[str] = []
     ratcheted = set(trace_cfg.get("ratcheted_modules", []))
+    strict_component_match = bool(trace_cfg.get("strict_symbol_component_match", False))
     satisfies_re = re.compile(trace_cfg.get("satisfies_id_regex", r"\bREQ-[A-Z0-9.\-]+\b"))
     module_re_raw = trace_cfg.get("module_path_regex", "")
     if ratcheted and module_re_raw and doxygen_xml_dir is not None and doxygen_xml_dir.is_dir():
@@ -261,43 +402,76 @@ def audit_zero_orphan_code(
             doxygen_xml_dir, ratcheted, known_req_ids, satisfies_re, module_re
         )
 
+    py_symbol_roots = list(trace_cfg.get("python_symbol_roots", []))
+    if py_symbol_roots:
+        py_files = _iter_scoped_files(source_root, py_symbol_roots, {".py"}, exclude_under)
+        py_checked, py_orphans, py_dangling, py_mismatches = _audit_python_symbols(
+            source_root,
+            py_files,
+            known_req_ids,
+            satisfies_re,
+            req_to_files,
+            req_to_dirs,
+            strict_component_match,
+        )
+        symbol_checked += py_checked
+        symbol_orphans.extend(py_orphans)
+        dangling_ids.extend(py_dangling)
+        component_mismatches.extend(py_mismatches)
+
     inline_req_raw = trace_cfg.get("inline_req_regex", "")
     if inline_req_raw:
         inline_re = re.compile(inline_req_raw)
-        for root_name in trace_cfg.get("inline_req_roots", []):
-            base = source_root / root_name
-            if not base.exists():
-                continue
-            for f in sorted(base.rglob("*")):
-                if not f.is_file() or f.suffix not in exts:
-                    continue
-                cited = set(inline_re.findall(f.read_text(encoding="utf-8")))
-                if not cited:
-                    orphans.append(f"{f.relative_to(source_root)} (missing inline REQ citation)")
-                else:
-                    unknown = sorted(cited - known_req_ids)
-                    if unknown:
-                        dangling_ids.append(f"{f.relative_to(source_root)}: {unknown}")
+        inline_files = _iter_scoped_files(
+            source_root,
+            list(trace_cfg.get("inline_req_roots", [])),
+            exts,
+            exclude_under,
+        )
+        for f in inline_files:
+            rel = f.relative_to(source_root).as_posix()
+            cited = set(inline_re.findall(f.read_text(encoding="utf-8")))
+            if not cited:
+                orphans.append(f"{rel} (missing inline REQ citation)")
+            else:
+                unknown = sorted(cited - known_req_ids)
+                if unknown:
+                    dangling_ids.append(f"{rel}: {unknown}")
+                elif strict_component_match:
+                    for rid in sorted(cited):
+                        if not _file_matches_req(source_root, rel, rid, req_to_files, req_to_dirs):
+                            component_mismatches.append(
+                                f"{rel}: inline citation {rid} does not cover this file"
+                            )
 
-    if orphans or missing_component_models or symbol_orphans or dangling_ids:
+    if orphans or missing_component_models or symbol_orphans or dangling_ids or component_mismatches or missing_tcb_files:
         for item in orphans:
             print(f"[FAIL] Orphan implementation file (no SysML requirement or TCB entry): {item}", file=sys.stderr)
         for item in missing_component_models:
             print(f"[FAIL] Component missing local models/sysml/*.sysml: {item}", file=sys.stderr)
+        for item in missing_tcb_files:
+            print(f"[FAIL] Missing TCB file referenced in TCB list: {item}", file=sys.stderr)
         for item in symbol_orphans:
             print(f"[FAIL] Orphan symbol missing @satisfies: {item}", file=sys.stderr)
         for item in dangling_ids:
             print(f"[FAIL] Dangling @satisfies ID: {item}", file=sys.stderr)
+        for item in component_mismatches:
+            print(f"[FAIL] Component mismatch in @satisfies: {item}", file=sys.stderr)
         raise RuntimeError(
             f"Zero-orphan-code audit failed ({len(orphans)} orphans, "
             f"{len(missing_component_models)} missing component models, "
-            f"{len(symbol_orphans)} symbol orphans, {len(dangling_ids)} dangling IDs)"
+            f"{len(missing_tcb_files)} missing TCB files, "
+            f"{len(symbol_orphans)} symbol orphans, {len(dangling_ids)} dangling IDs, "
+            f"{len(component_mismatches)} component mismatches)"
         )
 
     result: dict[str, Any] = {"files_checked": total_files, "orphans": 0}
     if ratcheted:
         result["ratcheted_modules"] = sorted(ratcheted)
         result["dangling_ids"] = 0
+    if strict_component_match:
+        result["dangling_ids"] = 0
+        result["component_mismatches"] = 0
     if symbol_checked:
         result["symbols_checked"] = symbol_checked
         print(
@@ -310,6 +484,10 @@ def audit_zero_orphan_code(
 
 
 def _extract_satisfies_ids(elem: ET.Element, satisfies_re: re.Pattern[str]) -> list[str]:
+    """Extract requirement IDs from Doxygen @satisfies sections.
+
+    @satisfies REQ-VG-003
+    """
     ids: list[str] = []
     for desc in elem.iter("simplesect"):
         title = desc.find("title")
@@ -325,6 +503,10 @@ def _audit_doxygen_symbols(
     satisfies_re: re.Pattern[str],
     module_re: re.Pattern[str],
 ) -> tuple[int, list[str], list[str]]:
+    """Audit Doxygen XML compounds and members for @satisfies annotations.
+
+    @satisfies REQ-VG-003
+    """
     checked = 0
     orphans: list[str] = []
     dangling: list[str] = []
@@ -374,7 +556,10 @@ def _audit_doxygen_symbols(
 
 
 def print_traceability_summary(trace_rows: list[dict[str, Any]]) -> dict[str, int]:
-    """Print traceability summary and full matrix to stdout."""
+    """Print traceability summary and full matrix to stdout.
+
+    @satisfies REQ-VG-003
+    """
     counts = {"verified": 0, "audited_tcb": 0, "planned": 0}
     by_phase: dict[str, int] = {}
     for row in trace_rows:
@@ -404,7 +589,10 @@ def write_traceability_markdown(
     trace_rows: list[dict[str, Any]],
     counts: dict[str, int],
 ) -> None:
-    """Write a Markdown traceability matrix report."""
+    """Write a Markdown traceability matrix report.
+
+    @satisfies REQ-VG-003
+    """
     lines = [
         "# SysML v2 Traceability Matrix",
         "",

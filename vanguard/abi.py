@@ -16,7 +16,10 @@ SYSML_INT_ATTR_RE = re.compile(
 
 
 def parse_sysml_int_part(text: str, part_name: str) -> dict[str, int]:
-    """Parse integer attributes inside a SysML v2 part def."""
+    """Parse integer attributes inside a SysML v2 part def.
+
+    @satisfies REQ-VG-004
+    """
     for match in PART_DEF_RE.finditer(text):
         if match.group(1) == part_name:
             body = extract_block(text, match.end() - 1)
@@ -25,7 +28,10 @@ def parse_sysml_int_part(text: str, part_name: str) -> dict[str, int]:
 
 
 def parse_cpp_enum(text: str, enum_name: str, ordinal_fallback: bool = False) -> dict[str, int]:
-    """Parse explicit (or optionally ordinal) enumerator values from a C++ enum class."""
+    """Parse explicit (or optionally ordinal) enumerator values from a C++ enum class.
+
+    @satisfies REQ-VG-004
+    """
     if ordinal_fallback:
         match = re.search(rf"enum\s+class\s+{enum_name}(?:\s*:\s*\w+)?\s*\{{(.*?)\}};", text, re.DOTALL)
         if not match:
@@ -62,7 +68,10 @@ def parse_cpp_enum(text: str, enum_name: str, ordinal_fallback: bool = False) ->
 
 
 def parse_cpp_constexpr_int(text: str, name: str) -> int:
-    """Parse an inline constexpr integer value from C++ source."""
+    """Parse an inline constexpr integer value from C++ source.
+
+    @satisfies REQ-VG-004
+    """
     match = re.search(
         rf"inline\s+constexpr\s+(?:uint64_t|int64_t|uint32_t|size_t)\s+{name}\s*=\s*(-?(?:0x[0-9A-Fa-f]+|\d+))(?:ULL|UL|LL|U|L)?\s*;",
         text,
@@ -73,7 +82,10 @@ def parse_cpp_constexpr_int(text: str, name: str) -> int:
 
 
 def parse_cpp_sizeof_assert(text: str, struct_name: str) -> int:
-    """Parse a static_assert(sizeof(Struct) == N) assertion."""
+    """Parse a static_assert(sizeof(Struct) == N) assertion.
+
+    @satisfies REQ-VG-004
+    """
     match = re.search(rf"static_assert\s*\(\s*sizeof\s*\(\s*{struct_name}\s*\)\s*==\s*(\d+)U?", text)
     if not match:
         raise RuntimeError(f"Missing static_assert(sizeof({struct_name}) == ...) assertion")
@@ -81,7 +93,10 @@ def parse_cpp_sizeof_assert(text: str, struct_name: str) -> int:
 
 
 def parse_cpp_offsetof_assert(text: str, struct_name: str, field_name: str) -> int:
-    """Parse a static_assert(offsetof(Struct, field) == N) assertion."""
+    """Parse a static_assert(offsetof(Struct, field) == N) assertion.
+
+    @satisfies REQ-VG-004
+    """
     match = re.search(
         rf"static_assert\s*\(\s*offsetof\s*\(\s*{struct_name}\s*,\s*{field_name}\s*\)\s*==\s*(\d+)U?",
         text,
@@ -92,7 +107,10 @@ def parse_cpp_offsetof_assert(text: str, struct_name: str, field_name: str) -> i
 
 
 def compare_maps(label: str, model: dict[str, int], code: dict[str, int], errors: list[str]) -> int:
-    """Compare SysML and C++ integer maps, recording mismatches in errors."""
+    """Compare SysML and C++ integer maps, recording mismatches in errors.
+
+    @satisfies REQ-VG-004
+    """
     for key in sorted(set(model) | set(code)):
         if key not in model:
             errors.append(f"{label}: missing in SysML model: {key} = {code[key]}")
@@ -104,7 +122,10 @@ def compare_maps(label: str, model: dict[str, int], code: dict[str, int], errors
 
 
 def verify_abi_refinement(config: VanguardConfig) -> dict[str, int]:
-    """Verify all declarative enum and constant ABI refinements in [abi]."""
+    """Verify all declarative enum and constant ABI refinements in [abi].
+
+    @satisfies REQ-VG-004
+    """
     abi_cfg = config.abi
     enum_specs = abi_cfg.get("enums", [])
     const_specs = abi_cfg.get("constants", [])

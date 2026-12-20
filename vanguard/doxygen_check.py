@@ -29,6 +29,10 @@ TARGET_DECL_KINDS = {
 
 
 def _extract_explicit_file(node: dict[str, Any]) -> str | None:
+    """Implement _extract_explicit_file.
+
+    @satisfies REQ-VG-009
+    """
     loc = node.get("loc")
     if isinstance(loc, dict):
         if "file" in loc:
@@ -45,6 +49,10 @@ def _extract_explicit_file(node: dict[str, Any]) -> str | None:
 
 
 def _resolve_node_line(node: dict[str, Any]) -> int:
+    """Implement _resolve_node_line.
+
+    @satisfies REQ-VG-009
+    """
     loc = node.get("loc")
     if isinstance(loc, dict) and isinstance(loc.get("line"), int):
         return loc["line"]
@@ -57,6 +65,10 @@ def _resolve_node_line(node: dict[str, Any]) -> int:
 
 
 def _has_full_comment(node: dict[str, Any]) -> bool:
+    """Implement _has_full_comment.
+
+    @satisfies REQ-VG-009
+    """
     for child in node.get("inner", ()):
         if child.get("kind") == "FullComment":
             return True
@@ -69,6 +81,10 @@ def _has_full_comment(node: dict[str, Any]) -> bool:
 
 
 def _is_project_file(path_str: str | None, root: pathlib.Path, project_roots: list[str]) -> bool:
+    """Implement _is_project_file.
+
+    @satisfies REQ-VG-009
+    """
     if not path_str:
         return False
     try:
@@ -91,6 +107,10 @@ def _collect_ast_coverage(
     counts: dict[str, int],
     missing: list[str],
 ) -> str | None:
+    """Implement _collect_ast_coverage.
+
+    @satisfies REQ-VG-009
+    """
     kind = node.get("kind", "")
     explicit = _extract_explicit_file(node)
     if explicit is not None:
@@ -150,7 +170,10 @@ def _collect_ast_coverage(
 
 
 def run_doxygen_check(config: VanguardConfig, build_dir: pathlib.Path) -> int:
-    """Run Doxygen and verify XML validity plus Clang AST comment coverage."""
+    """Run Doxygen and verify XML validity plus Clang AST comment coverage.
+
+    @satisfies REQ-VG-009
+    """
     root = config.source_root
     build_dir = build_dir.resolve()
     dox_cfg = config.doxygen

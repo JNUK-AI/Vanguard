@@ -14,7 +14,10 @@ DAG_ATTR_RE = re.compile(r'^\s*attribute\s+([a-z0-9_]+)Deps\s*:\s*String\s*=\s*"
 
 
 def load_allowed_edges(sysml_path: pathlib.Path, spec_name: str = "ModuleDagSpec") -> dict[str, set[str]]:
-    """Parse allowed module dependency edges from a SysML v2 part def."""
+    """Parse allowed module dependency edges from a SysML v2 part def.
+
+    @satisfies REQ-VG-007
+    """
     if not sysml_path.is_file():
         raise RuntimeError(f"Missing SysML DAG model: {sysml_path}")
     text = sysml_path.read_text(encoding="utf-8")
@@ -37,7 +40,10 @@ def check_library_isolation(
     forbidden_substrings: list[str],
     extensions: set[str],
 ) -> list[str]:
-    """Verify reusable sub-libraries do not include forbidden application headers."""
+    """Verify reusable sub-libraries do not include forbidden application headers.
+
+    @satisfies REQ-VG-007
+    """
     base = root / lib_dir_rel
     if not base.exists():
         return []
@@ -54,7 +60,10 @@ def check_library_isolation(
 
 
 def run_dag_check(config: VanguardConfig) -> int:
-    """Run configured module DAG and reusable-library isolation checks."""
+    """Run configured module DAG and reusable-library isolation checks.
+
+    @satisfies REQ-VG-007
+    """
     root = config.source_root
     dag_cfg = config.dag
     violations: list[str] = []

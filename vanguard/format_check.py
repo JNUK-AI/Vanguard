@@ -11,7 +11,10 @@ from .config import VanguardConfig
 
 
 def run_format_check(config: VanguardConfig) -> int:
-    """Verify formatting across configured source directories using clang-format."""
+    """Verify formatting across configured source directories using clang-format.
+
+    @satisfies REQ-VG-009
+    """
     source_root = config.source_root
     fmt_cfg = config.format
     targets = fmt_cfg.get("targets", [])

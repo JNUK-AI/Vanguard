@@ -11,6 +11,10 @@ from .config import VanguardConfig
 
 
 def _run_step(label: str, cmd: list[str], env: dict[str, str] | None = None) -> None:
+    """Implement _run_step.
+
+    @satisfies REQ-VG-009
+    """
     proc = subprocess.run(cmd, capture_output=True, text=True, env=env)
     if proc.returncode != 0:
         print(f"[FAIL] {label}", file=sys.stderr)
@@ -21,7 +25,10 @@ def _run_step(label: str, cmd: list[str], env: dict[str, str] | None = None) -> 
 
 
 def run_sanitizers_check(config: VanguardConfig, build_dir: pathlib.Path) -> int:
-    """Build and run configured libFuzzer targets and ASan/UBSan host test suites."""
+    """Build and run configured libFuzzer targets and ASan/UBSan host test suites.
+
+    @satisfies REQ-VG-009
+    """
     root = config.source_root
     build_dir = build_dir.resolve()
     san_cfg = config.sanitizers

@@ -1,0 +1,43 @@
+[project]
+name = "vanguard"
+
+[toolchain]
+lock_file = "verification/toolchain.lock"
+
+[sysml]
+roots = ["sysml", "models/sysml"]
+stdlib_mode = "none"
+require_direct_doc = true
+require_wired_defs = true
+strict_hygiene = true
+
+[traceability]
+impl_roots = ["vanguard", "scripts", "vanguard.py"]
+python_symbol_roots = ["vanguard", "scripts", "vanguard.py"]
+inline_req_roots = ["vanguard", "scripts", "vanguard.py"]
+inline_req_regex = "\\bREQ-VG-\\d+\\b"
+satisfies_id_regex = "\\bREQ-VG-\\d+\\b"
+strict_symbol_component_match = true
+strict_tcb_paths = true
+extensions = [".py"]
+tcb_files = ["verification/TCB.md"]
+tcb_path_regex = "TCB_FILE:\\s*`([^`]+)`"
+normative_ref_fields = ["standard", "volume", "clause", "normType"]
+
+[traceability.exclude_under]
+vanguard = ["__pycache__"]
+scripts = ["__pycache__"]
+
+[proofs]
+smt_dirs = ["verification/smt"]
+tla_dirs = ["verification/tla"]
+
+[ste100]
+markdown_files = [
+    "README.md",
+    "AGENTS.md",
+    "ARCHITECTURE.md",
+    "rules/VERIFICATION_RULES.md",
+    "verification/TCB.md",
+]
+project_identifiers = ["Vanguard"]

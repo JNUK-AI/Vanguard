@@ -12,11 +12,18 @@ from .config import VanguardConfig
 
 
 def _pct(covered: int, total: int) -> float:
+    """Implement _pct.
+
+    @satisfies REQ-VG-009
+    """
     return 100.0 if total == 0 else round((covered * 100.0) / total, 1)
 
 
 def run_coverage_check(config: VanguardConfig, build_dir: pathlib.Path) -> int:
-    """Compile host tests with --coverage, run them, and verify gcov thresholds."""
+    """Compile host tests with --coverage, run them, and verify gcov thresholds.
+
+    @satisfies REQ-VG-009
+    """
     root = config.source_root
     build_dir = build_dir.resolve()
     cov_cfg = config.coverage

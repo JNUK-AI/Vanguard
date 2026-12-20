@@ -19,6 +19,10 @@ def _collect_files(
     globs: list[str],
     suffix: str,
 ) -> list[pathlib.Path]:
+    """Implement _collect_files.
+
+    @satisfies REQ-VG-005
+    """
     seen: set[pathlib.Path] = set()
     found: list[pathlib.Path] = []
     for d in dirs:
@@ -37,7 +41,10 @@ def _collect_files(
 
 
 def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[str, Any]]:
-    """Run all configured Z3 SMT proof scripts."""
+    """Run all configured Z3 SMT proof scripts.
+
+    @satisfies REQ-VG-005
+    """
     proofs_cfg = config.proofs
     scripts = _collect_files(
         config.source_root,
@@ -66,7 +73,10 @@ def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
 
 
 def run_tla_checks(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[str, Any]]:
-    """Run TLC model checking on all configured TLA+ specs with sibling .cfg files."""
+    """Run TLC model checking on all configured TLA+ specs with sibling .cfg files.
+
+    @satisfies REQ-VG-005
+    """
     proofs_cfg = config.proofs
     specs = _collect_files(
         config.source_root,
@@ -115,7 +125,10 @@ def run_tla_checks(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
 
 
 def run_bmc_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[str, Any]]:
-    """Run ESBMC harnesses with mandatory vacuity probes."""
+    """Run ESBMC harnesses with mandatory vacuity probes.
+
+    @satisfies REQ-VG-005
+    """
     source_root = config.source_root
     proofs_cfg = config.proofs
     harnesses = _collect_files(
@@ -188,7 +201,10 @@ def run_bmc_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
 
 
 def verify_executed_proofs(trace_rows: list[dict[str, Any]], executed_files: set[str]) -> None:
-    """Ensure every verified requirement's proof artifacts actually executed."""
+    """Ensure every verified requirement's proof artifacts actually executed.
+
+    @satisfies REQ-VG-005
+    """
     missing: list[str] = []
     for row in trace_rows:
         if row["status"] != "verified":

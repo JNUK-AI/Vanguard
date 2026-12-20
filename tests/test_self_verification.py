@@ -1,0 +1,342 @@
+"""Parser soundness regression tests and anti-vacuity mutation tests for Vanguard."""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import shutil
+import stat
+import sys
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from vanguard.cli import main as vanguard_main
+from vanguard.config import load_config
+from vanguard.hooks import load_hook_module
+from vanguard.proofs import run_bmc_proofs, verify_executed_proofs
+from vanguard.sysml import (
+    check_docs_and_wired_defs,
+    extract_block,
+    has_direct_doc,
+    strip_sysml_comments,
+)
+from vanguard.toolchain import verify_toolchain_lock
+from vanguard.traceability import (
+    audit_requirements_and_traceability,
+    audit_zero_orphan_code,
+)
+
+
+class ParserSoundnessTests(unittest.TestCase):
+    def test_extract_block_ignores_comments_and_strings(self) -> None:
+        text = 'part def Demo { /* } */ // }\n  attribute a : String = "}";\n  attribute b : String = \'{\';\n}'
+        open_idx = text.index("{")
+        body = extract_block(text, open_idx)
+        self.assertIn('attribute a : String = "}";', body)
+        self.assertIn("attribute b : String = '{';", body)
+        self.assertEqual(extract_block(text, 0), "")
+        self.assertEqual(extract_block(text, -1), "")
+
+    def test_has_direct_doc_ignores_doc_in_string_literals(self) -> None:
+        fake = ' attribute s : String = "doc /* fake */"; '
+        self.assertFalse(has_direct_doc(fake))
+        with_brace_in_str = ' attribute s : String = "{"; doc /* real doc */ '
+        self.assertTrue(has_direct_doc(with_brace_in_str))
+
+    def test_strip_sysml_comments_preserves_urls_in_strings(self) -> None:
+        src = '/* block */\nuri = "https://example.com/spec"; // trailing\n'
+        cleaned = strip_sysml_comments(src)
+        self.assertIn('"https://example.com/spec"', cleaned)
+        self.assertNotIn("block", cleaned)
+        self.assertNotIn("trailing", cleaned)
+
+    def test_check_docs_and_wired_defs_ignores_commented_declarations(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            model = root / "m.sysml"
+            model.write_text(
+                "package Real {\n"
+                "  doc /* Real package. */\n"
+                "  // part def CommentedOut {}\n"
+                "  /* package Ghost {} */\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(check_docs_and_wired_defs(root, [model]), [])
+
+    def test_traceability_ignores_commented_normative_ref_and_handles_braces_in_strings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text("", encoding="utf-8")
+            (root / "mod.py").write_text("# mod\n", encoding="utf-8")
+            model = root / "req.sysml"
+            model.write_text(
+                "package Demo {\n"
+                "  doc /* Demo. */\n"
+                "  requirement def <'REQ-1'> R1 {\n"
+                "    doc /* R1. */\n"
+                '    // @NormativeRef { \'standard\' = "ISO"; volume = "1"; clause = "1.1"; normType = "shall"; }\n'
+                "  }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            cfg = load_config(root)
+            with self.assertRaises(RuntimeError):
+                audit_requirements_and_traceability(cfg, [model])
+
+            model.write_text(
+                "package Demo {\n"
+                "  doc /* Demo. */\n"
+                "  requirement def <'REQ-1'> R1 {\n"
+                "    doc /* R1. */\n"
+                '    @NormativeRef { \'standard\' = "ISO}"; volume = "1"; clause = "1.1"; normType = "shall"; uri = "https://example.com/{id}"; }\n'
+                "  }\n"
+                "  verification def V1 {\n"
+                "    doc /* V1. */\n"
+                '    @VerificationTrace { requirementId = "REQ-1"; subsystem = "Core"; status = "audited_tcb"; targetPhase = "Phase 1"; component = "mod.py"; smtProof = ""; bmcProof = ""; tlaModel = ""; runtimeTest = ""; }\n'
+                "  }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            reqs, rows = audit_requirements_and_traceability(cfg, [model])
+            self.assertEqual(len(reqs), 1)
+            self.assertEqual(reqs[0]["normative_ref"]["uri"], "https://example.com/{id}")
+            self.assertEqual(rows[0]["standard"], "ISO}")
+
+
+class SelfVerificationMutationTests(unittest.TestCase):
+    def _copy_self_metadata(self, dst: pathlib.Path) -> None:
+        shutil.copy2(ROOT / "vanguard.toml", dst / "vanguard.toml")
+        shutil.copy2(ROOT / "vanguard.py", dst / "vanguard.py")
+        for folder in ("sysml", "models", "vanguard", "scripts", "verification", "tests"):
+            shutil.copytree(
+                ROOT / folder,
+                dst / folder,
+                ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+            )
+
+    def test_orphan_file_mutation_fails_audit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = pathlib.Path(tmp)
+            self._copy_self_metadata(dst)
+            cfg = load_config(dst)
+            sysml_files = sorted((dst / "sysml").rglob("*.sysml")) + sorted((dst / "models" / "sysml").rglob("*.sysml"))
+            _, rows = audit_requirements_and_traceability(cfg, sysml_files)
+            (dst / "vanguard" / "rogue.py").write_text("# orphan\n", encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                audit_zero_orphan_code(cfg, rows)
+
+    def test_missing_normative_ref_mutation_fails_audit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = pathlib.Path(tmp)
+            self._copy_self_metadata(dst)
+            req_file = dst / "models" / "sysml" / "vanguard_requirements.sysml"
+            text = req_file.read_text(encoding="utf-8")
+            mutated = text.replace(
+                '            clause = "Toolchain Pinning";\n',
+                '            clause = "";\n',
+                1,
+            )
+            req_file.write_text(mutated, encoding="utf-8")
+            cfg = load_config(dst)
+            sysml_files = sorted((dst / "sysml").rglob("*.sysml")) + sorted((dst / "models" / "sysml").rglob("*.sysml"))
+            with self.assertRaises(RuntimeError):
+                audit_requirements_and_traceability(cfg, sysml_files)
+
+    def test_orphan_python_symbol_fails_audit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = pathlib.Path(tmp)
+            self._copy_self_metadata(dst)
+            abi_py = dst / "vanguard" / "abi.py"
+            abi_py.write_text(abi_py.read_text(encoding="utf-8") + "\ndef rogue_helper() -> int:\n    return 0\n", encoding="utf-8")
+            cfg = load_config(dst)
+            sysml_files = sorted((dst / "sysml").rglob("*.sysml")) + sorted((dst / "models" / "sysml").rglob("*.sysml"))
+            _, rows = audit_requirements_and_traceability(cfg, sysml_files)
+            with self.assertRaises(RuntimeError) as ctx:
+                audit_zero_orphan_code(cfg, rows)
+            self.assertIn("symbol orphans", str(ctx.exception))
+
+    def test_dangling_python_symbol_id_fails_audit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = pathlib.Path(tmp)
+            self._copy_self_metadata(dst)
+            abi_py = dst / "vanguard" / "abi.py"
+            abi_py.write_text(
+                abi_py.read_text(encoding="utf-8")
+                + '\ndef rogue_dangling() -> int:\n    """Bad.\n\n    @satisfies REQ-VG-999\n    """\n    return 0\n',
+                encoding="utf-8",
+            )
+            cfg = load_config(dst)
+            sysml_files = sorted((dst / "sysml").rglob("*.sysml")) + sorted((dst / "models" / "sysml").rglob("*.sysml"))
+            _, rows = audit_requirements_and_traceability(cfg, sysml_files)
+            with self.assertRaises(RuntimeError) as ctx:
+                audit_zero_orphan_code(cfg, rows)
+            self.assertIn("dangling IDs", str(ctx.exception))
+
+    def test_component_mismatch_python_symbol_fails_audit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = pathlib.Path(tmp)
+            self._copy_self_metadata(dst)
+            abi_py = dst / "vanguard" / "abi.py"
+            abi_py.write_text(
+                abi_py.read_text(encoding="utf-8")
+                + '\ndef wrong_owner() -> int:\n    """Wrong req.\n\n    @satisfies REQ-VG-001\n    """\n    return 0\n',
+                encoding="utf-8",
+            )
+            cfg = load_config(dst)
+            sysml_files = sorted((dst / "sysml").rglob("*.sysml")) + sorted((dst / "models" / "sysml").rglob("*.sysml"))
+            _, rows = audit_requirements_and_traceability(cfg, sysml_files)
+            with self.assertRaises(RuntimeError) as ctx:
+                audit_zero_orphan_code(cfg, rows)
+            self.assertIn("component mismatches", str(ctx.exception))
+
+    def test_orphan_verification_trace_fails_bijection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = pathlib.Path(tmp)
+            self._copy_self_metadata(dst)
+            ver_file = dst / "models" / "sysml" / "vanguard_verification.sysml"
+            text = ver_file.read_text(encoding="utf-8")
+            extra_trace = (
+                "    verification def OrphanTrace {\n"
+                "        doc /* Orphan trace. */\n"
+                "        @VerificationTrace {\n"
+                '            requirementId = "REQ-VG-999";\n'
+                '            subsystem = "Ghost";\n'
+                '            status = "audited_tcb";\n'
+                '            targetPhase = "Phase 1";\n'
+                '            component = "vanguard/abi.py";\n'
+                '            smtProof = "";\n'
+                '            bmcProof = "";\n'
+                '            tlaModel = "";\n'
+                '            runtimeTest = "";\n'
+                "        }\n"
+                "    }\n}\n"
+            )
+            idx = text.rfind("}")
+            ver_file.write_text(text[:idx] + extra_trace, encoding="utf-8")
+            cfg = load_config(dst)
+            sysml_files = sorted((dst / "sysml").rglob("*.sysml")) + sorted((dst / "models" / "sysml").rglob("*.sysml"))
+            with self.assertRaises(RuntimeError):
+                audit_requirements_and_traceability(cfg, sysml_files)
+
+    def test_missing_tcb_path_fails_strict_audit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = pathlib.Path(tmp)
+            self._copy_self_metadata(dst)
+            tcb_md = dst / "verification" / "TCB.md"
+            tcb_md.write_text(
+                tcb_md.read_text(encoding="utf-8") + "\n- TCB_FILE: `vanguard/missing.py` — Stale entry.\n",
+                encoding="utf-8",
+            )
+            cfg = load_config(dst)
+            sysml_files = sorted((dst / "sysml").rglob("*.sysml")) + sorted((dst / "models" / "sysml").rglob("*.sysml"))
+            _, rows = audit_requirements_and_traceability(cfg, sysml_files)
+            with self.assertRaises(RuntimeError) as ctx:
+                audit_zero_orphan_code(cfg, rows)
+            self.assertIn("missing TCB files", str(ctx.exception))
+
+    def test_unexecuted_verified_proof_fails_closure(self) -> None:
+        rows = [
+            {
+                "id": "REQ-VG-001",
+                "status": "verified",
+                "proofs": ["verification/smt/toolchain_pin_soundness.py"],
+            }
+        ]
+        with self.assertRaises(RuntimeError):
+            verify_executed_proofs(rows, set())
+        verify_executed_proofs(rows, {"verification/smt/toolchain_pin_soundness.py"})
+
+    def test_tampered_toolchain_sha_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = pathlib.Path(tmp)
+            (dst / "verification").mkdir()
+            (dst / "vanguard.toml").write_text('[toolchain]\nlock_file = "verification/toolchain.lock"\n', encoding="utf-8")
+            fake_tool = dst / "syster"
+            fake_tool.write_text("#!/bin/sh\necho 'syster 0.0.0'\n", encoding="utf-8")
+            fake_tool.chmod(fake_tool.stat().st_mode | stat.S_IXUSR)
+            lock = {
+                "tools": {
+                    "sysml_validator": {
+                        "executable": "syster",
+                        "version": "syster 0.0.0",
+                        "sha256": "0" * 64,
+                    }
+                }
+            }
+            (dst / "verification" / "toolchain.lock").write_text(json.dumps(lock), encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                verify_toolchain_lock(load_config(dst))
+
+    def test_bmc_vacuity_probe_enforcement(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            bmc_dir = root / "bmc"
+            bmc_dir.mkdir()
+            (bmc_dir / "h.cpp").write_text("// harness\n", encoding="utf-8")
+            (root / "vanguard.toml").write_text(
+                '[proofs]\nbmc_dirs = ["bmc"]\n',
+                encoding="utf-8",
+            )
+            cfg = load_config(root)
+
+            def write_mock(script_body: str) -> pathlib.Path:
+                mock = root / "mock_esbmc.py"
+                mock.write_text(f"#!/usr/bin/env python3\n{script_body}\n", encoding="utf-8")
+                mock.chmod(mock.stat().st_mode | stat.S_IXUSR)
+                return mock
+
+            # Case 1: vacuous harness (passes under vacuity macro) -> must fail.
+            mock1 = write_mock("import sys\nprint('VERIFICATION SUCCESSFUL')\nsys.exit(0)")
+            with self.assertRaises(RuntimeError):
+                run_bmc_proofs(cfg, {"esbmc": {"executable": str(mock1)}})
+
+            # Case 2: vacuity crash without VERIFICATION FAILED -> must fail.
+            mock2 = write_mock(
+                "import sys\n"
+                "if '-DBMC_VACUITY_PROBE' in sys.argv:\n"
+                "    print('INTERNAL ERROR')\n"
+                "    sys.exit(2)\n"
+                "print('VERIFICATION SUCCESSFUL')\n"
+                "sys.exit(0)"
+            )
+            with self.assertRaises(RuntimeError):
+                run_bmc_proofs(cfg, {"esbmc": {"executable": str(mock2)}})
+
+            # Case 3: normal succeeds and vacuity probe fails with VERIFICATION FAILED -> passes.
+            mock3 = write_mock(
+                "import sys\n"
+                "if '-DBMC_VACUITY_PROBE' in sys.argv:\n"
+                "    print('VERIFICATION FAILED')\n"
+                "    sys.exit(6)\n"
+                "print('VERIFICATION SUCCESSFUL')\n"
+                "sys.exit(0)"
+            )
+            results = run_bmc_proofs(cfg, {"esbmc": {"executable": str(mock3)}})
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0]["vacuity_probe"], "FAILED_AS_EXPECTED")
+
+    def test_hook_loader_and_cli_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text('[hooks]\nmodule = "missing_hook.py"\n', encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                load_hook_module(load_config(root))
+
+            hook = root / "ok_hook.py"
+            hook.write_text("VALUE = 42\n", encoding="utf-8")
+            (root / "vanguard.toml").write_text('[hooks]\nmodule = "ok_hook.py"\n', encoding="utf-8")
+            mod = load_hook_module(load_config(root))
+            self.assertIsNotNone(mod)
+            self.assertEqual(mod.VALUE, 42)
+
+            # Missing toolchain.lock causes sysml-verify CLI to return exit code 1.
+            self.assertEqual(vanguard_main(["sysml-verify", str(root)]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

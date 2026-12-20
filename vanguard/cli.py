@@ -29,6 +29,10 @@ from .traceability import (
 
 
 def _cmd_sysml_verify(args: argparse.Namespace) -> int:
+    """Implement _cmd_sysml_verify.
+
+    @satisfies REQ-VG-006
+    """
     config = load_config(args.source_root, args.config)
     build_dir = args.build_dir.resolve() if args.build_dir else None
     doxygen_xml = args.doxygen_xml.resolve() if args.doxygen_xml else None
@@ -95,7 +99,10 @@ def _cmd_sysml_verify(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Construct the Vanguard command-line argument parser."""
+    """Construct the Vanguard command-line argument parser.
+
+    @satisfies REQ-VG-006
+    """
     parser = argparse.ArgumentParser(prog="vanguard", description="Shared SysML v2 formal verification suite")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -131,7 +138,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Dispatch Vanguard CLI subcommands."""
+    """Dispatch Vanguard CLI subcommands.
+
+    @satisfies REQ-VG-006
+    """
     args = build_parser().parse_args(argv)
     if args.command == "sysml-verify":
         return _cmd_sysml_verify(args)

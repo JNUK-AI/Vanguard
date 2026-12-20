@@ -36,21 +36,57 @@ RESERVED_FEATURE_NAMES = ("state", "frame", "standard", "message", "done")
 
 
 def extract_block(text: str, open_brace_index: int) -> str:
-    """Return the content inside the balanced braces starting at open_brace_index."""
+    """Return the content inside balanced braces starting at open_brace_index.
+
+    @satisfies REQ-VG-002
+    """
+    length = len(text)
+    if open_brace_index < 0 or open_brace_index >= length or text[open_brace_index] != "{":
+        return ""
     depth = 0
-    for idx in range(open_brace_index, len(text)):
+    idx = open_brace_index
+    while idx < length:
+        if text.startswith("/*", idx):
+            end = text.find("*/", idx + 2)
+            if end == -1:
+                return ""
+            idx = end + 2
+            continue
+        if text.startswith("//", idx):
+            end = text.find("\n", idx + 2)
+            if end == -1:
+                return ""
+            idx = end + 1
+            continue
         ch = text[idx]
+        if ch in ('"', "'"):
+            quote = ch
+            idx += 1
+            while idx < length:
+                c = text[idx]
+                if c == "\\":
+                    idx += 2
+                    continue
+                if c == quote:
+                    idx += 1
+                    break
+                idx += 1
+            continue
         if ch == "{":
             depth += 1
         elif ch == "}":
             depth -= 1
             if depth == 0:
                 return text[open_brace_index + 1 : idx]
+        idx += 1
     return ""
 
 
 def has_direct_doc(body: str) -> bool:
-    """Return True if body contains a top-level `doc /* ... */` block."""
+    """Return True if body contains a top-level `doc /* ... */` block.
+
+    @satisfies REQ-VG-002
+    """
     depth = 0
     idx = 0
     length = len(body)
@@ -68,6 +104,19 @@ def has_direct_doc(body: str) -> bool:
             idx = end + 1
             continue
         ch = body[idx]
+        if ch in ('"', "'"):
+            quote = ch
+            idx += 1
+            while idx < length:
+                c = body[idx]
+                if c == "\\":
+                    idx += 2
+                    continue
+                if c == quote:
+                    idx += 1
+                    break
+                idx += 1
+            continue
         if ch == "{":
             depth += 1
         elif ch == "}":
@@ -84,14 +133,81 @@ def has_direct_doc(body: str) -> bool:
     return False
 
 
+def _scan_sysml_comments(text: str, preserve_offsets: bool) -> str:
+    """Scan SysML v2 source text, removing or masking comments while preserving quoted literals.
+
+    @satisfies REQ-VG-002
+    """
+    out: list[str] = []
+    idx = 0
+    length = len(text)
+    while idx < length:
+        ch = text[idx]
+        if ch in ('"', "'"):
+            quote = ch
+            start = idx
+            idx += 1
+            while idx < length:
+                c = text[idx]
+                if c == "\\":
+                    idx += 2
+                    continue
+                if c == quote:
+                    idx += 1
+                    break
+                idx += 1
+            out.append(text[start:idx])
+            continue
+        if text.startswith("/*", idx):
+            end = text.find("*/", idx + 2)
+            if end == -1:
+                segment = text[idx:]
+                idx = length
+            else:
+                segment = text[idx : end + 2]
+                idx = end + 2
+            if preserve_offsets:
+                out.append("".join("\n" if c == "\n" else " " for c in segment))
+            else:
+                out.append(" ")
+            continue
+        if text.startswith("//", idx):
+            end = text.find("\n", idx + 2)
+            if end == -1:
+                segment = text[idx:]
+                idx = length
+            else:
+                segment = text[idx:end]
+                idx = end
+            if preserve_offsets:
+                out.append(" " * len(segment))
+            continue
+        out.append(ch)
+        idx += 1
+    return "".join(out)
+
+
+def mask_sysml_comments(text: str) -> str:
+    """Replace non-newline comment characters with spaces while preserving offsets and quoted strings.
+
+    @satisfies REQ-VG-002
+    """
+    return _scan_sysml_comments(text, preserve_offsets=True)
+
+
 def strip_sysml_comments(text: str) -> str:
-    """Remove block and line comments from SysML v2 source text."""
-    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.DOTALL)
-    return re.sub(r"//[^\n]*", "", text)
+    """Remove block and line comments from SysML v2 source text while preserving quoted strings.
+
+    @satisfies REQ-VG-002
+    """
+    return _scan_sysml_comments(text, preserve_offsets=False)
 
 
 def discover_component_sysml_dirs(config: VanguardConfig) -> list[pathlib.Path]:
-    """Discover component-local SysML model directories via configured globs."""
+    """Discover component-local SysML model directories via configured globs.
+
+    @satisfies REQ-VG-002
+    """
     source_root = config.source_root
     globs = config.sysml.get("subcomponent_globs", [])
     seen: set[pathlib.Path] = set()
@@ -105,7 +221,10 @@ def discover_component_sysml_dirs(config: VanguardConfig) -> list[pathlib.Path]:
 
 
 def validate_sysml_models(config: VanguardConfig, tools: dict[str, Any]) -> list[pathlib.Path]:
-    """Validate all core and component-local SysML v2 models via syside or syster."""
+    """Validate all core and component-local SysML v2 models via syside or syster.
+
+    @satisfies REQ-VG-002
+    """
     source_root = config.source_root
     sysml_cfg = config.sysml
     roots = sysml_cfg.get("roots", ["models/sysml"])
@@ -189,7 +308,10 @@ def _check_syster_json_output(
     component_dirs: list[pathlib.Path],
     source_root: pathlib.Path,
 ) -> None:
-    """Parse syster --json output and fail only on project diagnostics."""
+    """Parse syster --json output and fail only on project diagnostics.
+
+    @satisfies REQ-VG-002
+    """
     errors: list[str] = []
     for line in combined.splitlines():
         stripped = line.strip()
@@ -234,7 +356,10 @@ def check_docs_and_wired_defs(
     require_direct_doc: bool = True,
     require_wired_defs: bool = True,
 ) -> list[str]:
-    """Check direct doc blocks on packages/defs and usage wiring for part/port/action defs."""
+    """Check direct doc blocks on packages/defs and usage wiring for part/port/action defs.
+
+    @satisfies REQ-VG-002
+    """
     errors: list[str] = []
     pkg_decl_re = re.compile(r"\bpackage\s+(?:<'[^']+'>\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\{")
     def_decl_re = re.compile(
@@ -245,14 +370,15 @@ def check_docs_and_wired_defs(
     for path in sysml_files:
         rel = str(path.relative_to(source_root))
         text = path.read_text(encoding="utf-8")
+        masked = mask_sysml_comments(text)
         usage_corpus_parts.append(strip_sysml_comments(text))
         if require_direct_doc:
-            for pm in pkg_decl_re.finditer(text):
+            for pm in pkg_decl_re.finditer(masked):
                 pkg_name = pm.group(1)
                 body = extract_block(text, pm.end() - 1)
                 if not has_direct_doc(body):
                     errors.append(f"{rel}: package '{pkg_name}' is missing direct doc /* ... */ block")
-        for dm in def_decl_re.finditer(text):
+        for dm in def_decl_re.finditer(masked):
             def_kind = dm.group(1)
             def_name = dm.group(2)
             if require_wired_defs and def_kind in ("part", "port", "action"):
@@ -277,7 +403,10 @@ def check_docs_and_wired_defs(
 
 
 def check_strict_hygiene(source_root: pathlib.Path, sysml_files: list[pathlib.Path]) -> list[str]:
-    """Run opt-in strict SysML v2 hygiene rules (keywords, metaclasses, assert satisfy, duplicates)."""
+    """Run opt-in strict SysML v2 hygiene rules (keywords, metaclasses, assert satisfy, duplicates).
+
+    @satisfies REQ-VG-002
+    """
     errors: list[str] = []
     cleaned_files: list[tuple[str, str]] = []
     item_defs: set[str] = set()
@@ -336,7 +465,10 @@ def check_strict_hygiene(source_root: pathlib.Path, sysml_files: list[pathlib.Pa
 
 
 def _find_sysml_lsp_server() -> pathlib.Path | None:
-    """Locate an installed sysml-v2-lsp server.js when available."""
+    """Locate an installed sysml-v2-lsp server.js when available.
+
+    @satisfies REQ-VG-002
+    """
     env_path = os.environ.get("SYSML_LSP_SERVER")
     if env_path:
         candidate = pathlib.Path(env_path)
@@ -361,7 +493,10 @@ def _find_sysml_lsp_server() -> pathlib.Path | None:
 
 
 def check_with_sysml_lsp(source_root: pathlib.Path, files: list[pathlib.Path]) -> tuple[list[str], int | None]:
-    """Run headless sysml-v2-lsp and report Error/Warning/Info diagnostics."""
+    """Run headless sysml-v2-lsp and report Error/Warning/Info diagnostics.
+
+    @satisfies REQ-VG-002
+    """
     node = shutil.which("node")
     server = _find_sysml_lsp_server()
     if not node or not server or not files:

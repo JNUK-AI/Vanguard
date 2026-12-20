@@ -74,6 +74,10 @@ IMPERATIVE_VERBS = {
 
 
 def _load_allowlist_file(path: pathlib.Path) -> set[str]:
+    """Implement _load_allowlist_file.
+
+    @satisfies REQ-VG-008
+    """
     if not path.exists():
         return set()
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -86,7 +90,10 @@ def _load_allowlist_file(path: pathlib.Path) -> set[str]:
 
 
 def load_allowlist(config: VanguardConfig) -> set[str]:
-    """Merge Vanguard's base acronym allowlist with the project-local override file."""
+    """Merge Vanguard's base acronym allowlist with the project-local override file.
+
+    @satisfies REQ-VG-008
+    """
     tokens = _load_allowlist_file(VANGUARD_ROOT / "data" / "acronym-allowlist.json")
     local_rel = config.ste100.get("acronym_allowlist")
     if local_rel:
@@ -95,6 +102,10 @@ def load_allowlist(config: VanguardConfig) -> set[str]:
 
 
 def _strip_markdown_markup(text: str) -> str:
+    """Implement _strip_markdown_markup.
+
+    @satisfies REQ-VG-008
+    """
     text = re.sub(r"`[^`]*`", "CODE", text)
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
     text = re.sub(r"\*\*([^*]+)\*\*", r"\1", text)
@@ -103,12 +114,20 @@ def _strip_markdown_markup(text: str) -> str:
 
 
 def _split_sentences(text: str) -> list[str]:
+    """Implement _split_sentences.
+
+    @satisfies REQ-VG-008
+    """
     protected = re.sub(r"(\d)\.(\d)", r"\1<DOT>\2", text)
     parts = re.split(r"(?<=[.!?])\s+", protected.strip())
     return [p.replace("<DOT>", ".").strip() for p in parts if p.strip()]
 
 
 def _register_line_definitions(line: str, defined: set[str]) -> None:
+    """Implement _register_line_definitions.
+
+    @satisfies REQ-VG-008
+    """
     for match in PARENTHETICAL_DEF.finditer(line):
         raw = match.group(1)
         defined.add(raw)
@@ -122,6 +141,10 @@ def _register_line_definitions(line: str, defined: set[str]) -> None:
 
 
 def _strip_code_and_symbols_for_acronyms(line: str) -> str:
+    """Implement _strip_code_and_symbols_for_acronyms.
+
+    @satisfies REQ-VG-008
+    """
     text = re.sub(r"!\[[^\]]*\]\([^)]+\)", " ", line)
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
     text = re.sub(r"`[^`]*`", " ", text)
@@ -141,6 +164,10 @@ def _check_line_acronyms(
     project_ids: set[str],
     violations: list[str],
 ) -> None:
+    """Implement _check_line_acronyms.
+
+    @satisfies REQ-VG-008
+    """
     _register_line_definitions(raw_line, defined)
     prose = _strip_code_and_symbols_for_acronyms(raw_line)
     for match in ACRONYM_TOKEN.finditer(prose):
@@ -159,6 +186,10 @@ def _check_sentence(
     is_procedural: bool,
     violations: list[str],
 ) -> None:
+    """Implement _check_sentence.
+
+    @satisfies REQ-VG-008
+    """
     if FORBIDDEN_LATIN.search(raw_sentence):
         violations.append(f"{file_rel}:{line_no}: latin-abbrev: {raw_sentence}")
     cleaned = _strip_markdown_markup(raw_sentence)
@@ -189,6 +220,10 @@ def _check_markdown_file(
     project_ids: set[str],
     violations: list[str],
 ) -> int:
+    """Implement _check_markdown_file.
+
+    @satisfies REQ-VG-008
+    """
     rel = str(path.relative_to(root))
     lines = path.read_text(encoding="utf-8").splitlines()
     in_fence = False
@@ -250,6 +285,10 @@ def _check_cpp_file(
     project_ids: set[str],
     violations: list[str],
 ) -> int:
+    """Implement _check_cpp_file.
+
+    @satisfies REQ-VG-008
+    """
     rel = str(path.relative_to(root))
     lines = path.read_text(encoding="utf-8").splitlines()
     defined: set[str] = set()
@@ -271,6 +310,10 @@ def _check_cpp_file(
 
 
 def _extract_xml_prose(elem: ET.Element) -> str:
+    """Implement _extract_xml_prose.
+
+    @satisfies REQ-VG-008
+    """
     parts: list[str] = []
     if elem.tag in CODE_TAGS:
         return " code "
@@ -284,6 +327,10 @@ def _extract_xml_prose(elem: ET.Element) -> str:
 
 
 def _split_issue9_sentences(text: str) -> list[str]:
+    """Implement _split_issue9_sentences.
+
+    @satisfies REQ-VG-008
+    """
     cleaned = re.sub(r"\[[^\]]+\]", "", text)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     if not cleaned:
@@ -292,6 +339,10 @@ def _split_issue9_sentences(text: str) -> list[str]:
 
 
 def _check_issue9_sentence(origin: str, sentence: str, violations: list[str]) -> None:
+    """Implement _check_issue9_sentence.
+
+    @satisfies REQ-VG-008
+    """
     lower = sentence.lower()
     for pattern in ISSUE9_BANNED_PHRASES:
         if re.search(pattern, lower):
@@ -317,6 +368,10 @@ def _run_doxygen_xml_ste100(
     build_dir: pathlib.Path | None,
     doxygen_xml_dir: pathlib.Path | None,
 ) -> int:
+    """Implement _run_doxygen_xml_ste100.
+
+    @satisfies REQ-VG-008
+    """
     root = config.source_root
     ste_cfg = config.ste100
     xml_dir = doxygen_xml_dir
@@ -377,7 +432,10 @@ def run_ste100_check(
     build_dir: pathlib.Path | None = None,
     doxygen_xml_dir: pathlib.Path | None = None,
 ) -> int:
-    """Run ASD-STE100 checks across configured Markdown, C++ comments, or Doxygen XML."""
+    """Run ASD-STE100 checks across configured Markdown, C++ comments, or Doxygen XML.
+
+    @satisfies REQ-VG-008
+    """
     ste_cfg = config.ste100
     if str(ste_cfg.get("mode", "markdown_comments")) == "doxygen_xml":
         return _run_doxygen_xml_ste100(config, build_dir, doxygen_xml_dir)
