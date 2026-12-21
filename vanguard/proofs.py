@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import pathlib
 import subprocess
 import sys
@@ -9,7 +10,7 @@ import tempfile
 import time
 from typing import Any
 
-from .config import VanguardConfig
+from .config import VANGUARD_ROOT, VanguardConfig
 from .toolchain import resolve_tool_path
 
 
@@ -58,17 +59,37 @@ def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
         return []
     z3_py = resolve_tool_path(config.source_root, tools["z3"]["python"])
     results: list[dict[str, Any]] = []
+    scoped = proofs_cfg.get("per_requirement", False)
     for script in scripts:
         rel = str(script.relative_to(config.source_root))
         start = time.monotonic()
-        proc = subprocess.run([str(z3_py), str(script)], capture_output=True, text=True)
+        command = [str(z3_py)]
+        if scoped:
+            command.append(str(VANGUARD_ROOT / "verification" / "check_obligation.py"))
+        proc = subprocess.run([*command, str(script)], capture_output=True, text=True)
         elapsed = round(time.monotonic() - start, 3)
         if proc.returncode != 0:
             sys.stderr.write(proc.stdout)
             sys.stderr.write(proc.stderr)
             raise RuntimeError(f"SMT proof failed: {rel}")
+        evidence = {}
+        if scoped:
+            try:
+                evidence = json.loads(proc.stdout)
+            except ValueError as exc:
+                raise RuntimeError(f"Missing SMT evidence for {rel}") from exc
+            expected = {"counterexample": "unsat", "witness": "sat", "mutant": "sat"}
+            if (
+                not isinstance(evidence, dict)
+                or not isinstance(evidence.get("smt2"), dict)
+                or any(
+                    evidence.get(key) != outcome or not evidence["smt2"].get(key)
+                    for key, outcome in expected.items()
+                )
+            ):
+                raise RuntimeError(f"Incomplete SMT evidence for {rel}")
         print(f"[PASS] SMT {rel} ({elapsed}s)")
-        results.append({"file": rel, "seconds": elapsed, "status": "PASS"})
+        results.append({**evidence, "file": rel, "seconds": elapsed, "status": "PASS"})
     return results
 
 
@@ -216,3 +237,25 @@ def verify_executed_proofs(trace_rows: list[dict[str, Any]], executed_files: set
         for item in missing:
             print(f"[FAIL] {item}", file=sys.stderr)
         raise RuntimeError("Verified requirements reference unexecuted proof artifacts")
+
+
+def check_smt_coverage(rows: list[dict[str, Any]], results: list[dict[str, Any]]) -> None:
+    """Require a bijection between model IDs and executed, scope-matched obligations.
+
+    @satisfies REQ-VG-005
+    """
+    pending = {item["file"]: item.get("scope") for item in results}
+    if not rows or len(pending) != len(results):
+        raise RuntimeError("Empty requirements or duplicate SMT results")
+    for row in rows:
+        scripts = [name for name in row["proofs"] if name.endswith(".py")]
+        if (
+            row["status"] != "verified"
+            or len(scripts) != 1
+            or pathlib.Path(scripts[0]).stem != row["id"]
+            or not row.get("proof_scope", "").strip()
+            or pending.pop(scripts[0], None) != row["proof_scope"]
+        ):
+            raise RuntimeError(f"{row['id']}: missing or mismatched SMT obligation")
+    if pending:
+        raise RuntimeError(f"Unassigned SMT obligations: {sorted(pending)}")

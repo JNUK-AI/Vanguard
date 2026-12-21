@@ -48,6 +48,23 @@ Vanguard enforces four traceability layers when configured in `vanguard.toml`:
 3. **AST Symbol-Level Audit:** Every top-level function, class, and method under `python_symbol_roots` carries `@satisfies <REQ-ID>` in its docstring. C++ consumers get equivalent checking via Doxygen XML.
 4. **Component Binding:** With `strict_symbol_component_match = true`, every cited requirement must own the file containing that symbol or inline citation.
 
+## Scoped Model Checks
+
+The `per_requirement` option selects [the symbolic driver](verification/check_obligation.py) for each project proof module.
+The pinned interpreter runs the driver outside the standard library package.
+The driver checks the following conditions under the same assumptions.
+
+| Query | Required result |
+| :--- | :--- |
+| `domain AND NOT claim` | `unsat` |
+| `domain AND claim AND witness` | `sat` |
+| `domain AND claim AND NOT mutant` | `sat` |
+
+The runner checks the module name and docstring against the requirement ID and `proofScope`.
+Each trace needs a distinct module. The runner rejects extra modules.
+The report contains replayable queries and both concrete models.
+Review each abstraction against the source code and runtime tests.
+
 ## Formal Proofs and TCB Boundary
 
 Five `Z3` `SMT` scripts verify core gate invariants with both soundness (`unsat`) and non-vacuity (`sat` valid model and `sat` mutant) checks:

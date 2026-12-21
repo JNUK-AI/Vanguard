@@ -14,7 +14,7 @@ import tempfile
 import time
 from typing import Any
 
-from .config import VanguardConfig
+from .config import VANGUARD_ROOT, VanguardConfig
 from .toolchain import resolve_tool_path
 
 FORBIDDEN_PATTERNS = [
@@ -227,7 +227,9 @@ def validate_sysml_models(config: VanguardConfig, tools: dict[str, Any]) -> list
     """
     source_root = config.source_root
     sysml_cfg = config.sysml
-    roots = sysml_cfg.get("roots", ["models/sysml"])
+    roots = list(sysml_cfg.get("roots", ["models/sysml"]))
+    if sysml_cfg.get("include_vanguard_normative", False):
+        roots.append(os.path.relpath(VANGUARD_ROOT / "sysml", source_root))
     core_dirs: list[pathlib.Path] = []
     core_files: list[pathlib.Path] = []
     for root_rel in roots:
@@ -267,6 +269,8 @@ def validate_sysml_models(config: VanguardConfig, tools: dict[str, Any]) -> list
     if component_dirs or len(core_dirs) > 1:
         with tempfile.TemporaryDirectory(prefix="vanguard-sysml-") as staging:
             staging_path = pathlib.Path(staging)
+            # Syster reports the temporary aliases even after the staging tree is removed.
+            roots.append(staging_path.as_posix())
             for idx, cdir in enumerate(core_dirs):
                 name = "core" if len(core_dirs) == 1 else f"core_{idx}"
                 (staging_path / name).symlink_to(cdir, target_is_directory=True)
@@ -328,8 +332,8 @@ def _check_syster_json_output(
             errors.append(f"syster: invalid JSON output: {exc}")
         else:
             project_prefixes = [r.rstrip("/") + "/" for r in roots]
-            for cdir in component_dirs:
-                project_prefixes.append(str(cdir.resolve()).replace("\\", "/"))
+            project_prefixes.extend((source_root / r).resolve().as_posix() + "/" for r in roots)
+            project_prefixes.extend(cdir.resolve().as_posix() + "/" for cdir in component_dirs)
             diagnostics = payload.get("diagnostics", [])
             proj_diags = []
             for diag in diagnostics:

@@ -24,3 +24,7 @@ These repository files form the thin I/O and bootstrap boundary:
 ## Known Soundness Limits
 
 Level 1 self-hosting verifies model invariants, gate orchestration logic, and parser edge cases. It does not produce a machine-checked proof of the Python runtime implementation.
+
+The [obligation driver](check_obligation.py) runs trusted project modules in the pinned solver interpreter.
+The driver checks symbolic properties under their stated assumptions. It records three queries in `SMT-LIB` format for each obligation.
+Review the correspondence between those properties and the implementation separately.

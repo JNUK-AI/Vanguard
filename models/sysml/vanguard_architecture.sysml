@@ -17,7 +17,7 @@ package VanguardArchitecture {
     }
 
     part def TraceabilityAuditor {
-        doc /* Audits normative references, verification traces, and zero-orphan code coverage. */
+        doc /* Audits normative references, verification traces, zero-orphan code coverage, and compiled GoogleTest links. */
         port reportIn : VerificationReportPort;
         port reportOut : VerificationReportPort;
     }
@@ -29,7 +29,9 @@ package VanguardArchitecture {
     }
 
     part def ProofOrchestrator {
-        doc /* Runs Z3 SMT proofs, TLA+ model checks, and ESBMC harnesses with vacuity probes. */
+        doc /* Runs Z3 SMT proofs, TLA+ model checks, and ESBMC harnesses with vacuity probes.
+            In per-requirement mode, matches each obligation to its declared scope and records
+            replayable queries for counterexamples, reachable witnesses, and faulty variants. */
         port reportIn : VerificationReportPort;
         port reportOut : VerificationReportPort;
     }

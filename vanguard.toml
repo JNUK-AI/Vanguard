@@ -12,9 +12,9 @@ require_wired_defs = true
 strict_hygiene = true
 
 [traceability]
-impl_roots = ["vanguard", "scripts", "vanguard.py"]
-python_symbol_roots = ["vanguard", "scripts", "vanguard.py"]
-inline_req_roots = ["vanguard", "scripts", "vanguard.py"]
+impl_roots = ["vanguard", "scripts", "vanguard.py", "verification/check_obligation.py"]
+python_symbol_roots = ["vanguard", "scripts", "vanguard.py", "verification/check_obligation.py"]
+inline_req_roots = ["vanguard", "scripts", "vanguard.py", "verification/check_obligation.py"]
 inline_req_regex = "\\bREQ-VG-\\d+\\b"
 satisfies_id_regex = "\\bREQ-VG-\\d+\\b"
 strict_symbol_component_match = true

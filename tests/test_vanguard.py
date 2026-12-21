@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import pathlib
 import sys
 import tempfile
@@ -15,11 +16,83 @@ from vanguard.abi import compare_maps, parse_cpp_enum, parse_sysml_int_part, ver
 from vanguard.config import load_config
 from vanguard.dag_check import check_library_isolation, load_allowed_edges
 from vanguard.ste100_check import run_ste100_check
-from vanguard.sysml import check_docs_and_wired_defs, check_strict_hygiene, has_direct_doc
-from vanguard.traceability import audit_requirements_and_traceability, audit_zero_orphan_code
+from vanguard.sysml import _check_syster_json_output, check_docs_and_wired_defs, check_strict_hygiene, has_direct_doc
+from vanguard.traceability import audit_requirements_and_traceability, audit_zero_orphan_code, trace_gtest
+
+MODEL = """
+requirement <R01> walking { subject system : Game; }
+assert satisfy walking by player;
+verification def Walking { subject sut : Game; objective { verify walking; } }
+"""
+
+
+class TraceTests(unittest.TestCase):
+    def test_links(self):
+        listing = "Walking.\n  Moves\n"
+        self.assertEqual(trace_gtest(MODEL, listing), ["R01 walking -> player -> Walking"])
+        for model in (
+            MODEL + MODEL,
+            MODEL.replace("assert", "// assert"),
+            MODEL.replace("walking by", "absent by"),
+            MODEL.replace("verify walking", "verify missing"),
+            MODEL.replace("objective", "/* objective").replace("; } }", "; } */ }"),
+            MODEL + " assert satisfy walking by player;",
+        ):
+            with self.subTest(model=model), self.assertRaises(ValueError):
+                trace_gtest(model, listing)
+        for broken in (
+            "",
+            "Walking.\n  DISABLED_Moves\n",
+            listing + "Extra.\n  Runs\n",
+        ):
+            with self.subTest(listing=broken), self.assertRaises(ValueError):
+                trace_gtest(MODEL, broken)
+
+    def test_contracts(self):
+        listing = "Walking.\n  Moves\n"
+        declaration = "attribute speed;"
+        model = MODEL + "doc /* speed */ " + declaration
+        self.assertTrue(trace_gtest(model, listing, contracts=[declaration]))
+        for invalid in ("", [" "], [1], declaration):
+            with self.assertRaises(ValueError):
+                trace_gtest(model, listing, contracts=invalid)
+        with self.assertRaises(ValueError):
+            trace_gtest(model, listing, single_host=0)
+
+    def test_profiles(self):
+        listing = "Walking.\n  Moves\n"
+        shared = MODEL + "assert satisfy walking by editor;"
+        self.assertEqual(
+            trace_gtest(shared, listing, single_host=False), ["R01 walking -> player, editor -> Walking"]
+        )
+        with self.assertRaises(ValueError):
+            trace_gtest(shared, listing)
+        for broken in ("", listing, "DISABLED_Demo.\n  Moves\n"):
+            with self.assertRaises(ValueError):
+                trace_gtest(MODEL, broken, isolated=True)
+        self.assertEqual(trace_gtest(MODEL, "Demo.\n  Moves\n", isolated=True), ["Demo"])
+        for extra in ("/* attribute speed; */", '"attribute speed;"', "// attribute speed;"):
+            with self.assertRaises(ValueError):
+                trace_gtest(MODEL + extra, listing, contracts=["attribute speed;"])
+        self.assertTrue(trace_gtest(MODEL + "attribute   speed;", listing, contracts=["attribute speed;"]))
 
 
 class VanguardTests(unittest.TestCase):
+    def test_staged_diagnostic(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            stage = root / "stage"
+            error = {"file": str(stage / "core_0/Game.sysml"), "message": "undefined type"}
+            library = {"file": str(root / "library/Unit.sysml")}
+            with self.assertRaises(RuntimeError):
+                _check_syster_json_output(json.dumps({"diagnostics": [error, library]}), 1, "",
+                                          [str(stage)], [], root)
+            _check_syster_json_output(json.dumps({"diagnostics": [library]}), 1, "",
+                                      [str(stage)], [], root)
+            with self.assertRaises(RuntimeError):
+                _check_syster_json_output(json.dumps({"diagnostics": [error]}), 1, "",
+                                          ["stage"], [], root)
+
     def test_config_loading_and_defaults(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
@@ -44,6 +117,7 @@ class VanguardTests(unittest.TestCase):
                 encoding="utf-8",
             )
             self.assertEqual(parse_sysml_int_part((root / "abi.sysml").read_text(), "Ops"), {"Read": 0, "Write": 1})
+            self.assertEqual(parse_sysml_int_part("part def Codes {\nattribute A : ScalarValues::Integer = 2;\n}", "Codes"), {"A": 2})
             self.assertEqual(parse_cpp_enum((root / "abi.hpp").read_text(), "OrdOp", ordinal_fallback=True), {"Read": 0, "Write": 1})
             errs: list[str] = []
             compare_maps("t", {"a": 1}, {"a": 2}, errs)
@@ -84,9 +158,9 @@ class VanguardTests(unittest.TestCase):
             impl.write_text("/// Test.\n", encoding="utf-8")
             model = root / "req.sysml"
             model.write_text(
-                'package Demo {\n  doc /* Demo. */\n  requirement def <\'REQ-1\'> R1 {\n    doc /* R1. */\n'
+                "package Demo {\n  doc /* Demo. */\n  requirement def <'REQ-1'> R1 {\n    doc /* R1. */\n"
                 '    @NormativeRef { \'standard\' = "ISO"; volume = "1"; clause = "1.1"; normType = "shall"; }\n  }\n'
-                '  verification def V1 {\n    doc /* V1. */\n'
+                "  verification def V1 {\n    doc /* V1. */\n"
                 '    @VerificationTrace { requirementId = "REQ-1"; subsystem = "Core"; status = "audited_tcb"; targetPhase = "Phase 1"; component = "src/mod.hpp"; smtProof = ""; bmcProof = ""; tlaModel = ""; runtimeTest = ""; }\n  }\n}\n',
                 encoding="utf-8",
             )
@@ -99,6 +173,58 @@ class VanguardTests(unittest.TestCase):
             self.assertEqual(len(reqs), 1)
             audit = audit_zero_orphan_code(cfg, rows)
             self.assertEqual(audit["files_checked"], 1)
+
+            usage = model.read_text().replace("def <'REQ-1'>", "<R01>").replace("REQ-1", "R01")
+            usage = usage.replace("audited_tcb", "runtime").replace(
+                'runtimeTest = ""', 'runtimeTest = "test.cpp"'
+            )
+            model.write_text(usage)
+            (root / "test.cpp").touch()
+            self.assertEqual(audit_requirements_and_traceability(cfg, [model])[1][0]["id"], "R01")
+            for invalid in (
+                usage.replace("test.cpp", "missing.cpp"),
+                usage.replace("test.cpp", ""),
+                usage.replace('smtProof = ""', 'smtProof = "proof.py"'),
+                usage + usage,
+            ):
+                model.write_text(invalid)
+                with self.assertRaises(RuntimeError):
+                    audit_requirements_and_traceability(cfg, [model])
+
+    def test_scoped_trace_requires_runner_and_matching_objective(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            model = root / "Test.sysml"
+            config = root / "vanguard.toml"
+            for name in ("R01.py", "Test.cpp"):
+                (root / name).touch()
+            valid = """requirement <R01> walking {
+                @NormativeRef { 'standard' = "Test"; volume = "1"; clause = "1"; normType = "shall"; }
+            }
+            verification def Walking {
+                doc /* Check walking. */
+                objective { verify walking; }
+                @VerificationTrace {
+                    requirementId = "R01"; component = "Test.cpp"; status = "verified";
+                    runtimeTest = "Test.cpp"; smtProof = "R01.py"; proofScope = "Forward progress";
+                }
+            }"""
+            model.write_text(valid)
+            config.write_text('[gtest]\nmodel = "Test.sysml"\n')
+            with self.assertRaises(RuntimeError):
+                audit_requirements_and_traceability(load_config(root), [model])
+            config.write_text(config.read_text() + "[proofs]\nper_requirement = true\n")
+            cfg = load_config(root)
+            for invalid in (
+                valid.replace("verify walking", "verify flying"),
+                valid.replace('runtimeTest = "Test.cpp"', 'runtimeTest = ""'),
+                valid.replace('smtProof = "R01.py"', 'smtProof = ""'),
+            ):
+                model.write_text(invalid)
+                with self.assertRaises(RuntimeError):
+                    audit_requirements_and_traceability(cfg, [model])
+            model.write_text(valid)
+            self.assertEqual(audit_requirements_and_traceability(cfg, [model])[1][0]["id"], "R01")
 
     def test_ste100_merges_allowlists(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

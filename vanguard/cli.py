@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
+import subprocess
 import sys
 from typing import Any
 
@@ -15,7 +16,7 @@ from .dag_check import run_dag_check
 from .doxygen_check import run_doxygen_check
 from .format_check import run_format_check
 from .hooks import install_pre_commit_hook, load_hook_module
-from .proofs import run_bmc_proofs, run_smt_proofs, run_tla_checks, verify_executed_proofs
+from .proofs import check_smt_coverage, run_bmc_proofs, run_smt_proofs, run_tla_checks, verify_executed_proofs
 from .sanitizers_check import run_sanitizers_check
 from .ste100_check import run_ste100_check
 from .sysml import validate_sysml_models
@@ -23,6 +24,7 @@ from .toolchain import verify_toolchain_lock
 from .traceability import (
     audit_requirements_and_traceability,
     audit_zero_orphan_code,
+    trace_gtest,
     print_traceability_summary,
     write_traceability_markdown,
 )
@@ -61,6 +63,8 @@ def _cmd_sysml_verify(args: argparse.Namespace) -> int:
                     extra_report.update(extra)
 
         smt_results = run_smt_proofs(config, tools)
+        if config.proofs.get("per_requirement", False):
+            check_smt_coverage(trace_rows, smt_results)
         tla_results = run_tla_checks(config, tools)
         bmc_results = run_bmc_proofs(config, tools)
 
@@ -118,7 +122,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_sysml.add_argument("--config", type=pathlib.Path, default=None)
     p_sysml.add_argument("--doxygen-xml", type=pathlib.Path, default=None)
 
-    add_common(sub.add_parser("format", help="Verify WebKit / clang-format style"))
+    p_trace = sub.add_parser("gtest-trace", help="Match SysML objectives to compiled GoogleTest suites")
+    add_common(p_trace)
+    p_trace.add_argument("executables", type=pathlib.Path, nargs="+")
+    p_trace.add_argument("--isolated", action="store_true")
+
+    p_format = sub.add_parser("format", help="Verify WebKit / clang-format style")
+    add_common(p_format)
+    p_format.add_argument("--formatter", default="clang-format")
+    p_format.add_argument("--file-list", type=pathlib.Path)
     add_common(sub.add_parser("doxygen", help="Run Doxygen and verify AST comment coverage"), need_build=True)
 
     p_ste = sub.add_parser("ste100", help="Check ASD-STE100 style rules")
@@ -142,6 +154,7 @@ def main(argv: list[str] | None = None) -> int:
 
     @satisfies REQ-VG-006
     """
+
     args = build_parser().parse_args(argv)
     if args.command == "sysml-verify":
         return _cmd_sysml_verify(args)
@@ -149,8 +162,30 @@ def main(argv: list[str] | None = None) -> int:
         return install_pre_commit_hook(args.source_root)
 
     config = load_config(args.source_root, args.config)
+    if args.command == "gtest-trace":
+        profile = config.section("gtest")
+        try:
+            model = (config.source_root / profile["model"]).read_text(encoding="utf-8")
+            listing = "\n".join(
+                subprocess.check_output([exe.resolve(), "--gtest_list_tests"], text=True)
+                for exe in args.executables
+            )
+            print(
+                *trace_gtest(
+                    model,
+                    listing,
+                    single_host=profile.get("single_host", True),
+                    isolated=args.isolated,
+                    contracts=profile.get("contracts", ()),
+                ),
+                sep="\n",
+            )
+        except (KeyError, ValueError, OSError, subprocess.CalledProcessError) as exc:
+            print(f"gtest-trace failed: {exc}", file=sys.stderr)
+            return 1
+        return 0
     if args.command == "format":
-        return run_format_check(config)
+        return run_format_check(config, args.file_list, args.formatter)
     if args.command == "doxygen":
         return run_doxygen_check(config, args.build_dir)
     if args.command == "ste100":

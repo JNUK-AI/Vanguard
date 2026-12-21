@@ -14,7 +14,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-002'> SysmlValidationAndHygiene {
-        doc /* Vanguard shall validate SysML v2 models, direct doc blocks, wired definitions, and strict hygiene rules. */
+        doc /* Vanguard shall validate SysML v2 models, direct doc blocks, wired definitions, and strict hygiene rules. Reject diagnostics in every configured or staged model directory. */
         @NormativeRef {
             'standard' = "OMG SysML v2";
             volume = "1";
@@ -25,7 +25,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-003'> TraceabilityAndZeroOrphan {
-        doc /* Vanguard shall require normative citations, verification traces, and zero orphan implementation files. */
+        doc /* Vanguard shall require normative citations, verification traces, and zero orphan implementation files. Accept quoted identifiers and unquoted short names. Require an existing test file for runtime-only evidence and keep this status separate from formal verification. For GoogleTest models bind each scoped trace to the requirement in its enclosing objective. The GoogleTest profile shall match each allocated requirement to one distinct active suite and reject unassigned suites, conflicting demo suites and missing model contracts. */
         @NormativeRef {
             'standard' = "DO-330";
             volume = "1";
@@ -36,7 +36,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-004'> AbiRefinementEquivalence {
-        doc /* Vanguard shall verify bidirectional key-set and value equality between SysML and C++ ABI declarations. */
+        doc /* Vanguard shall verify bidirectional key-set and value equality between SysML and C++ ABI declarations, including ScalarValues-qualified integers. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -47,7 +47,10 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-005'> ProofClosureAndVacuity {
-        doc /* Vanguard shall verify proof execution closure and fail any BMC harness whose vacuity probe passes. */
+        doc /* Vanguard shall verify proof execution closure and fail any BMC harness whose vacuity probe passes.
+               In per-requirement mode require one distinct SMT obligation per requirement.
+               Match its identifier and stated scope to the trace. Reject a scoped trace without per-requirement execution or an existing runtime test. Require an unsatisfiable
+               counterexample query, a satisfiable witness and a satisfiable mutant counterexample. Record all three queries for independent replay. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";

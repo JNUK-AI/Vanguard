@@ -13,14 +13,14 @@ from .config import VanguardConfig
 from .sysml import check_docs_and_wired_defs, check_strict_hygiene, extract_block, strip_sysml_comments
 
 REQ_DECL_RE = re.compile(
-    r"\brequirement(?:\s+def)?\s+(?:<'([^']+)'>\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\{"
+    r"\brequirement(?:\s+def)?\s+(?:<(?:'([^']+)'|([A-Za-z_]\w*))>\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\{"
 )
 NORM_REF_RE = re.compile(r"@NormativeRef\s*\{")
 VERIFY_TRACE_RE = re.compile(r"@VerificationTrace\s*\{")
 ATTR_ASSIGN_RE = re.compile(
     r"(?:'([A-Za-z_][A-Za-z0-9_]*)'|([A-Za-z_][A-Za-z0-9_]*))\s*=\s*\"([^\"]*)\""
 )
-VALID_TRACE_STATUSES = {"verified", "audited_tcb", "planned"}
+VALID_TRACE_STATUSES = {"verified", "audited_tcb", "planned", "runtime"}
 
 
 def parse_attrs(block: str) -> dict[str, str]:
@@ -56,6 +56,9 @@ def audit_requirements_and_traceability(
     requirements: list[dict[str, Any]] = []
     traces: dict[str, dict[str, Any]] = {}
     errors: list[str] = []
+    scoped = config.proofs.get("per_requirement", False)
+    check_objectives = scoped and bool(config.section("gtest"))
+    objectives: dict[str, str] = {}
 
     for path in sysml_files:
         rel = str(path.relative_to(source_root))
@@ -63,8 +66,10 @@ def audit_requirements_and_traceability(
         cleaned = strip_sysml_comments(text)
 
         for match in REQ_DECL_RE.finditer(cleaned):
-            req_id = match.group(1) or match.group(2)
-            req_name = match.group(2)
+            req_name = match.group(3)
+            req_id = match.group(1) or match.group(2) or req_name
+            if any(req["id"] == req_id for req in requirements):
+                errors.append(f"{rel}: duplicate requirement ID '{req_id}'")
             body = extract_block(cleaned, match.end() - 1)
             norm_match = NORM_REF_RE.search(body)
             if not norm_match:
@@ -85,7 +90,20 @@ def audit_requirements_and_traceability(
                 }
             )
 
-        for match in VERIFY_TRACE_RE.finditer(cleaned):
+        # Preserve offsets so the trace must occur inside its own verification block.
+        tokens = re.sub(r'"(?:\\.|[^"\\])*"', lambda m: " " * len(m[0]), cleaned)
+        enclosing: dict[int, str] = {}
+        if check_objectives:
+            for definition in re.finditer(r"\bverification\s+def\s+\w+\s*\{", tokens):
+                block = extract_block(tokens, definition.end() - 1)
+                targets = re.findall(r"\bobjective\s*\{\s*verify\s+(\w+)\s*;\s*\}", block)
+                links = list(VERIFY_TRACE_RE.finditer(block))
+                if len(targets) != 1 or len(links) != 1:
+                    errors.append(f"{rel}: expected one objective and trace per verification definition")
+                else:
+                    enclosing[definition.end() + links[0].start()] = targets[0]
+
+        for match in VERIFY_TRACE_RE.finditer(tokens):
             trace_body = extract_block(cleaned, match.end() - 1)
             attrs = parse_attrs(trace_body)
             req_id = attrs.get("requirementId", "")
@@ -96,6 +114,13 @@ def audit_requirements_and_traceability(
                 errors.append(f"{rel}: duplicate @VerificationTrace for requirementId '{req_id}'")
                 continue
 
+            if check_objectives:
+                objectives[req_id] = enclosing.get(match.start(), "")
+            if attrs.get("proofScope") and not scoped:
+                errors.append(f"{rel}: {req_id} proofScope requires proofs.per_requirement")
+            if scoped:
+                if not attrs.get("smtProof") or not (source_root / attrs.get("runtimeTest", "")).is_file():
+                    errors.append(f"{rel}: {req_id} requires an SMT obligation and runtime test")
             status = attrs.get("status", "")
             if status not in VALID_TRACE_STATUSES:
                 errors.append(f"{rel}: invalid status '{status}' for '{req_id}'")
@@ -116,6 +141,11 @@ def audit_requirements_and_traceability(
                     ref = attrs.get(key, "")
                     if ref and not (source_root / ref).exists():
                         errors.append(f"{rel}: verified trace for '{req_id}' references missing {key}: {ref}")
+            elif status == "runtime":
+                if not (source_root / attrs.get("runtimeTest", "")).is_file():
+                    errors.append(f"{rel}: missing runtime test for '{req_id}'")
+                if any(attrs.get(k) for k in ("smtProof", "bmcProof", "tlaModel")):
+                    errors.append(f"{rel}: runtime-only trace '{req_id}' lists formal proofs")
             elif status == "planned":
                 if target_phase not in valid_planned_phases:
                     errors.append(f"{rel}: planned trace for '{req_id}' has invalid targetPhase '{target_phase}'")
@@ -153,6 +183,8 @@ def audit_requirements_and_traceability(
         if not trace:
             errors.append(f"Requirement '{req_id}' has no @VerificationTrace entry")
             continue
+        if check_objectives and objectives.get(req_id) != req["name"]:
+            errors.append(f"{req_id}: trace does not match its verification objective for {req['name']}")
         proofs = [p for p in (trace.get("smtProof"), trace.get("bmcProof"), trace.get("tlaModel")) if p]
         nref = req["normative_ref"]
         trace_rows.append(
@@ -167,6 +199,7 @@ def audit_requirements_and_traceability(
                 "clause": nref.get("clause", ""),
                 "component": trace.get("component", ""),
                 "proofs": proofs,
+                "proof_scope": trace.get("proofScope", ""),
                 "runtime_test": trace.get("runtimeTest", ""),
             }
         )
@@ -571,11 +604,17 @@ def print_traceability_summary(trace_rows: list[dict[str, Any]]) -> dict[str, in
     print(
         f"\nTraceability Summary: {len(trace_rows)} total | "
         f"verified: {counts['verified']} | audited_tcb: {counts['audited_tcb']} | "
-        f"planned: {counts['planned']} ({phase_summary})"
+        f"runtime: {counts.get('runtime', 0)} | planned: {counts['planned']} ({phase_summary})"
     )
-    print("Traceability Matrix (Requirement -> Standard & Clause -> Component -> Formal Proof -> Runtime Test):")
+    print(
+        "Traceability Matrix (Requirement -> Standard & Clause -> Component -> Formal Proof -> Runtime Test):"
+    )
     for row in trace_rows:
-        proofs = ", ".join(row["proofs"]) if row["proofs"] else "TCB audit"
+        proofs = (
+            ", ".join(row["proofs"])
+            if row["proofs"]
+            else ("TCB audit" if row["status"] == "audited_tcb" else "none")
+        )
         runtime = row["runtime_test"] or "audit"
         print(
             f"  [{row['status']}:{row['target_phase']}] {row['id']} -> "
@@ -598,14 +637,27 @@ def write_traceability_markdown(
         "",
         f"Total requirements: **{len(trace_rows)}** "
         f"(verified: **{counts['verified']}**, audited TCB: **{counts['audited_tcb']}**, "
-        f"planned: **{counts['planned']}**).",
+        f"runtime: **{counts.get('runtime', 0)}**, planned: **{counts['planned']}**).",
         "",
         "| Requirement ID | Subsystem | Standard & Clause | Component | Formal Proofs | Runtime Test | Status / Target |",
         "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
     ]
+    if any(row.get("proof_scope") for row in trace_rows):
+        lines[-2:-2] = [
+            "Verified applies to the stated model property under its assumptions. "
+            "The runtime test column identifies the associated suite source. "
+            "See the JSON report for replayable solver queries, witnesses and mutant counterexamples.",
+            "",
+        ]
     for row in trace_rows:
-        proofs = ", ".join(f"`{p}`" for p in row["proofs"]) if row["proofs"] else "TCB audit"
+        proofs = (
+            ", ".join(f"`{p}`" for p in row["proofs"])
+            if row["proofs"]
+            else ("TCB audit" if row["status"] == "audited_tcb" else "none")
+        )
         runtime = f"`{row['runtime_test']}`" if row["runtime_test"] else "audit"
+        if row.get("proof_scope"):
+            proofs += "<br>" + row["proof_scope"].replace("|", "&#124;")
         status_label = f"{row['status']} ({row['target_phase']})"
         lines.append(
             f"| `{row['id']}` | {row['subsystem']} | {row['standard']} `{row['clause']}` | "
@@ -613,3 +665,86 @@ def write_traceability_markdown(
         )
     lines.append("")
     path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def trace_gtest(
+    model: str,
+    listing: str,
+    *,
+    single_host: bool = True,
+    isolated: bool = False,
+    contracts: list[str] | tuple[str, ...] = (),
+) -> list[str]:
+    """Return allocated hosts and one active suite per named requirement.
+
+    @satisfies REQ-VG-003
+    """
+    if not isinstance(single_host, bool):
+        raise ValueError("single_host must be a boolean")
+    if not isinstance(contracts, (list, tuple)) or any(
+        not isinstance(item, str) or not item.strip() for item in contracts
+    ):
+        raise ValueError("contracts must be an array of nonempty declarations")
+
+    # Keep literal delimiters out of the declaration scan, including quoted names.
+    literals = r"""'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*\""""
+    model = re.sub(literals, " ", strip_sysml_comments(model))
+    model = " ".join(model.split())
+    requirements = re.findall(r"\brequirement <(R\d+)> (\w+) \{", model)
+    allocations = re.findall(r"\bassert satisfy (\w+) by (editor|player);", model)
+    objectives = re.findall(r"\bverification def (\w+) \{[^{}]*?objective \{ verify (\w+); \}", model)
+    for token, links in [
+        ("requirement", requirements),
+        ("satisfy", allocations),
+        ("verification def", objectives),
+        ("verify", objectives),
+    ]:
+        if not links or len(re.findall(r"\b" + token + r"\b", model)) != len(links):
+            raise ValueError(f"Missing or unsupported {token} declaration")
+    names = {name for _, name in requirements}
+    if len(names) != len(requirements) or len(dict(requirements)) != len(requirements):
+        raise ValueError("Duplicate requirement name or ID")
+    if any(name not in names for name, _ in allocations) or len(set(allocations)) != len(allocations):
+        raise ValueError("Dangling or duplicate allocation")
+    if (
+        len(objectives) != len(names)
+        or {n for _, n in objectives} != names
+        or len(dict(objectives)) != len(names)
+    ):
+        raise ValueError("Require one distinct verification definition per requirement")
+    # A doc comment leaves its introducer between otherwise adjacent declarations.
+    compact = re.sub(r"\bdoc\b", "", model).replace(" ", "")
+    for declaration in contracts:
+        if "".join(declaration.split()) not in compact:
+            raise ValueError(f"Missing model contract: {declaration}")
+    active = set()
+    suite = None
+    for line in listing.splitlines():
+        if line and not line.startswith(" "):
+            suite = line[:-1] if line.endswith(".") else None
+        elif (
+            suite
+            and re.fullmatch(r"  \w+", line)
+            and not line.strip().startswith("DISABLED_")
+            and not suite.startswith("DISABLED_")
+        ):
+            active.add(suite)
+    expected = set(dict(objectives))
+    result = []
+    for ident, name in requirements:
+        hosts = [h for n, h in allocations if n == name]
+        if not hosts:
+            raise ValueError(f"{ident} {name} lacks a host")
+        if single_host and len(hosts) != 1:
+            raise ValueError(f"{ident} {name} requires exactly one host")
+        suite = next(s for s, n in objectives if n == name)
+        result.append(f'{ident} {name} -> {", ".join(hosts)} -> {suite}')
+    if isolated:
+        if not active or active & expected:
+            raise ValueError(f"Expected independent active suites, conflicts: {sorted(active & expected)}")
+        return sorted(active)
+    if active != expected:
+        raise ValueError(
+            f"Missing active suites {sorted(expected-active)}, unassigned suites {sorted(active-expected)}"
+        )
+    return result

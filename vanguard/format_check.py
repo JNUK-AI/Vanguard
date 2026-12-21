@@ -10,7 +10,9 @@ import sys
 from .config import VanguardConfig
 
 
-def run_format_check(config: VanguardConfig) -> int:
+def run_format_check(
+    config: VanguardConfig, file_list: pathlib.Path | None = None, formatter: str = "clang-format"
+) -> int:
     """Verify formatting across configured source directories using clang-format.
 
     @satisfies REQ-VG-009
@@ -18,11 +20,14 @@ def run_format_check(config: VanguardConfig) -> int:
     source_root = config.source_root
     fmt_cfg = config.format
     targets = fmt_cfg.get("targets", [])
-    if not targets:
+    if file_list is not None:
+        files = file_list.read_text(encoding="utf-8").splitlines()
+        targets = []
+    elif not targets:
         print("No [format.targets] configured; skipping format check.")
         return 0
-
-    files: list[str] = []
+    else:
+        files = []
     for entry in targets:
         base = source_root / entry["dir"]
         if not base.exists():
@@ -35,7 +40,7 @@ def run_format_check(config: VanguardConfig) -> int:
         print("No C/C++ source files found to format-check.", file=sys.stderr)
         return 1
 
-    cmd = ["clang-format"]
+    cmd = [formatter]
     style = fmt_cfg.get("style")
     if style:
         cmd.append(f"-style={style}")

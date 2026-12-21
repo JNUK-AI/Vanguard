@@ -26,6 +26,7 @@ vanguard_register_gates(
 
 Invoke directly via `python3 tools/vanguard/vanguard.py <subcommand> <source_root> [build_dir]`:
 
+- `gtest-trace`: Check allocations and verification objectives against active suites in compiled GoogleTest executables.
 - `sysml-verify`: Validate toolchain pins, `SysML` v2 models, ABI refinement, strict file/symbol zero-orphan traceability, hooks, `SMT`, `TLA+`, and `BMC` proofs.
 - `format`: Verify WebKit formatting with `clang-format --dry-run --Werror`.
 - `doxygen`: Run `doxygen` and verify 100% Clang JSON-AST comment coverage.
@@ -56,3 +57,52 @@ python3 vanguard.py sysml-verify . build
 ## Naming
 
 Vanguard honors `HMS` Vanguard, the last Royal Navy battleship (1946), and reflects verification leading at the front of every project.
+
+## GoogleTest profile
+
+Use `vanguard_register_gtest` for models with `requirement <R01>`, `assert satisfy`, and `objective { verify ...; }`.
+This profile checks links and declarations. Run the tests separately with `CTest`.
+Use `sysml-verify` for formal proofs.
+
+```toml
+[gtest]
+model = "model/Game.sysml"
+single_host = false
+contracts = ["attribute speed : ScalarValues::Real;"]
+```
+
+```cmake
+find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+include("${VANGUARD_DIR}/cmake/VanguardGates.cmake")
+vanguard_register_gtest(TARGETS game_tests SOURCE_LIST "${manifest}")
+```
+
+Pass one absolute path per line in the source list for `check-format`.
+Use `TRACE_ALL` to run the trace check during each build.
+Use `DEMO` with a separate test target to check suite isolation.
+The default `single_host = true` requires one allocation per requirement.
+Set it to `false` to permit both `editor` and `player`.
+
+```sh
+python3 vanguard.py gtest-trace . build/game_tests
+```
+
+Add `FORMAL` to `vanguard_register_gtest` to register `sysml_verify` and the `verify_all` target.
+Set `include_vanguard_normative = true` in `[sysml]` to include the shared metadata definitions.
+Use `runtime` for traces with a test file and no formal proof.
+Use `verified` for the documented proof scope.
+
+### Per-requirement proofs
+
+Set `per_requirement = true` under `[proofs]` for one symbolic obligation per requirement.
+Name each module after the requirement ID, for example `R01.py`.
+Match the module docstring to `proofScope` in the verification trace.
+Keep the runtime test reference and the corresponding objective together for the GoogleTest profile.
+Use the [driver](verification/check_obligation.py) with the pinned `Z3` interpreter.
+
+Define four Boolean expressions in each module.
+Use `domain` for assumptions and `claim` for the property.
+Supply a reachable `witness` and a `mutant` with a faulty rule.
+The driver rejects counterexamples to the claim, infeasible witnesses and undetected mutants.
+The report includes concrete models for both satisfiable queries.
+Replay the three queries from each `smt2` record with `z3 -smt2 -in`.

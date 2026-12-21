@@ -18,7 +18,7 @@ package VanguardVerification {
     }
 
     verification def VerifySysmlValidation {
-        doc /* Traces SysML v2 validation and hygiene enforcement to TLA+ and unit tests. */
+        doc /* Traces SysML v2 validation, staged diagnostics and hygiene enforcement to TLA+ and unit tests. */
         @VerificationTrace {
             requirementId = "REQ-VG-002";
             subsystem = "SysML";
@@ -33,7 +33,7 @@ package VanguardVerification {
     }
 
     verification def VerifyTraceabilityAudit {
-        doc /* Traces normative citation and zero-orphan checks to SMT, TLA+, and unit tests. */
+        doc /* Traces normative citation, runtime evidence, short identifiers, compiled suite mutation tests and zero-orphan checks to SMT, TLA+, and unit tests. */
         @VerificationTrace {
             requirementId = "REQ-VG-003";
             subsystem = "Traceability";
@@ -63,13 +63,13 @@ package VanguardVerification {
     }
 
     verification def VerifyProofClosureAndVacuity {
-        doc /* Traces proof execution closure and vacuity probes to SMT, TLA+, and unit tests. */
+        doc /* Traces proof execution closure, per-requirement scope, query replay and vacuity probes to SMT, TLA+, and unit tests. */
         @VerificationTrace {
             requirementId = "REQ-VG-005";
             subsystem = "Proofs";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/proofs.py";
+            component = "vanguard/proofs.py, verification/check_obligation.py";
             smtProof = "verification/smt/proof_vacuity_soundness.py";
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";

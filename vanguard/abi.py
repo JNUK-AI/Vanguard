@@ -10,7 +10,7 @@ from .sysml import extract_block
 
 PART_DEF_RE = re.compile(r"\bpart\s+def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{")
 SYSML_INT_ATTR_RE = re.compile(
-    r"^\s*attribute\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*Integer\s*=\s*(-?(?:0x[0-9A-Fa-f]+|\d+))\s*;",
+    r"^\s*attribute\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(?:ScalarValues::)?Integer\s*=\s*(-?(?:0x[0-9A-Fa-f]+|\d+))\s*;",
     re.MULTILINE,
 )
 

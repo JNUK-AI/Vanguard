@@ -18,7 +18,7 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-002` | `vanguard/sysml.py` | `verified` |
 | `REQ-VG-003` | `vanguard/traceability.py` | `verified` |
 | `REQ-VG-004` | `vanguard/abi.py` | `verified` |
-| `REQ-VG-005` | `vanguard/proofs.py` | `verified` |
+| `REQ-VG-005` | `vanguard/proofs.py`, `verification/check_obligation.py` | `verified` |
 | `REQ-VG-006` | `vanguard/cli.py`, `vanguard/config.py`, `vanguard.py` | `verified` |
 | `REQ-VG-007` | `vanguard/dag_check.py` | `verified` |
 | `REQ-VG-008` | `vanguard/ste100_check.py` | `audited_tcb` |

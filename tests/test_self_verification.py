@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -250,6 +252,53 @@ class SelfVerificationMutationTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             verify_executed_proofs(rows, set())
         verify_executed_proofs(rows, {"verification/smt/toolchain_pin_soundness.py"})
+
+    def test_symbolic_obligation_queries(self):
+        tools = pathlib.Path(os.environ.get("VANGUARD_TOOLS_DIR", ROOT / ".cache/verify-tools"))
+        python = tools / "z3-venv/bin/python"
+        if not python.is_file():
+            self.skipTest("Provision Z3 to exercise the SMT runner")
+        with tempfile.TemporaryDirectory() as tmp:
+            proof = pathlib.Path(tmp) / "R01.py"
+            command = [str(python), str(ROOT / "verification/check_obligation.py"), str(proof)]
+            source = (
+                '"""Positive successor."""\nfrom z3 import Int\nx = Int("x")\n'
+                "domain = x >= 0\nclaim = x + 1 > 0\nwitness = x == 1\nmutant = x > 0\n"
+            )
+            for broken, expected in [
+                (source.replace("x + 1", "x - 1"), "counterexample"),
+                (source.replace("x == 1", "x < 0"), "witness"),
+                (source.replace("mutant = x > 0", "mutant = claim"), "mutant"),
+            ]:
+                proof.write_text(broken)
+                result = subprocess.run(command, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(expected + ": expected", result.stderr)
+            proof.write_text(source)
+            result = json.loads(subprocess.check_output(command, text=True))
+            self.assertEqual(result["counterexample"], "unsat")
+            self.assertEqual(result["witness_model"], {"x": "1"})
+            self.assertEqual(result["mutant_model"], {"x": "0"})
+            for name in ("counterexample", "witness", "mutant"):
+                self.assertIn("(check-sat)", result["smt2"][name])
+
+    def test_scoped_proof_closure(self):
+        from vanguard.proofs import check_smt_coverage
+
+        row = dict(id="R01", status="verified", proofs=["smt/R01.py"], proof_scope="Valid index")
+        result = dict(file="smt/R01.py", scope="Valid index")
+        check_smt_coverage([row], [result])
+        for rows, results in [
+            ([row], []),
+            ([row, row], [result]),
+            ([dict(row, status="runtime")], [result]),
+            ([dict(row, id="R02")], [result]),
+            ([row], [dict(result, scope="Other")]),
+            ([row], [result, dict(result, file="other.py")]),
+            ([dict(row, proofs=[])], [result]),
+        ]:
+            with self.subTest(rows=rows, results=results), self.assertRaises(RuntimeError):
+                check_smt_coverage(rows, results)
 
     def test_tampered_toolchain_sha_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,35 +1,35 @@
 package VanguardNormative {
     doc /* Shared metadata definitions for normative citations and formal verification traceability. */
-    private import ScalarValues::*;
 
     item def NormativeSpecification {
         doc /* External normative standard or specification governing project requirements. */
-        attribute identifier : String;
-        attribute title : String;
-        attribute version : String;
-        attribute uri : String;
+        attribute identifier : ScalarValues::String;
+        attribute title : ScalarValues::String;
+        attribute version : ScalarValues::String;
+        attribute uri : ScalarValues::String;
     }
 
     metadata def NormativeRef {
         doc /* Normative standard, volume, clause, and keyword attached to a requirement. */
-        attribute spec_name : String;
-        attribute 'standard' : String;
-        attribute volume : String;
-        attribute clause : String;
-        attribute normType : String;
-        attribute uri : String;
+        attribute spec_name : ScalarValues::String;
+        attribute 'standard' : ScalarValues::String;
+        attribute volume : ScalarValues::String;
+        attribute clause : ScalarValues::String;
+        attribute normType : ScalarValues::String;
+        attribute uri : ScalarValues::String;
     }
 
     metadata def VerificationTrace {
         doc /* Machine-readable link from a requirement to component, proofs, and runtime tests. */
-        attribute requirementId : String;
-        attribute subsystem : String;
-        attribute status : String;
-        attribute targetPhase : String;
-        attribute component : String;
-        attribute smtProof : String;
-        attribute bmcProof : String;
-        attribute tlaModel : String;
-        attribute runtimeTest : String;
+        attribute requirementId : ScalarValues::String;
+        attribute subsystem : ScalarValues::String;
+        attribute status : ScalarValues::String;
+        attribute targetPhase : ScalarValues::String;
+        attribute component : ScalarValues::String;
+        attribute proofScope : ScalarValues::String[0..1];
+        attribute smtProof : ScalarValues::String[0..1];
+        attribute bmcProof : ScalarValues::String[0..1];
+        attribute tlaModel : ScalarValues::String[0..1];
+        attribute runtimeTest : ScalarValues::String[0..1];
     }
 }
