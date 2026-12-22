@@ -55,6 +55,33 @@ def run_sanitisers_check(config: VanguardConfig, build_dir: pathlib.Path) -> int
         )
         return 1
 
+    raw_globs = san_cfg.get("require_all_globs", san_cfg.get("require_all_glob"))
+    if raw_globs:
+        globs = [raw_globs] if isinstance(raw_globs, str) else [str(g) for g in raw_globs]
+        matched = sorted(
+            {
+                p.relative_to(root).as_posix()
+                for g in globs
+                for p in root.glob(g)
+                if p.is_file()
+            }
+        )
+        configured = {
+            pathlib.PurePosixPath(str(s)).as_posix()
+            for suite in test_suites
+            for s in suite.get("sources", [])
+        }
+        missing = [rel for rel in matched if rel not in configured]
+        if missing:
+            print(
+                f"[FAIL] Sanitiser test suites omit {len(missing)} file(s) matched by require_all_glob:",
+                file=sys.stderr,
+            )
+            for rel in missing:
+                print(f"  - {rel}", file=sys.stderr)
+            return 1
+        print(f"[PASS] Sanitiser suite completeness verified ({len(matched)}/{len(matched)} files)")
+
     compiler = str(san_cfg.get("compiler", "/usr/bin/clang++"))
     default_incs = [f"-I{root / inc}" for inc in san_cfg.get("include_dirs", ["include"])]
 

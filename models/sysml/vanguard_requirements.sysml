@@ -311,7 +311,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-009-03'> GcovBranchCoverageGate :> CppQualityGateWrappers {
-        doc /* Vanguard shall enforce gcov line, function, and branch thresholds with subprocess timeouts. */
+        doc /* Vanguard shall enforce aggregate and per-file gcov line, function, and branch thresholds with timeouts. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -322,7 +322,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-009-04'> SanitiserAndFuzzGate :> CppQualityGateWrappers {
-        doc /* Vanguard shall reject empty sanitiser suites and run bounded libFuzzer targets with timeouts. */
+        doc /* Vanguard shall verify sanitiser suite completeness, reject empty suites, and run bounded libFuzzer targets. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";

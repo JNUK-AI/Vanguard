@@ -190,6 +190,8 @@ def run_coverage_check(config: VanguardConfig, build_dir: pathlib.Path) -> int:
     min_line = float(cov_cfg.get("min_line_pct", 90.0))
     min_func = float(cov_cfg.get("min_function_pct", 95.0))
     min_branch = float(cov_cfg.get("min_branch_pct", 0.0))
+    min_file_line = float(cov_cfg.get("min_file_line_pct", 0.0))
+    min_file_branch = float(cov_cfg.get("min_file_branch_pct", 0.0))
     if line_pct < min_line or func_pct < min_func or branch_pct < min_branch:
         print(
             f"Coverage below threshold: lines {line_pct}% (min {min_line}%), "
@@ -198,6 +200,30 @@ def run_coverage_check(config: VanguardConfig, build_dir: pathlib.Path) -> int:
             file=sys.stderr,
         )
         return 1
+
+    if min_file_line > 0.0 or min_file_branch > 0.0:
+        file_violations: list[str] = []
+        for rel, stats in per_file.items():
+            f_lines_total = int(stats["lines_total"])
+            f_branches_total = int(stats["branches_total"])
+            f_line_pct = float(stats["line_pct"])
+            f_branch_pct = float(stats["branch_pct"])
+            if min_file_line > 0.0 and f_lines_total > 0 and f_line_pct < min_file_line:
+                file_violations.append(
+                    f"  - {rel}: lines {f_line_pct}% (min {min_file_line}%)"
+                )
+            if min_file_branch > 0.0 and f_branches_total > 0 and f_branch_pct < min_file_branch:
+                file_violations.append(
+                    f"  - {rel}: branches {f_branch_pct}% (min {min_file_branch}%)"
+                )
+        if file_violations:
+            print(
+                f"Per-file coverage below threshold ({len(file_violations)} violation(s)):",
+                file=sys.stderr,
+            )
+            for item in file_violations:
+                print(item, file=sys.stderr)
+            return 1
 
     print(
         f"Host test coverage passed: lines {lc_all}/{lt_all} ({line_pct}%), "

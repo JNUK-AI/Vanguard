@@ -4,6 +4,32 @@
 
 Vanguard drives `toolchain.lock` pinning, `SysML` v2 validation, `@NormativeRef` and `@VerificationTrace` traceability, and ABI refinement checks. It also runs `Z3` `SMT`, `TLA+`/`TLC`, and `ESBMC` bounded model checking with vacuity probes. Quality gates cover WebKit formatting, Doxygen AST coverage, `ASD-STE100`, British English, metric SI units, `gcov` branch coverage, `ASan`/`UBSan`/`libFuzzer`, and full-spectrum test matrices.
 
+## Prerequisites and Tool Setup
+
+Install system packages before running Vanguard quality gates or provisioning formal solvers.
+
+**Fedora (`dnf`):**
+
+```bash
+sudo dnf install -y python3 python3-pip java-21-openjdk-headless clang clang-tools-extra gcc-c++ cmake ninja-build doxygen gtest-devel git curl
+```
+
+**Debian and Ubuntu (`apt`):**
+
+```bash
+sudo apt-get update && sudo apt-get install -y python3 python3-venv python3-pip openjdk-21-jre-headless clang clang-format g++ cmake ninja-build doxygen libgtest-dev git curl
+```
+
+**Formal verification tools:**
+
+- Install `syster` (or `syside`) on `PATH` for `SysML` v2 validation.
+- For bounded model checking (`BMC`) harnesses, install `esbmc` on `PATH`.
+- Provision `Z3` and `TLA+`/`TLC` into `${VANGUARD_TOOLS_DIR}` (default `.cache/verify-tools`) and write `verification/toolchain.lock`:
+
+```bash
+python3 scripts/provision_tools.py --write-lock
+```
+
 ## Consumption via Git Submodule
 
 Add Vanguard to a project repository:
@@ -33,8 +59,8 @@ Invoke directly with `python3 tools/vanguard/vanguard.py <subcommand> <source_ro
 - `format`: Verify WebKit formatting with `clang-format --dry-run --Werror`.
 - `doxygen`: Run `doxygen` and verify 100% Clang JSON-AST comment coverage.
 - `ste100`: Check `ASD-STE100`, British English, and metric SI unit rules across Markdown, `SysML`, Python, C++ `///` comments, and optional Doxygen XML.
-- `coverage`: Compile host tests with `g++ --coverage` and check `gcov` line, function, and branch thresholds.
-- `sanitisers`: Build and run `libFuzzer` and `ASan`/`UBSan` host test suites (rejects empty configuration by default).
+- `coverage`: Compile host tests with `g++ --coverage` and check aggregate and optional per-file (`min_file_line_pct`, `min_file_branch_pct`) `gcov` thresholds.
+- `sanitisers`: Build and run `libFuzzer` and `ASan`/`UBSan` host test suites, checking optional `require_all_glob` completeness.
 - `dag`: Check module include Directed Acyclic Graph (DAG) rules and reusable-library isolation.
 - `install-hooks`: Install the Git `pre-commit` hook template.
 
@@ -88,10 +114,6 @@ python3 vanguard.py sysml-verify . build
 - [rules/VERIFICATION_RULES.md](rules/VERIFICATION_RULES.md): Baseline verification rules for consuming projects.
 - [verification/TCB.md](verification/TCB.md): Trusted Computing Base (`TCB`) boundary and soundness limits.
 
-## Naming
-
-Vanguard honours `HMS` Vanguard, the last Royal Navy battleship (1946), and reflects verification leading at the front of every project.
-
 ## GoogleTest profile
 
 Use `vanguard_register_gtest` for models with `requirement <R01>`, `assert satisfy`, and `objective { verify ...; }`.
@@ -140,3 +162,7 @@ Supply a reachable `witness` and a `mutant` with a faulty rule.
 The driver rejects counterexamples to the claim, infeasible witnesses and undetected mutants.
 The report includes concrete models for both satisfiable queries.
 Replay the three queries from each `smt2` record with `z3 -smt2 -in`.
+
+## Naming
+
+Vanguard honours `HMS` Vanguard, the last Royal Navy battleship (1946), and reflects verification leading at the front of every project.

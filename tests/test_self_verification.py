@@ -18,8 +18,10 @@ if str(ROOT) not in sys.path:
 
 from vanguard.cli import main as vanguard_main
 from vanguard.config import load_config
+from vanguard.coverage_check import run_coverage_check
 from vanguard.hooks import load_hook_module
 from vanguard.proofs import run_bmc_proofs, verify_executed_proofs
+from vanguard.sanitisers_check import run_sanitisers_check
 from vanguard.sysml import (
     check_docs_and_wired_defs,
     extract_block,
@@ -385,6 +387,139 @@ class SelfVerificationMutationTests(unittest.TestCase):
 
             # Missing toolchain.lock causes sysml-verify CLI to return exit code 1.
             self.assertEqual(vanguard_main(["sysml-verify", str(root)]), 1)
+
+    def test_sanitisers_require_all_glob_rejects_omitted_test(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            tests_dir = root / "tests" / "host"
+            tests_dir.mkdir(parents=True)
+            (tests_dir / "AlphaTest.cpp").write_text("", encoding="utf-8")
+            (tests_dir / "BetaTest.cpp").write_text("", encoding="utf-8")
+            build_dir = root / "build"
+            build_dir.mkdir()
+            mock_cc = root / "mock_cc.py"
+            mock_cc.write_text(
+                "#!/usr/bin/env python3\n"
+                "import pathlib, stat, sys\n"
+                "out = pathlib.Path(sys.argv[sys.argv.index('-o') + 1])\n"
+                "out.write_text('#!/usr/bin/env python3\\nimport sys; sys.exit(0)\\n', encoding='utf-8')\n"
+                "out.chmod(out.stat().st_mode | stat.S_IXUSR)\n",
+                encoding="utf-8",
+            )
+            mock_cc.chmod(mock_cc.stat().st_mode | stat.S_IXUSR)
+
+            # Missing BetaTest.cpp must fail before compiling.
+            (root / "vanguard.toml").write_text(
+                f'[sanitisers]\ncompiler = "{mock_cc}"\nrequire_all_glob = "tests/host/*.cpp"\n'
+                '[[sanitisers.test_suites]]\nname = "suite"\nsources = ["tests/host/AlphaTest.cpp"]\n',
+                encoding="utf-8",
+            )
+            import io, contextlib
+            err_buf = io.StringIO()
+            with contextlib.redirect_stderr(err_buf):
+                rc = run_sanitisers_check(load_config(root), build_dir)
+            self.assertEqual(rc, 1)
+            self.assertIn("tests/host/BetaTest.cpp", err_buf.getvalue())
+
+            # Including both files passes completeness check and runs the mock suite.
+            (root / "vanguard.toml").write_text(
+                f'[sanitisers]\ncompiler = "{mock_cc}"\nrequire_all_glob = "tests/host/*.cpp"\n'
+                '[[sanitisers.test_suites]]\nname = "suite"\n'
+                'sources = ["tests/host/AlphaTest.cpp", "tests/host/BetaTest.cpp"]\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(run_sanitisers_check(load_config(root), build_dir), 0)
+
+    def test_coverage_per_file_floors_reject_hidden_regressions(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            inc_dir = root / "include"
+            tests_dir = root / "tests" / "host"
+            inc_dir.mkdir(parents=True)
+            tests_dir.mkdir(parents=True)
+            good_hdr = inc_dir / "Good.hpp"
+            weak_hdr = inc_dir / "Weak.hpp"
+            good_hdr.write_text("", encoding="utf-8")
+            weak_hdr.write_text("", encoding="utf-8")
+            (tests_dir / "DummyTest.cpp").write_text("", encoding="utf-8")
+            build_dir = root / "build"
+            build_dir.mkdir()
+
+            mock_cc = root / "mock_cc.py"
+            mock_cc.write_text(
+                "#!/usr/bin/env python3\n"
+                "import pathlib, stat, sys\n"
+                "out = pathlib.Path(sys.argv[sys.argv.index('-o') + 1])\n"
+                "out.write_text('#!/usr/bin/env python3\\nimport sys; sys.exit(0)\\n', encoding='utf-8')\n"
+                "out.chmod(out.stat().st_mode | stat.S_IXUSR)\n",
+                encoding="utf-8",
+            )
+            mock_cc.chmod(mock_cc.stat().st_mode | stat.S_IXUSR)
+
+            # Good.hpp: 19/19 lines (100%), 10/10 branches (100%).
+            # Weak.hpp: 1/2 lines (50%), 1/2 branches (50%).
+            # Aggregate: 20/21 lines (95.2%), 11/12 branches (91.7%) -> passes aggregate floors!
+            payload = {
+                "files": [
+                    {
+                        "file": str(good_hdr),
+                        "lines": [
+                            {
+                                "line_number": i,
+                                "count": 1,
+                                "branches": [{"count": 1}] if i <= 10 else [],
+                            }
+                            for i in range(1, 20)
+                        ],
+                        "functions": [{"name": "goodFn", "execution_count": 1}],
+                    },
+                    {
+                        "file": str(weak_hdr),
+                        "lines": [
+                            {"line_number": 1, "count": 1, "branches": [{"count": 1}]},
+                            {"line_number": 2, "count": 0, "branches": [{"count": 0}]},
+                        ],
+                        "functions": [{"name": "weakFn", "execution_count": 1}],
+                    },
+                ]
+            }
+            mock_gcov = root / "mock_gcov.py"
+            mock_gcov.write_text(
+                "#!/usr/bin/env python3\n"
+                f"print({json.dumps(json.dumps(payload))})\n",
+                encoding="utf-8",
+            )
+            mock_gcov.chmod(mock_gcov.stat().st_mode | stat.S_IXUSR)
+
+            import io, contextlib
+            base_cfg = (
+                f'[coverage]\ncompiler = "{mock_cc}"\ngcov_bin = "{mock_gcov}"\n'
+                'test_glob = "tests/host/*.cpp"\nscope_dir = "include"\n'
+                'min_line_pct = 90.0\nmin_function_pct = 95.0\nmin_branch_pct = 70.0\n'
+            )
+
+            # Fails on min_file_line_pct even though aggregate passes.
+            (root / "vanguard.toml").write_text(base_cfg + "min_file_line_pct = 80.0\n", encoding="utf-8")
+            err_buf = io.StringIO()
+            with contextlib.redirect_stderr(err_buf):
+                rc = run_coverage_check(load_config(root), build_dir)
+            self.assertEqual(rc, 1)
+            self.assertIn("include/Weak.hpp: lines 50.0% (min 80.0%)", err_buf.getvalue())
+
+            # Fails on min_file_branch_pct independently.
+            (root / "vanguard.toml").write_text(base_cfg + "min_file_branch_pct = 60.0\n", encoding="utf-8")
+            err_buf = io.StringIO()
+            with contextlib.redirect_stderr(err_buf):
+                rc = run_coverage_check(load_config(root), build_dir)
+            self.assertEqual(rc, 1)
+            self.assertIn("include/Weak.hpp: branches 50.0% (min 60.0%)", err_buf.getvalue())
+
+            # Passes when per-file thresholds are satisfied.
+            (root / "vanguard.toml").write_text(
+                base_cfg + "min_file_line_pct = 50.0\nmin_file_branch_pct = 50.0\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(run_coverage_check(load_config(root), build_dir), 0)
 
 
 if __name__ == "__main__":

@@ -524,6 +524,9 @@ def _run_cpp_sanitisers_driver(
     overrides = dict(gate)
     overrides["timeout_s"] = timeout_s
     overrides["allow_empty"] = False
+    if "test_suites" in gate and "require_all_glob" not in gate and "require_all_globs" not in gate:
+        overrides["require_all_glob"] = None
+        overrides["require_all_globs"] = None
     overlaid = _overlay_config_section(config, "sanitisers", overrides)
     target_count = len(overlaid.sanitisers.get("fuzz_targets", [])) + len(
         overlaid.sanitisers.get("test_suites", [])

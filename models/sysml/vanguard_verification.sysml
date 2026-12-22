@@ -498,7 +498,7 @@ package VanguardVerification {
     }
 
     verification def AuditGcovBranchCoverageGate {
-        doc /* Audits gcov line, function, and branch threshold verification with timeouts. */
+        doc /* Audits aggregate and per-file gcov line, function, and branch threshold verification with timeouts. */
         @VerificationTrace {
             requirementId = "REQ-VG-009-03";
             parentRequirementId = "REQ-VG-009";
@@ -516,7 +516,7 @@ package VanguardVerification {
     }
 
     verification def AuditSanitiserAndFuzzGate {
-        doc /* Audits non-empty libFuzzer and ASan/UBSan suite execution with timeouts. */
+        doc /* Audits sanitiser suite completeness, non-empty ASan/UBSan suites, and bounded libFuzzer execution with timeouts. */
         @VerificationTrace {
             requirementId = "REQ-VG-009-04";
             parentRequirementId = "REQ-VG-009";

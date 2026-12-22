@@ -16,4 +16,4 @@ Projects consuming Vanguard follow these baseline rules. Each repository configu
 - **WebKit Formatting:** Format all C and C++ files with `clang-format --dry-run --Werror`.
 - **Doxygen Coverage:** Document every namespace, struct, class, enum, field, method, function, concept, type alias, and constant with `///` comments.
 - **`ASD-STE100`, British English, and SI Units:** Write active sentences of `<= 25` words (`<= 20` procedural) in British English with SI symbols. Expand specialised acronyms on first use unless listed in the merged allowlist.
-- **Sanitisers and Coverage:** Keep `ASan`/`UBSan`, bounded `libFuzzer`, and `gcov` line, function, and branch thresholds green with timeouts enabled. Wire `ctest`, `cpp_coverage`, and `cpp_sanitisers` in `[testing]` for C++ projects.
+- **Sanitisers and Coverage:** Keep `ASan`/`UBSan`, `require_all_glob` completeness, bounded `libFuzzer`, and aggregate and per-file `gcov` thresholds green with timeouts enabled. Wire `ctest`, `cpp_coverage`, and `cpp_sanitisers` in `[testing]` for C++ projects.
