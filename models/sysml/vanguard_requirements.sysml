@@ -1,9 +1,9 @@
 package VanguardRequirements {
-    doc /* Normative requirements governing Vanguard self-hosting verification and soundness. */
+    doc /* Normative atomic requirements governing Vanguard self-hosting verification and soundness. */
     private import VanguardNormative::*;
 
     requirement def <'REQ-VG-001'> ToolchainPinEnforcement {
-        doc /* Vanguard shall verify SHA-256 digests and exact versions for every pinned tool before execution. */
+        doc /* Vanguard shall verify pinned tool identity before executing verification gates. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -13,8 +13,30 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-001-01'> ToolchainLockVerification :> ToolchainPinEnforcement {
+        doc /* Vanguard shall verify SHA-256 digests and exact versions for every pinned tool. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Toolchain Lock Check";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-001-02'> ToolchainProvisioningScript :> ToolchainPinEnforcement {
+        doc /* Vanguard shall provision pinned verification tools into a deterministic local cache. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Toolchain Provisioning";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-002'> SysmlValidationAndHygiene {
-        doc /* Vanguard shall validate SysML v2 models, direct doc blocks, wired definitions, and strict hygiene rules. Reject diagnostics in every configured or staged model directory. */
+        doc /* Vanguard shall validate SysML v2 models against strict structural and semantic rules. */
         @NormativeRef {
             'standard' = "OMG SysML v2";
             volume = "1";
@@ -24,8 +46,30 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-002-01'> SysmlLexicalHygieneAndDocs :> SysmlValidationAndHygiene {
+        doc /* Vanguard shall mask SysML comments while checking direct doc blocks and strict hygiene rules. */
+        @NormativeRef {
+            'standard' = "OMG SysML v2";
+            volume = "1";
+            clause = "Model Hygiene";
+            normType = "shall";
+            uri = "https://www.omg.org/spec/SysML/2.0/";
+        }
+    }
+
+    requirement def <'REQ-VG-002-02'> SysmlValidatorDiagnostics :> SysmlValidationAndHygiene {
+        doc /* Vanguard shall reject validator diagnostics across every configured and staged model directory. */
+        @NormativeRef {
+            'standard' = "OMG SysML v2";
+            volume = "1";
+            clause = "Validator Diagnostics";
+            normType = "shall";
+            uri = "https://www.omg.org/spec/SysML/2.0/";
+        }
+    }
+
     requirement def <'REQ-VG-003'> TraceabilityAndZeroOrphan {
-        doc /* Vanguard shall require normative citations, verification traces, and zero orphan implementation files. Accept quoted identifiers and unquoted short names. Require an existing test file for runtime-only evidence and keep this status separate from formal verification. For GoogleTest models bind each scoped trace to the requirement in its enclosing objective. The GoogleTest profile shall match each allocated requirement to one distinct active suite and reject unassigned suites, conflicting demo suites and missing model contracts. */
+        doc /* Vanguard shall enforce complete bidirectional traceability from requirements to implementation symbols. */
         @NormativeRef {
             'standard' = "DO-330";
             volume = "1";
@@ -35,8 +79,52 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-003-01'> RequirementCitationBijection :> TraceabilityAndZeroOrphan {
+        doc /* Vanguard shall require a normative reference and matching trace for every requirement. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Citation Bijection";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-003-02'> ZeroOrphanCodeAudit :> TraceabilityAndZeroOrphan {
+        doc /* Vanguard shall reject orphan implementation files and untraced symbols across configured roots. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Zero Orphan Code";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-003-03'> GoogleTestSuiteBijection :> TraceabilityAndZeroOrphan {
+        doc /* Vanguard shall match each allocated GoogleTest requirement to one distinct active suite. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "GoogleTest Traceability";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-003-04'> RequirementGranularityEnforcement :> TraceabilityAndZeroOrphan {
+        doc /* Vanguard shall enforce atomic requirement prose, acyclic decomposition, and bounded leaf fan-out. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29148";
+            volume = "1";
+            clause = "Requirement Granularity";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-004'> AbiRefinementEquivalence {
-        doc /* Vanguard shall verify bidirectional key-set and value equality between SysML and C++ ABI declarations, including ScalarValues-qualified integers. */
+        doc /* Vanguard shall verify bidirectional key-set and value equality across SysML and C++ ABI declarations. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -47,10 +135,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-005'> ProofClosureAndVacuity {
-        doc /* Vanguard shall verify proof execution closure and fail any BMC harness whose vacuity probe passes.
-               In per-requirement mode require one distinct SMT obligation per requirement.
-               Match its identifier and stated scope to the trace. Reject a scoped trace without per-requirement execution or an existing runtime test. Require an unsatisfiable
-               counterexample query, a satisfiable witness and a satisfiable mutant counterexample. Record all three queries for independent replay. */
+        doc /* Vanguard shall enforce executed proof closure and non-vacuous formal verification queries. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -60,12 +145,78 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-005-01'> ProofRunnerClosureAndVacuity :> ProofClosureAndVacuity {
+        doc /* Vanguard shall verify proof execution closure and fail vacuous BMC harnesses. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Proof Runner Closure";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-005-02'> PerRequirementSmtObligations :> ProofClosureAndVacuity {
+        doc /* Vanguard shall check one replayable non-vacuous SMT obligation per scoped requirement. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Per-Requirement Obligations";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-006'> FailClosedCliAndConfig {
-        doc /* Vanguard shall load TOML configuration deterministically and fail closed on every verification error. */
+        doc /* Vanguard shall load TOML configuration deterministically and fail closed on verification errors. */
         @NormativeRef {
             'standard' = "DO-330";
             volume = "1";
             clause = "TQL-5 Determinism";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-006-01'> CliSubcommandOrchestration :> FailClosedCliAndConfig {
+        doc /* Vanguard shall dispatch verification subcommands in sequence and exit non-zero on failure. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "CLI Dispatch";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-006-02'> CliLauncherEntryPoint :> FailClosedCliAndConfig {
+        doc /* Vanguard shall invoke the package CLI entry point with its process exit code. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "CLI Entry Point";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-006-03'> CoreConfigManifestLoading :> FailClosedCliAndConfig {
+        doc /* Vanguard shall load TOML manifests and expose core verification configuration sections. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Core Configuration";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-006-04'> QualityConfigSectionAccessors :> FailClosedCliAndConfig {
+        doc /* Vanguard shall expose quality, style, testing, and hook sections from loaded manifests. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Quality Configuration";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }
@@ -83,7 +234,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-008'> Ste100StyleEnforcement {
-        doc /* Vanguard shall merge acronym allowlists and enforce ASD-STE100 rules across prose and diagnostics. */
+        doc /* Vanguard shall enforce ASD-STE100 rules, British English, and metric SI units. */
         @NormativeRef {
             'standard' = "ASD-STE100";
             volume = "9";
@@ -93,8 +244,41 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-008-01'> Ste100ProseAndAllowlists :> Ste100StyleEnforcement {
+        doc /* Vanguard shall merge acronym allowlists and validate ASD-STE100 prose sentences. */
+        @NormativeRef {
+            'standard' = "ASD-STE100";
+            volume = "9";
+            clause = "Sentence Rules";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-008-02'> BritishEnglishAndSiUnitRules :> Ste100StyleEnforcement {
+        doc /* Vanguard shall reject American English spellings and non-SI unit expressions. */
+        @NormativeRef {
+            'standard' = "ASD-STE100";
+            volume = "9";
+            clause = "Spelling and SI Units";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-008-03'> StyleScannerTargets :> Ste100StyleEnforcement {
+        doc /* Vanguard shall execute style checks across Markdown, SysML, Python, C++, and Doxygen XML. */
+        @NormativeRef {
+            'standard' = "ASD-STE100";
+            volume = "9";
+            clause = "Scanner Targets";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-009'> CppQualityGateWrappers {
-        doc /* Vanguard shall propagate non-zero exit codes from format, Doxygen, coverage, and sanitizer subprocesses. */
+        doc /* Vanguard shall return clean non-zero exit codes from C++ quality gate subprocesses. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -104,14 +288,124 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-009-01'> WebKitFormatGate :> CppQualityGateWrappers {
+        doc /* Vanguard shall verify WebKit formatting across configured C++ files with clang-format. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Format Gate";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-009-02'> DoxygenAstCoverageGate :> CppQualityGateWrappers {
+        doc /* Vanguard shall verify complete Clang AST comment coverage after generating Doxygen XML. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Doxygen Gate";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-009-03'> GcovBranchCoverageGate :> CppQualityGateWrappers {
+        doc /* Vanguard shall enforce gcov line, function, and branch thresholds with subprocess timeouts. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Coverage Gate";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-009-04'> SanitiserAndFuzzGate :> CppQualityGateWrappers {
+        doc /* Vanguard shall reject empty sanitiser suites and run bounded libFuzzer targets with timeouts. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Sanitiser Gate";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-010'> HookAndEntryPointTcb {
-        doc /* Vanguard shall isolate package entry points and optional project hooks within the documented TCB. */
+        doc /* Vanguard shall isolate package markers and optional project hooks within the TCB. */
         @NormativeRef {
             'standard' = "DO-330";
             volume = "1";
             clause = "TCB Boundary";
             normType = "shall";
             uri = "verification/TCB.md";
+        }
+    }
+
+    requirement def <'REQ-VG-010-01'> DynamicHookLoaderTcb :> HookAndEntryPointTcb {
+        doc /* Vanguard shall load optional project hooks and install pre-commit templates inside the TCB. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Hook Loader";
+            normType = "shall";
+            uri = "verification/TCB.md";
+        }
+    }
+
+    requirement def <'REQ-VG-010-02'> PackageMarkerTcb :> HookAndEntryPointTcb {
+        doc /* Vanguard shall keep the top-level package marker free of runtime logic. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Package Marker";
+            normType = "shall";
+            uri = "verification/TCB.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011'> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall enforce eleven testing disciplines with explicit waivers and executed-test closure. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "Test Taxonomy and Execution Closure";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-01'> TestMatrixPlanAndClosure :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall enforce domain profiles, justified waivers, resource budgets, and executed-test closure. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "Matrix Plan and Closure";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-02'> ExecutionAndCoverageDrivers :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall execute bounded command, CTest, C++, coverage, and fuzz matrix drivers. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "Execution Drivers";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-03'> SecurityReportAndUxDrivers :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall execute static security, structured report, usability, and accessibility drivers. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "Quality Matrix Drivers";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
         }
     }
 }

@@ -21,6 +21,7 @@ FORBIDDEN_PATTERNS = [
     (re.compile(r"\bblock\s+\w+"), "sketch/SysML v1 keyword 'block' (use 'part def')"),
     (re.compile(r"\bstate\s+machine\s+\w+"), "sketch keyword 'state machine' (use 'state def')"),
     (re.compile(r"\bstruct\s+\w+"), "sketch keyword 'struct' (use 'item def' or 'attribute def')"),
+    (re.compile(r"\b(?:USCustomaryUnits|ImperialUnits)\b"), "non-SI unit package (use 'SI' or 'ISQ')"),  # si-compat
 ]
 SCALAR_VALUE_TYPES = (
     "Boolean",
@@ -38,7 +39,7 @@ RESERVED_FEATURE_NAMES = ("state", "frame", "standard", "message", "done")
 def extract_block(text: str, open_brace_index: int) -> str:
     """Return the content inside balanced braces starting at open_brace_index.
 
-    @satisfies REQ-VG-002
+    @satisfies REQ-VG-002-01
     """
     length = len(text)
     if open_brace_index < 0 or open_brace_index >= length or text[open_brace_index] != "{":
@@ -82,10 +83,10 @@ def extract_block(text: str, open_brace_index: int) -> str:
     return ""
 
 
-def has_direct_doc(body: str) -> bool:
-    """Return True if body contains a top-level `doc /* ... */` block.
+def extract_direct_doc(body: str) -> str | None:
+    """Return the normalised text of the first top-level `doc /* ... */` block, or None.
 
-    @satisfies REQ-VG-002
+    @satisfies REQ-VG-002-01
     """
     depth = 0
     idx = 0
@@ -94,13 +95,13 @@ def has_direct_doc(body: str) -> bool:
         if body.startswith("/*", idx):
             end = body.find("*/", idx + 2)
             if end == -1:
-                return False
+                return None
             idx = end + 2
             continue
         if body.startswith("//", idx):
             end = body.find("\n", idx + 2)
             if end == -1:
-                return False
+                return None
             idx = end + 1
             continue
         ch = body[idx]
@@ -126,17 +127,29 @@ def has_direct_doc(body: str) -> bool:
             after = idx + 3
             next_ok = after < length and not (body[after].isalnum() or body[after] == "_")
             if prev_ok and next_ok:
-                rest = body[after:].lstrip()
-                if rest.startswith("/*"):
-                    return True
+                rest = body[after:]
+                stripped = rest.lstrip()
+                if stripped.startswith("/*"):
+                    end = stripped.find("*/", 2)
+                    if end == -1:
+                        return None
+                    return " ".join(stripped[2:end].split())
         idx += 1
-    return False
+    return None
+
+
+def has_direct_doc(body: str) -> bool:
+    """Return True if body contains a top-level `doc /* ... */` block.
+
+    @satisfies REQ-VG-002-01
+    """
+    return extract_direct_doc(body) is not None
 
 
 def _scan_sysml_comments(text: str, preserve_offsets: bool) -> str:
     """Scan SysML v2 source text, removing or masking comments while preserving quoted literals.
 
-    @satisfies REQ-VG-002
+    @satisfies REQ-VG-002-01
     """
     out: list[str] = []
     idx = 0
@@ -190,7 +203,7 @@ def _scan_sysml_comments(text: str, preserve_offsets: bool) -> str:
 def mask_sysml_comments(text: str) -> str:
     """Replace non-newline comment characters with spaces while preserving offsets and quoted strings.
 
-    @satisfies REQ-VG-002
+    @satisfies REQ-VG-002-01
     """
     return _scan_sysml_comments(text, preserve_offsets=True)
 
@@ -198,7 +211,7 @@ def mask_sysml_comments(text: str) -> str:
 def strip_sysml_comments(text: str) -> str:
     """Remove block and line comments from SysML v2 source text while preserving quoted strings.
 
-    @satisfies REQ-VG-002
+    @satisfies REQ-VG-002-01
     """
     return _scan_sysml_comments(text, preserve_offsets=False)
 
@@ -206,7 +219,7 @@ def strip_sysml_comments(text: str) -> str:
 def discover_component_sysml_dirs(config: VanguardConfig) -> list[pathlib.Path]:
     """Discover component-local SysML model directories via configured globs.
 
-    @satisfies REQ-VG-002
+    @satisfies REQ-VG-002-02
     """
     source_root = config.source_root
     globs = config.sysml.get("subcomponent_globs", [])
@@ -223,7 +236,7 @@ def discover_component_sysml_dirs(config: VanguardConfig) -> list[pathlib.Path]:
 def validate_sysml_models(config: VanguardConfig, tools: dict[str, Any]) -> list[pathlib.Path]:
     """Validate all core and component-local SysML v2 models via syside or syster.
 
-    @satisfies REQ-VG-002
+    @satisfies REQ-VG-002-02
     """
     source_root = config.source_root
     sysml_cfg = config.sysml
@@ -248,9 +261,9 @@ def validate_sysml_models(config: VanguardConfig, tools: dict[str, Any]) -> list
     sysml_files = sorted(set(sysml_files))
 
     stdlib_mode = str(sysml_cfg.get("stdlib_mode", "none"))
-    has_syside_license = bool(os.environ.get("SYSIDE_LICENSE_KEY") or os.environ.get("SYSIDE_LICENSE_FILE"))
+    has_syside_licence = bool(os.environ.get("SYSIDE_LICENSE_KEY") or os.environ.get("SYSIDE_LICENSE_FILE"))  # uk-compat
     syside_bin = shutil.which("syside")
-    if has_syside_license and syside_bin:
+    if has_syside_licence and syside_bin:
         base_cmd = [syside_bin, "check"]
         validator_name = "syside"
     else:
@@ -314,7 +327,7 @@ def _check_syster_json_output(
 ) -> None:
     """Parse syster --json output and fail only on project diagnostics.
 
-    @satisfies REQ-VG-002
+    @satisfies REQ-VG-002-02
     """
     errors: list[str] = []
     for line in combined.splitlines():
@@ -362,12 +375,12 @@ def check_docs_and_wired_defs(
 ) -> list[str]:
     """Check direct doc blocks on packages/defs and usage wiring for part/port/action defs.
 
-    @satisfies REQ-VG-002
+    @satisfies REQ-VG-002-01
     """
     errors: list[str] = []
     pkg_decl_re = re.compile(r"\bpackage\s+(?:<'[^']+'>\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\{")
     def_decl_re = re.compile(
-        r"\b(part|port|enum|metadata|action|verification|requirement|constraint|connection|interface|item|attribute|state)\s+def\s+(?:<'[^']+'>\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*([;{])"
+        r"\b(part|port|enum|metadata|action|verification|requirement|constraint|connection|interface|item|attribute|state)\s+def\s+(?:<'[^']+'>\s+)?([A-Za-z_][A-Za-z0-9_]*)(?:\s*(?::>|\bspecializes\b)\s*[A-Za-z_][A-Za-z0-9_:]*)?\s*([;{])"  # uk-compat
     )
     usage_corpus_parts: list[str] = []
     usage_check_defs: list[tuple[str, str, str]] = []
@@ -399,7 +412,7 @@ def check_docs_and_wired_defs(
         usage_corpus = "\n".join(usage_corpus_parts)
         for rel, def_kind, def_name in usage_check_defs:
             usage_re = re.compile(
-                rf"(?::>?|\bspecializes\b)\s*(?:[A-Za-z_][A-Za-z0-9_]*::)*{re.escape(def_name)}\b"
+                rf"(?::>?|\bspecializes\b)\s*(?:[A-Za-z_][A-Za-z0-9_]*::)*{re.escape(def_name)}\b"  # uk-compat
             )
             if not usage_re.search(usage_corpus):
                 errors.append(f"{rel}: {def_kind} def '{def_name}' is not referenced by any usage")
@@ -409,7 +422,7 @@ def check_docs_and_wired_defs(
 def check_strict_hygiene(source_root: pathlib.Path, sysml_files: list[pathlib.Path]) -> list[str]:
     """Run opt-in strict SysML v2 hygiene rules (keywords, metaclasses, assert satisfy, duplicates).
 
-    @satisfies REQ-VG-002
+    @satisfies REQ-VG-002-01
     """
     errors: list[str] = []
     cleaned_files: list[tuple[str, str]] = []
@@ -471,7 +484,7 @@ def check_strict_hygiene(source_root: pathlib.Path, sysml_files: list[pathlib.Pa
 def _find_sysml_lsp_server() -> pathlib.Path | None:
     """Locate an installed sysml-v2-lsp server.js when available.
 
-    @satisfies REQ-VG-002
+    @satisfies REQ-VG-002-02
     """
     env_path = os.environ.get("SYSML_LSP_SERVER")
     if env_path:
@@ -499,7 +512,7 @@ def _find_sysml_lsp_server() -> pathlib.Path | None:
 def check_with_sysml_lsp(source_root: pathlib.Path, files: list[pathlib.Path]) -> tuple[list[str], int | None]:
     """Run headless sysml-v2-lsp and report Error/Warning/Info diagnostics.
 
-    @satisfies REQ-VG-002
+    @satisfies REQ-VG-002-02
     """
     node = shutil.which("node")
     server = _find_sysml_lsp_server()
@@ -510,7 +523,7 @@ def check_with_sysml_lsp(source_root: pathlib.Path, files: list[pathlib.Path]) -
         [node, str(server), "--stdio"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
     )
     assert proc.stdin is not None and proc.stdout is not None
 
@@ -565,7 +578,7 @@ def check_with_sysml_lsp(source_root: pathlib.Path, files: list[pathlib.Path]) -
             {
                 "jsonrpc": "2.0",
                 "id": 1,
-                "method": "initialize",
+                "method": "initialize",  # uk-compat
                 "params": {
                     "processId": None,
                     "rootUri": source_root.as_uri(),
@@ -575,7 +588,7 @@ def check_with_sysml_lsp(source_root: pathlib.Path, files: list[pathlib.Path]) -
             }
         )
         drain(None, 2.0, settle=0.2)
-        send({"jsonrpc": "2.0", "method": "initialized", "params": {}})
+        send({"jsonrpc": "2.0", "method": "initialized", "params": {}})  # uk-compat
         drain(None, 1.5, settle=0.2)
         opened_uris: set[str] = set()
         for path in files:

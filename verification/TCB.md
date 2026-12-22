@@ -6,7 +6,7 @@ This document defines the Trusted Computing Base (`TCB`) boundary for Vanguard L
 
 Vanguard trusts these external components during verification runs:
 
-- The Python 3.11+ interpreter and standard library modules (`tomllib`, `subprocess`, `json`, `re`, `hashlib`, `xml.etree`).
+- The Python 3.11+ interpreter and standard library modules (`ast`, `hashlib`, `json`, `re`, `resource`, `subprocess`, `tokenize`, `tomllib`, `xml.etree`).
 - The host `OS` kernel, filesystem semantics, and process exit codes.
 - `syster` (`0.5.1-alpha`) for `SysML` v2 parsing and syntax validation.
 - `Z3` (`4.13.4`) for `SMT` soundness and non-vacuity proofs.

@@ -15,14 +15,28 @@ strict_hygiene = true
 impl_roots = ["vanguard", "scripts", "vanguard.py", "verification/check_obligation.py"]
 python_symbol_roots = ["vanguard", "scripts", "vanguard.py", "verification/check_obligation.py"]
 inline_req_roots = ["vanguard", "scripts", "vanguard.py", "verification/check_obligation.py"]
-inline_req_regex = "\\bREQ-VG-\\d+\\b"
-satisfies_id_regex = "\\bREQ-VG-\\d+\\b"
+inline_req_regex = "\\bREQ-VG-\\d+(?:-\\d+)?\\b"
+satisfies_id_regex = "\\bREQ-VG-\\d+(?:-\\d+)?\\b"
 strict_symbol_component_match = true
 strict_tcb_paths = true
 extensions = [".py"]
 tcb_files = ["verification/TCB.md"]
 tcb_path_regex = "TCB_FILE:\\s*`([^`]+)`"
 normative_ref_fields = ["standard", "volume", "clause", "normType"]
+
+[granularity]
+enabled = true
+max_sentences = 1
+max_words = 25
+require_single_shall = true
+max_conjunctions = 2
+forbid_and_or = true
+enforce_ste100_on_requirements = true
+min_children_per_parent = 2
+require_leaf_symbol_binding = true
+forbid_directory_components = true
+max_components_per_leaf = 1
+max_symbols_per_leaf = 10
 
 [traceability.exclude_under]
 vanguard = ["__pycache__"]
@@ -31,6 +45,7 @@ scripts = ["__pycache__"]
 [proofs]
 smt_dirs = ["verification/smt"]
 tla_dirs = ["verification/tla"]
+timeout_s = 120.0
 
 [ste100]
 markdown_files = [
@@ -41,3 +56,104 @@ markdown_files = [
     "verification/TCB.md",
 ]
 project_identifiers = ["Vanguard"]
+enforce_british_english = true
+enforce_metric_si_units = true
+sysml_doc_roots = ["sysml", "models/sysml"]
+python_roots = ["vanguard", "scripts", "vanguard.py", "verification", "tests"]
+extra_text_files = ["cmake/VanguardGates.cmake", "templates/pre-commit", "vanguard.toml"]
+
+[testing]
+profile = "cli_tool"
+default_timeout_s = 60.0
+require_explicit_waivers = true
+
+[[testing.gates]]
+id = "unit_core"
+category = "unit"
+driver = "python_unittest"
+targets = ["tests.test_vanguard"]
+min_tests = 10
+
+[[testing.gates]]
+id = "smoke_cli"
+category = "smoke"
+driver = "command"
+cmd = ["{python}", "vanguard.py", "--help"]
+stdout_regex = "test-matrix"
+
+[[testing.gates]]
+id = "integration_pipeline"
+category = "integration"
+driver = "python_unittest"
+targets = ["tests.test_integration_gates", "tests.test_cpp_consumer"]
+min_tests = 15
+
+[[testing.gates]]
+id = "system_e2e"
+category = "system"
+driver = "python_unittest"
+targets = ["tests.test_system_workflow"]
+min_tests = 2
+
+[[testing.gates]]
+id = "coverage_python"
+category = "coverage"
+driver = "python_coverage"
+targets = [
+    "tests.test_vanguard",
+    "tests.test_self_verification",
+    "tests.test_integration_gates",
+    "tests.test_cpp_consumer",
+    "tests.test_system_workflow",
+]
+scope_dirs = ["vanguard"]
+min_line_pct = 71.0
+min_function_pct = 79.0
+min_branch_pct = 63.0
+
+[[testing.gates]]
+id = "fuzz_parsers"
+category = "fuzz"
+driver = "python_fuzz"
+target = "tests.fuzz_harnesses:run_fuzz_suite"
+iterations = 400
+min_iterations = 400
+
+[[testing.gates]]
+id = "performance_budget"
+category = "performance"
+driver = "command"
+cmd = ["{python}", "vanguard.py", "ste100", "{source_root}"]
+max_wall_s = 5.0
+max_rss_kb = 400000
+
+[[testing.gates]]
+id = "security_static"
+category = "security"
+driver = "static_security"
+scan_roots = ["vanguard", "scripts", "vanguard.py"]
+allowed_dynamic_files = ["vanguard/hooks.py"]
+
+[[testing.gates]]
+id = "resilience_faults"
+category = "resilience"
+driver = "python_unittest"
+targets = ["tests.test_self_verification"]
+min_tests = 13
+
+[[testing.gates]]
+id = "usability_cli"
+category = "usability"
+driver = "cli_ux_a11y"
+mode = "usability"
+entrypoint = "vanguard.py"
+subcommands = ["sysml-verify", "test-matrix", "ste100", "sanitisers"]
+# Explicit exemption for the backward-compatible CLI alias retained for downstream callers.
+british_english_allowlist = ["sanitizers"]  # uk-compat
+
+[[testing.gates]]
+id = "accessibility_cli"
+category = "accessibility"
+driver = "cli_ux_a11y"
+mode = "accessibility"
+entrypoint = "vanguard.py"

@@ -15,7 +15,7 @@ def run_format_check(
 ) -> int:
     """Verify formatting across configured source directories using clang-format.
 
-    @satisfies REQ-VG-009
+    @satisfies REQ-VG-009-01
     """
     source_root = config.source_root
     fmt_cfg = config.format

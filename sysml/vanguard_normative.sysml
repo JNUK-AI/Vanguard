@@ -22,6 +22,7 @@ package VanguardNormative {
     metadata def VerificationTrace {
         doc /* Machine-readable link from a requirement to component, proofs, and runtime tests. */
         attribute requirementId : ScalarValues::String;
+        attribute parentRequirementId : ScalarValues::String[0..1];
         attribute subsystem : ScalarValues::String;
         attribute status : ScalarValues::String;
         attribute targetPhase : ScalarValues::String;
@@ -31,5 +32,7 @@ package VanguardNormative {
         attribute bmcProof : ScalarValues::String[0..1];
         attribute tlaModel : ScalarValues::String[0..1];
         attribute runtimeTest : ScalarValues::String[0..1];
+        attribute testCategories : ScalarValues::String[0..1];
+        attribute testTargets : ScalarValues::String[0..1];
     }
 }

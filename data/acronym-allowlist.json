@@ -82,6 +82,8 @@
     "IEEE",
     "ASAN",
     "UBSAN",
-    "TSAN"
+    "TSAN",
+    "SI",
+    "ISQ"
   ]
 }

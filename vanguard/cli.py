@@ -17,9 +17,10 @@ from .doxygen_check import run_doxygen_check
 from .format_check import run_format_check
 from .hooks import install_pre_commit_hook, load_hook_module
 from .proofs import check_smt_coverage, run_bmc_proofs, run_smt_proofs, run_tla_checks, verify_executed_proofs
-from .sanitizers_check import run_sanitizers_check
+from .sanitisers_check import run_sanitisers_check
 from .ste100_check import run_ste100_check
 from .sysml import validate_sysml_models
+from .test_matrix import run_test_matrix, verify_executed_test_closure
 from .toolchain import verify_toolchain_lock
 from .traceability import (
     audit_requirements_and_traceability,
@@ -33,7 +34,7 @@ from .traceability import (
 def _cmd_sysml_verify(args: argparse.Namespace) -> int:
     """Implement _cmd_sysml_verify.
 
-    @satisfies REQ-VG-006
+    @satisfies REQ-VG-006-01
     """
     config = load_config(args.source_root, args.config)
     build_dir = args.build_dir.resolve() if args.build_dir else None
@@ -70,6 +71,12 @@ def _cmd_sysml_verify(args: argparse.Namespace) -> int:
 
         executed_files = {r["file"] for r in (*smt_results, *tla_results, *bmc_results)}
         verify_executed_proofs(trace_rows, executed_files)
+
+        test_matrix_report: dict[str, Any] | None = None
+        if config.testing or any(r.get("test_categories") or r.get("test_targets") for r in trace_rows):
+            test_matrix_report = run_test_matrix(config, build_dir)
+            verify_executed_test_closure(trace_rows, test_matrix_report)
+
         counts = print_traceability_summary(trace_rows)
 
         report: dict[str, Any] = {
@@ -85,13 +92,15 @@ def _cmd_sysml_verify(args: argparse.Namespace) -> int:
             "tla": tla_results,
             "bmc": bmc_results,
         }
+        if test_matrix_report is not None:
+            report["test_matrix"] = test_matrix_report
         if build_dir is not None:
             out_dir = build_dir / "verification"
             out_dir.mkdir(parents=True, exist_ok=True)
             report_path = out_dir / "sysml_verify_report.json"
             matrix_path = out_dir / "traceability_matrix.md"
             report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-            write_traceability_markdown(matrix_path, trace_rows, counts)
+            write_traceability_markdown(matrix_path, trace_rows, counts, test_matrix_report)
             print(f"\nWrote verification report to {report_path}")
             print(f"Wrote traceability matrix to {matrix_path}")
 
@@ -105,7 +114,7 @@ def _cmd_sysml_verify(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     """Construct the Vanguard command-line argument parser.
 
-    @satisfies REQ-VG-006
+    @satisfies REQ-VG-006-01
     """
     parser = argparse.ArgumentParser(prog="vanguard", description="Shared SysML v2 formal verification suite")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -140,7 +149,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_ste.add_argument("--doxygen-xml", type=pathlib.Path, default=None)
 
     add_common(sub.add_parser("coverage", help="Run gcov host test coverage check"), need_build=True)
-    add_common(sub.add_parser("sanitizers", help="Run libFuzzer and ASan/UBSan host tests"), need_build=True)
+    add_common(
+        sub.add_parser(
+            "sanitisers",
+            aliases=["sanitizers"],  # uk-compat
+            help="Run libFuzzer and ASan/UBSan host tests",
+        ),
+        need_build=True,
+    )
+    p_matrix = sub.add_parser("test-matrix", help="Run full-spectrum software testing matrix gates")
+    p_matrix.add_argument("source_root", type=pathlib.Path)
+    p_matrix.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
+    p_matrix.add_argument("--config", type=pathlib.Path, default=None)
     add_common(sub.add_parser("dag", help="Check module DAG and library isolation rules"))
 
     p_hook = sub.add_parser("install-hooks", help="Install the Git pre-commit hook template")
@@ -152,7 +172,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     """Dispatch Vanguard CLI subcommands.
 
-    @satisfies REQ-VG-006
+    @satisfies REQ-VG-006-01
     """
 
     args = build_parser().parse_args(argv)
@@ -192,8 +212,16 @@ def main(argv: list[str] | None = None) -> int:
         return run_ste100_check(config, args.build_dir, args.doxygen_xml)
     if args.command == "coverage":
         return run_coverage_check(config, args.build_dir)
-    if args.command == "sanitizers":
-        return run_sanitizers_check(config, args.build_dir)
+    if args.command in ("sanitisers", "sanitizers"):  # uk-compat
+        return run_sanitisers_check(config, args.build_dir)
+    if args.command == "test-matrix":
+        try:
+            bdir = args.build_dir.resolve() if args.build_dir else None
+            run_test_matrix(config, bdir)
+            return 0
+        except RuntimeError as exc:
+            print(f"test-matrix FAILED: {exc}", file=sys.stderr)
+            return 1
     if args.command == "dag":
         return run_dag_check(config)
     return 2

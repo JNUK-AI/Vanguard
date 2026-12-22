@@ -31,7 +31,7 @@ TARGET_DECL_KINDS = {
 def _extract_explicit_file(node: dict[str, Any]) -> str | None:
     """Implement _extract_explicit_file.
 
-    @satisfies REQ-VG-009
+    @satisfies REQ-VG-009-02
     """
     loc = node.get("loc")
     if isinstance(loc, dict):
@@ -51,7 +51,7 @@ def _extract_explicit_file(node: dict[str, Any]) -> str | None:
 def _resolve_node_line(node: dict[str, Any]) -> int:
     """Implement _resolve_node_line.
 
-    @satisfies REQ-VG-009
+    @satisfies REQ-VG-009-02
     """
     loc = node.get("loc")
     if isinstance(loc, dict) and isinstance(loc.get("line"), int):
@@ -67,7 +67,7 @@ def _resolve_node_line(node: dict[str, Any]) -> int:
 def _has_full_comment(node: dict[str, Any]) -> bool:
     """Implement _has_full_comment.
 
-    @satisfies REQ-VG-009
+    @satisfies REQ-VG-009-02
     """
     for child in node.get("inner", ()):
         if child.get("kind") == "FullComment":
@@ -83,7 +83,7 @@ def _has_full_comment(node: dict[str, Any]) -> bool:
 def _is_project_file(path_str: str | None, root: pathlib.Path, project_roots: list[str]) -> bool:
     """Implement _is_project_file.
 
-    @satisfies REQ-VG-009
+    @satisfies REQ-VG-009-02
     """
     if not path_str:
         return False
@@ -109,7 +109,7 @@ def _collect_ast_coverage(
 ) -> str | None:
     """Implement _collect_ast_coverage.
 
-    @satisfies REQ-VG-009
+    @satisfies REQ-VG-009-02
     """
     kind = node.get("kind", "")
     explicit = _extract_explicit_file(node)
@@ -127,7 +127,7 @@ def _collect_ast_coverage(
             return current_file
         if kind in ("CXXRecordDecl", "EnumDecl") and not node.get("completeDefinition", False):
             return current_file
-        if kind == "ClassTemplateSpecializationDecl":
+        if kind == "ClassTemplateSpecializationDecl":  # uk-compat
             return current_file
 
         if _is_project_file(current_file, root, project_roots):
@@ -172,7 +172,7 @@ def _collect_ast_coverage(
 def run_doxygen_check(config: VanguardConfig, build_dir: pathlib.Path) -> int:
     """Run Doxygen and verify XML validity plus Clang AST comment coverage.
 
-    @satisfies REQ-VG-009
+    @satisfies REQ-VG-009-02
     """
     root = config.source_root
     build_dir = build_dir.resolve()

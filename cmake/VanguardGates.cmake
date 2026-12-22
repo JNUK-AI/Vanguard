@@ -2,7 +2,7 @@
 function(vanguard_register_gates)
     cmake_parse_arguments(
         VG
-        "ENABLE_DAG"
+        "ENABLE_DAG;ENABLE_TEST_MATRIX"
         "VANGUARD_DIR;CONFIG"
         ""
         ${ARGN}
@@ -50,14 +50,21 @@ function(vanguard_register_gates)
     )
 
     add_test(
-        NAME host_sanitizers_and_fuzz_check
-        COMMAND "${Python3_EXECUTABLE}" "${_VG_CLI}" sanitizers "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}" --config "${VG_CONFIG}"
+        NAME host_sanitisers_and_fuzz_check
+        COMMAND "${Python3_EXECUTABLE}" "${_VG_CLI}" sanitisers "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}" --config "${VG_CONFIG}"
     )
 
     if(VG_ENABLE_DAG)
         add_test(
             NAME module_dag_check
             COMMAND "${Python3_EXECUTABLE}" "${_VG_CLI}" dag "${CMAKE_SOURCE_DIR}" --config "${VG_CONFIG}"
+        )
+    endif()
+
+    if(VG_ENABLE_TEST_MATRIX)
+        add_test(
+            NAME test_matrix_check
+            COMMAND "${Python3_EXECUTABLE}" "${_VG_CLI}" test-matrix "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}" --config "${VG_CONFIG}"
         )
     endif()
 endfunction()

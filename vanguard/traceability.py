@@ -10,10 +10,22 @@ import xml.etree.ElementTree as ET
 from typing import Any
 
 from .config import VanguardConfig
-from .sysml import check_docs_and_wired_defs, check_strict_hygiene, extract_block, strip_sysml_comments
+from .ste100_check import _check_sentence, _split_sentences
+from .sysml import (
+    check_docs_and_wired_defs,
+    check_strict_hygiene,
+    extract_block,
+    extract_direct_doc,
+    mask_sysml_comments,
+    strip_sysml_comments,
+)
+from .test_matrix import CANONICAL_TEST_CATEGORIES
 
 REQ_DECL_RE = re.compile(
-    r"\brequirement(?:\s+def)?\s+(?:<(?:'([^']+)'|([A-Za-z_]\w*))>\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\{"
+    r"\brequirement(?:\s+def)?\s+(?:<(?:'([^']+)'|([A-Za-z_]\w*))>\s+)?([A-Za-z_][A-Za-z0-9_]*)(?:\s*(?::>|\bspecializes\b)\s*([A-Za-z_][A-Za-z0-9_:]*))?\s*\{"  # uk-compat
+)
+SUB_REQ_USAGE_RE = re.compile(
+    r"\brequirement\s+[A-Za-z_][A-Za-z0-9_]*\s*:\s*(?:[A-Za-z_][A-Za-z0-9_]*::)*([A-Za-z_][A-Za-z0-9_]*)\s*;"
 )
 NORM_REF_RE = re.compile(r"@NormativeRef\s*\{")
 VERIFY_TRACE_RE = re.compile(r"@VerificationTrace\s*\{")
@@ -26,7 +38,7 @@ VALID_TRACE_STATUSES = {"verified", "audited_tcb", "planned", "runtime"}
 def parse_attrs(block: str) -> dict[str, str]:
     """Parse key = \"value\" attribute assignments inside a SysML metadata annotation.
 
-    @satisfies REQ-VG-003
+    @satisfies REQ-VG-003-01
     """
     attrs: dict[str, str] = {}
     for match in ATTR_ASSIGN_RE.finditer(block):
@@ -35,13 +47,197 @@ def parse_attrs(block: str) -> dict[str, str]:
     return attrs
 
 
+def _resolve_requirement_hierarchy(
+    requirements: list[dict[str, Any]],
+    traces: dict[str, dict[str, Any]],
+    errors: list[str],
+) -> tuple[dict[str, set[str]], dict[str, str]]:
+    """Build parent-to-child links from specialisation, nested usages, and parentRequirementId.
+
+    @satisfies REQ-VG-003-04
+    """
+    id_set = {req["id"] for req in requirements}
+    name_to_id = {req["name"]: req["id"] for req in requirements}
+    parent_to_children: dict[str, set[str]] = {rid: set() for rid in id_set}
+    child_to_parent: dict[str, str] = {}
+
+    def link(parent_id: str, child_id: str, origin: str) -> None:
+        if parent_id == child_id:
+            errors.append(f"{origin}: requirement '{child_id}' references itself as parent")
+            return
+        if parent_id not in id_set:
+            errors.append(f"{origin}: requirement '{child_id}' references unknown parent '{parent_id}'")
+            return
+        existing = child_to_parent.get(child_id)
+        if existing is not None and existing != parent_id:
+            errors.append(
+                f"{origin}: requirement '{child_id}' has conflicting parents '{existing}' and '{parent_id}'"
+            )
+            return
+        child_to_parent[child_id] = parent_id
+        parent_to_children[parent_id].add(child_id)
+
+    for req in requirements:
+        rid = req["id"]
+        origin = req["file"]
+        parent_ref = req.get("parent_ref", "")
+        if parent_ref:
+            short = parent_ref.split("::")[-1]
+            parent_id = name_to_id.get(short, short)
+            link(parent_id, rid, origin)
+        for child_name in req.get("sub_req_types", ()):
+            child_id = name_to_id.get(child_name)
+            if child_id:
+                link(rid, child_id, origin)
+            else:
+                errors.append(f"{origin}: requirement '{rid}' nests unknown sub-requirement '{child_name}'")
+
+    for rid, trace in traces.items():
+        if rid not in id_set:
+            continue
+        parent_id = trace.get("parentRequirementId", "").strip()
+        if parent_id:
+            link(parent_id, rid, trace["file"])
+
+    # Detect cycles using three-colour DFS.
+    state: dict[str, int] = {}
+
+    def dfs(node: str) -> None:
+        state[node] = 1
+        for child in sorted(parent_to_children.get(node, ())):
+            st = state.get(child, 0)
+            if st == 1:
+                errors.append(f"Cycle detected in requirement hierarchy involving '{node}' -> '{child}'")
+            elif st == 0:
+                dfs(child)
+        state[node] = 2
+
+    for rid in sorted(id_set):
+        if state.get(rid, 0) == 0:
+            dfs(rid)
+
+    return parent_to_children, child_to_parent
+
+
+def audit_requirement_granularity(
+    config: VanguardConfig,
+    requirements: list[dict[str, Any]],
+    traces: dict[str, dict[str, Any]],
+    errors: list[str],
+) -> tuple[dict[str, set[str]], dict[str, str]]:
+    """Enforce linguistic atomicity, acyclic decomposition, and leaf component caps.
+
+    @satisfies REQ-VG-003-04
+    """
+    source_root = config.source_root
+    gran_cfg = config.granularity
+    parent_to_children, child_to_parent = _resolve_requirement_hierarchy(requirements, traces, errors)
+    if not bool(gran_cfg.get("enabled", False)):
+        return parent_to_children, child_to_parent
+
+    max_sentences = int(gran_cfg.get("max_sentences", 1))
+    max_words = int(gran_cfg.get("max_words", 25))
+    require_single_shall = bool(gran_cfg.get("require_single_shall", True))
+    max_conjunctions = int(gran_cfg.get("max_conjunctions", 2))
+    forbid_and_or = bool(gran_cfg.get("forbid_and_or", True))
+    enforce_ste100 = bool(gran_cfg.get("enforce_ste100_on_requirements", True))
+    min_children = int(gran_cfg.get("min_children_per_parent", 2))
+    forbid_dirs = bool(gran_cfg.get("forbid_directory_components", True))
+    max_components = int(gran_cfg.get("max_components_per_leaf", 1))
+
+    for req in requirements:
+        rid = req["id"]
+        rel = req["file"]
+        doc_text = req.get("doc_text", "").strip()
+        if not doc_text:
+            errors.append(f"{rel}: requirement '{rid}' is missing direct doc text for granularity check")
+            continue
+        sents = _split_sentences(doc_text)
+        if not sents or len(sents) > max_sentences:
+            errors.append(
+                f"{rel}: requirement '{rid}' has {len(sents)} sentences (max {max_sentences}): {doc_text}"
+            )
+        words = re.findall(r"[A-Za-z0-9_'/+-]+", doc_text)
+        if len(words) > max_words:
+            errors.append(
+                f"{rel}: requirement '{rid}' has {len(words)} words (max {max_words}): {doc_text}"
+            )
+        norm_type = req.get("normative_ref", {}).get("normType", "").lower()
+        if require_single_shall and norm_type == "shall":
+            shall_hits = len(re.findall(r"\bshall\b", doc_text, re.IGNORECASE))
+            if shall_hits != 1:
+                errors.append(
+                    f"{rel}: requirement '{rid}' has {shall_hits} 'shall' obligations (expected 1): {doc_text}"
+                )
+        if forbid_and_or and re.search(r"\band/or\b", doc_text, re.IGNORECASE):
+            errors.append(f"{rel}: requirement '{rid}' uses forbidden 'and/or': {doc_text}")
+        conj_hits = len(re.findall(r"\b(?:and|or)\b", doc_text, re.IGNORECASE))
+        if conj_hits > max_conjunctions:
+            errors.append(
+                f"{rel}: requirement '{rid}' has {conj_hits} conjunctions (max {max_conjunctions}): {doc_text}"
+            )
+        if enforce_ste100:
+            for sent in sents:
+                _check_sentence(f"{rel} [{rid}]", 0, sent, False, errors)
+
+    def _component_paths(rid: str) -> list[str]:
+        trace = traces.get(rid)
+        if not trace:
+            return []
+        return [c.strip() for c in trace.get("component", "").split(",") if c.strip()]
+
+    def _covers(parent_parts: list[str], child_path: str) -> bool:
+        if child_path in parent_parts:
+            return True
+        resolved_child = (source_root / child_path).resolve()
+        for part in parent_parts:
+            parent_p = source_root / part
+            if parent_p.is_dir():
+                rp = parent_p.resolve()
+                if rp == resolved_child or rp in resolved_child.parents:
+                    return True
+        return False
+
+    for req in requirements:
+        rid = req["id"]
+        rel = req["file"]
+        children = parent_to_children.get(rid, set())
+        parts = _component_paths(rid)
+        if children:
+            if len(children) < min_children:
+                errors.append(
+                    f"{rel}: parent requirement '{rid}' has {len(children)} child(ren) (min {min_children})"
+                )
+            for child_id in sorted(children):
+                child_parts = _component_paths(child_id)
+                if parts and child_parts:
+                    for cp in child_parts:
+                        if not _covers(parts, cp):
+                            errors.append(
+                                f"{rel}: child '{child_id}' component '{cp}' is outside parent '{rid}' ({parts})"
+                            )
+        elif parts:
+            if forbid_dirs:
+                for cp in parts:
+                    if (source_root / cp).is_dir():
+                        errors.append(
+                            f"{rel}: leaf requirement '{rid}' cannot own directory component '{cp}'"
+                        )
+            if len(parts) > max_components:
+                errors.append(
+                    f"{rel}: leaf requirement '{rid}' owns {len(parts)} components (max {max_components}): {parts}"
+                )
+
+    return parent_to_children, child_to_parent
+
+
 def audit_requirements_and_traceability(
     config: VanguardConfig,
     sysml_files: list[pathlib.Path],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Audit @NormativeRef, @VerificationTrace, doc blocks, and wired definitions.
+    """Audit @NormativeRef, @VerificationTrace, doc blocks, wired definitions, and granularity.
 
-    @satisfies REQ-VG-003
+    @satisfies REQ-VG-003-01
     """
     source_root = config.source_root
     trace_cfg = config.traceability
@@ -63,14 +259,19 @@ def audit_requirements_and_traceability(
     for path in sysml_files:
         rel = str(path.relative_to(source_root))
         text = path.read_text(encoding="utf-8")
+        masked = mask_sysml_comments(text)
         cleaned = strip_sysml_comments(text)
 
-        for match in REQ_DECL_RE.finditer(cleaned):
+        for match in REQ_DECL_RE.finditer(masked):
             req_name = match.group(3)
             req_id = match.group(1) or match.group(2) or req_name
+            parent_ref = match.group(4) or ""
             if any(req["id"] == req_id for req in requirements):
                 errors.append(f"{rel}: duplicate requirement ID '{req_id}'")
-            body = extract_block(cleaned, match.end() - 1)
+            raw_body = extract_block(text, match.end() - 1)
+            doc_text = extract_direct_doc(raw_body) or ""
+            body = strip_sysml_comments(raw_body)
+            sub_req_types = SUB_REQ_USAGE_RE.findall(body)
             norm_match = NORM_REF_RE.search(body)
             if not norm_match:
                 errors.append(f"{rel}: requirement '{req_id}' ({req_name}) is missing @NormativeRef")
@@ -86,6 +287,9 @@ def audit_requirements_and_traceability(
                     "id": req_id,
                     "name": req_name,
                     "file": rel,
+                    "parent_ref": parent_ref,
+                    "sub_req_types": sub_req_types,
+                    "doc_text": doc_text,
                     "normative_ref": attrs,
                 }
             )
@@ -170,8 +374,15 @@ def audit_requirements_and_traceability(
     if sysml_cfg.get("strict_hygiene", False):
         errors.extend(check_strict_hygiene(source_root, sysml_files))
 
+    parent_to_children, child_to_parent = audit_requirement_granularity(config, requirements, traces, errors)
+
     trace_rows: list[dict[str, Any]] = []
     known_req_ids = {req["id"] for req in requirements}
+    configured_gates = {
+        str(g.get("id", "")): str(g.get("category", ""))
+        for g in config.testing.get("gates", [])
+        if g.get("id")
+    }
     for extra_id in sorted(set(traces) - known_req_ids):
         errors.append(
             f"{traces[extra_id]['file']}: orphan @VerificationTrace for unknown requirementId '{extra_id}'"
@@ -185,6 +396,22 @@ def audit_requirements_and_traceability(
             continue
         if check_objectives and objectives.get(req_id) != req["name"]:
             errors.append(f"{req_id}: trace does not match its verification objective for {req['name']}")
+        raw_cats = trace.get("testCategories", "")
+        test_categories = [c.strip() for c in raw_cats.split(",") if c.strip()]
+        for cat in test_categories:
+            if cat not in CANONICAL_TEST_CATEGORIES:
+                errors.append(f"{trace['file']}: '{req_id}' lists unknown testCategories entry '{cat}'")
+        raw_targets = trace.get("testTargets", "")
+        test_targets = [t.strip() for t in raw_targets.split(",") if t.strip()]
+        if configured_gates:
+            for target in test_targets:
+                if target not in configured_gates:
+                    errors.append(f"{trace['file']}: '{req_id}' references unknown testTarget '{target}'")
+                elif test_categories and configured_gates[target] not in test_categories:
+                    errors.append(
+                        f"{trace['file']}: '{req_id}' testTarget '{target}' has category "
+                        f"'{configured_gates[target]}' outside testCategories"
+                    )
         proofs = [p for p in (trace.get("smtProof"), trace.get("bmcProof"), trace.get("tlaModel")) if p]
         nref = req["normative_ref"]
         trace_rows.append(
@@ -201,6 +428,10 @@ def audit_requirements_and_traceability(
                 "proofs": proofs,
                 "proof_scope": trace.get("proofScope", ""),
                 "runtime_test": trace.get("runtimeTest", ""),
+                "test_categories": test_categories,
+                "test_targets": test_targets,
+                "parent_id": child_to_parent.get(req_id, ""),
+                "is_parent": bool(parent_to_children.get(req_id)),
             }
         )
 
@@ -221,7 +452,7 @@ def _iter_scoped_files(
 ) -> list[pathlib.Path]:
     """Yield files matching exts under configured directory or single-file roots.
 
-    @satisfies REQ-VG-003
+    @satisfies REQ-VG-003-02
     """
     seen: set[pathlib.Path] = set()
     files: list[pathlib.Path] = []
@@ -256,7 +487,7 @@ def _file_matches_req(
 ) -> bool:
     """Return True if a file path is covered by req_id's component entries.
 
-    @satisfies REQ-VG-003
+    @satisfies REQ-VG-003-02
     """
     if rel in req_to_files.get(req_id, set()):
         return True
@@ -275,15 +506,16 @@ def _audit_python_symbols(
     req_to_files: dict[str, set[str]],
     req_to_dirs: dict[str, set[pathlib.Path]],
     strict_component_match: bool,
-) -> tuple[int, list[str], list[str], list[str]]:
+) -> tuple[int, list[str], list[str], list[str], dict[str, int]]:
     """Audit Python AST classes, methods, and functions for @satisfies annotations.
 
-    @satisfies REQ-VG-003
+    @satisfies REQ-VG-003-02
     """
     checked = 0
     orphans: list[str] = []
     dangling: list[str] = []
     mismatches: list[str] = []
+    symbol_counts: dict[str, int] = {}
     satisfies_clause_re = re.compile(r"@satisfies\b([^\n]*)", re.IGNORECASE)
 
     def visit_node(
@@ -305,12 +537,14 @@ def _audit_python_symbols(
             for rid in cited:
                 if rid not in known_req_ids:
                     dangling.append(f"{qualname} ({rel}:{node.lineno}): {rid}")
-                elif strict_component_match and not _file_matches_req(
-                    source_root, rel, rid, req_to_files, req_to_dirs
-                ):
-                    mismatches.append(
-                        f"{qualname} ({rel}:{node.lineno}): cites {rid}, whose component does not cover {rel}"
-                    )
+                else:
+                    symbol_counts[rid] = symbol_counts.get(rid, 0) + 1
+                    if strict_component_match and not _file_matches_req(
+                        source_root, rel, rid, req_to_files, req_to_dirs
+                    ):
+                        mismatches.append(
+                            f"{qualname} ({rel}:{node.lineno}): cites {rid}, whose component does not cover {rel}"
+                        )
             for rid in satisfies_re.findall(doc):
                 if rid not in known_req_ids and rid not in cited:
                     dangling.append(f"{qualname} ({rel}:{node.lineno}): {rid}")
@@ -324,7 +558,47 @@ def _audit_python_symbols(
         for item in tree.body:
             visit_node(item, rel, "")
 
-    return checked, orphans, dangling, mismatches
+    return checked, orphans, dangling, mismatches, symbol_counts
+
+
+def _audit_leaf_fanout(
+    config: VanguardConfig,
+    trace_rows: list[dict[str, Any]],
+    symbol_counts: dict[str, int],
+    inline_citations: list[tuple[str, str]],
+    parent_ids: set[str],
+) -> tuple[list[str], list[str], dict[str, int]]:
+    """Enforce leaf-only symbol binding and maximum symbols per leaf requirement.
+
+    @satisfies REQ-VG-003-04
+    """
+    gran_cfg = config.granularity
+    non_leaf_hits: list[str] = []
+    fanout_hits: list[str] = []
+    leaf_ids = [row["id"] for row in trace_rows if row["id"] not in parent_ids]
+    max_observed = max((symbol_counts.get(rid, 0) for rid in leaf_ids), default=0)
+
+    if bool(gran_cfg.get("require_leaf_symbol_binding", True)):
+        for rid in sorted(parent_ids):
+            count = symbol_counts.get(rid, 0)
+            if count > 0:
+                non_leaf_hits.append(f"{rid}: parent requirement cited by {count} symbol(s) (bind symbols to leaves)")
+        for rel, rid in inline_citations:
+            if rid in parent_ids:
+                non_leaf_hits.append(f"{rel}: inline citation targets parent requirement '{rid}' (bind to leaf)")
+
+    max_symbols = int(gran_cfg.get("max_symbols_per_leaf", 10))
+    for rid in sorted(leaf_ids):
+        count = symbol_counts.get(rid, 0)
+        if count > max_symbols:
+            fanout_hits.append(f"{rid}: leaf requirement binds {count} symbols (max {max_symbols})")
+
+    summary = {
+        "parents": len(parent_ids),
+        "leaves": len(leaf_ids),
+        "max_leaf_symbols": max_observed,
+    }
+    return non_leaf_hits, fanout_hits, summary
 
 
 def audit_zero_orphan_code(
@@ -332,9 +606,9 @@ def audit_zero_orphan_code(
     trace_rows: list[dict[str, Any]],
     doxygen_xml_dir: pathlib.Path | None = None,
 ) -> dict[str, Any]:
-    """Audit implementation files and optional Doxygen/Python AST symbols against traceability.
+    """Audit implementation files, Doxygen/Python AST symbols, and leaf fan-out against traceability.
 
-    @satisfies REQ-VG-003
+    @satisfies REQ-VG-003-02
     """
     source_root = config.source_root
     trace_cfg = config.traceability
@@ -425,20 +699,25 @@ def audit_zero_orphan_code(
     symbol_orphans: list[str] = []
     dangling_ids: list[str] = []
     component_mismatches: list[str] = []
+    symbol_counts: dict[str, int] = {}
+    inline_citations: list[tuple[str, str]] = []
+    parent_ids = {row["id"] for row in trace_rows if row.get("is_parent")}
     ratcheted = set(trace_cfg.get("ratcheted_modules", []))
     strict_component_match = bool(trace_cfg.get("strict_symbol_component_match", False))
     satisfies_re = re.compile(trace_cfg.get("satisfies_id_regex", r"\bREQ-[A-Z0-9.\-]+\b"))
     module_re_raw = trace_cfg.get("module_path_regex", "")
     if ratcheted and module_re_raw and doxygen_xml_dir is not None and doxygen_xml_dir.is_dir():
         module_re = re.compile(module_re_raw)
-        symbol_checked, symbol_orphans, dangling_ids = _audit_doxygen_symbols(
+        symbol_checked, symbol_orphans, dangling_ids, dox_counts = _audit_doxygen_symbols(
             doxygen_xml_dir, ratcheted, known_req_ids, satisfies_re, module_re
         )
+        for rid, count in dox_counts.items():
+            symbol_counts[rid] = symbol_counts.get(rid, 0) + count
 
     py_symbol_roots = list(trace_cfg.get("python_symbol_roots", []))
     if py_symbol_roots:
         py_files = _iter_scoped_files(source_root, py_symbol_roots, {".py"}, exclude_under)
-        py_checked, py_orphans, py_dangling, py_mismatches = _audit_python_symbols(
+        py_checked, py_orphans, py_dangling, py_mismatches, py_counts = _audit_python_symbols(
             source_root,
             py_files,
             known_req_ids,
@@ -451,6 +730,8 @@ def audit_zero_orphan_code(
         symbol_orphans.extend(py_orphans)
         dangling_ids.extend(py_dangling)
         component_mismatches.extend(py_mismatches)
+        for rid, count in py_counts.items():
+            symbol_counts[rid] = symbol_counts.get(rid, 0) + count
 
     inline_req_raw = trace_cfg.get("inline_req_regex", "")
     if inline_req_raw:
@@ -470,14 +751,34 @@ def audit_zero_orphan_code(
                 unknown = sorted(cited - known_req_ids)
                 if unknown:
                     dangling_ids.append(f"{rel}: {unknown}")
-                elif strict_component_match:
+                else:
                     for rid in sorted(cited):
-                        if not _file_matches_req(source_root, rel, rid, req_to_files, req_to_dirs):
+                        inline_citations.append((rel, rid))
+                        if strict_component_match and not _file_matches_req(
+                            source_root, rel, rid, req_to_files, req_to_dirs
+                        ):
                             component_mismatches.append(
                                 f"{rel}: inline citation {rid} does not cover this file"
                             )
 
-    if orphans or missing_component_models or symbol_orphans or dangling_ids or component_mismatches or missing_tcb_files:
+    non_leaf_hits: list[str] = []
+    fanout_hits: list[str] = []
+    gran_summary: dict[str, int] | None = None
+    if bool(config.granularity.get("enabled", False)):
+        non_leaf_hits, fanout_hits, gran_summary = _audit_leaf_fanout(
+            config, trace_rows, symbol_counts, inline_citations, parent_ids
+        )
+
+    if (
+        orphans
+        or missing_component_models
+        or symbol_orphans
+        or dangling_ids
+        or component_mismatches
+        or missing_tcb_files
+        or non_leaf_hits
+        or fanout_hits
+    ):
         for item in orphans:
             print(f"[FAIL] Orphan implementation file (no SysML requirement or TCB entry): {item}", file=sys.stderr)
         for item in missing_component_models:
@@ -490,12 +791,17 @@ def audit_zero_orphan_code(
             print(f"[FAIL] Dangling @satisfies ID: {item}", file=sys.stderr)
         for item in component_mismatches:
             print(f"[FAIL] Component mismatch in @satisfies: {item}", file=sys.stderr)
+        for item in non_leaf_hits:
+            print(f"[FAIL] Non-leaf binding: {item}", file=sys.stderr)
+        for item in fanout_hits:
+            print(f"[FAIL] Leaf fan-out exceeded: {item}", file=sys.stderr)
         raise RuntimeError(
             f"Zero-orphan-code audit failed ({len(orphans)} orphans, "
             f"{len(missing_component_models)} missing component models, "
             f"{len(missing_tcb_files)} missing TCB files, "
             f"{len(symbol_orphans)} symbol orphans, {len(dangling_ids)} dangling IDs, "
-            f"{len(component_mismatches)} component mismatches)"
+            f"{len(component_mismatches)} component mismatches, "
+            f"{len(non_leaf_hits)} non-leaf bindings, {len(fanout_hits)} fan-out violations)"
         )
 
     result: dict[str, Any] = {"files_checked": total_files, "orphans": 0}
@@ -505,6 +811,8 @@ def audit_zero_orphan_code(
     if strict_component_match:
         result["dangling_ids"] = 0
         result["component_mismatches"] = 0
+    if gran_summary is not None:
+        result["granularity"] = gran_summary
     if symbol_checked:
         result["symbols_checked"] = symbol_checked
         print(
@@ -519,13 +827,13 @@ def audit_zero_orphan_code(
 def _extract_satisfies_ids(elem: ET.Element, satisfies_re: re.Pattern[str]) -> list[str]:
     """Extract requirement IDs from Doxygen @satisfies sections.
 
-    @satisfies REQ-VG-003
+    @satisfies REQ-VG-003-02
     """
     ids: list[str] = []
     for desc in elem.iter("simplesect"):
         title = desc.find("title")
         if title is not None and title.text and "satisfies" in title.text.lower():
-            ids.extend(satisfies_re.findall("".join(desc.itertext())))
+            ids.extend(satisfies_re.findall(" ".join(desc.itertext())))
     return ids
 
 
@@ -535,14 +843,15 @@ def _audit_doxygen_symbols(
     known_req_ids: set[str],
     satisfies_re: re.Pattern[str],
     module_re: re.Pattern[str],
-) -> tuple[int, list[str], list[str]]:
+) -> tuple[int, list[str], list[str], dict[str, int]]:
     """Audit Doxygen XML compounds and members for @satisfies annotations.
 
-    @satisfies REQ-VG-003
+    @satisfies REQ-VG-003-02
     """
     checked = 0
     orphans: list[str] = []
     dangling: list[str] = []
+    symbol_counts: dict[str, int] = {}
 
     def module_of(path_str: str) -> str | None:
         m = module_re.search(path_str.replace("\\", "/"))
@@ -564,6 +873,8 @@ def _audit_doxygen_symbols(
                 for rid in comp_ids:
                     if rid not in known_req_ids:
                         dangling.append(f"{comp_name} ({comp_file}): {rid}")
+                    else:
+                        symbol_counts[rid] = symbol_counts.get(rid, 0) + 1
                 if comp_mod in ratcheted:
                     checked += 1
                     if not comp_ids:
@@ -581,17 +892,19 @@ def _audit_doxygen_symbols(
                 for rid in mids:
                     if rid not in known_req_ids:
                         dangling.append(f"{comp_name}::{mname} ({mfile}): {rid}")
+                    else:
+                        symbol_counts[rid] = symbol_counts.get(rid, 0) + 1
                 if mmod in ratcheted:
                     checked += 1
                     if not mids:
                         orphans.append(f"{mkind} {comp_name}::{mname} ({mfile})")
-    return checked, orphans, dangling
+    return checked, orphans, dangling, symbol_counts
 
 
 def print_traceability_summary(trace_rows: list[dict[str, Any]]) -> dict[str, int]:
     """Print traceability summary and full matrix to stdout.
 
-    @satisfies REQ-VG-003
+    @satisfies REQ-VG-003-01
     """
     counts = {"verified": 0, "audited_tcb": 0, "planned": 0}
     by_phase: dict[str, int] = {}
@@ -627,10 +940,11 @@ def write_traceability_markdown(
     path: pathlib.Path,
     trace_rows: list[dict[str, Any]],
     counts: dict[str, int],
+    matrix_report: dict[str, Any] | None = None,
 ) -> None:
     """Write a Markdown traceability matrix report.
 
-    @satisfies REQ-VG-003
+    @satisfies REQ-VG-003-01
     """
     lines = [
         "# SysML v2 Traceability Matrix",
@@ -639,8 +953,8 @@ def write_traceability_markdown(
         f"(verified: **{counts['verified']}**, audited TCB: **{counts['audited_tcb']}**, "
         f"runtime: **{counts.get('runtime', 0)}**, planned: **{counts['planned']}**).",
         "",
-        "| Requirement ID | Subsystem | Standard & Clause | Component | Formal Proofs | Runtime Test | Status / Target |",
-        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+        "| Requirement ID | Subsystem | Standard & Clause | Component | Formal Proofs | Test Categories & Targets | Runtime Test | Status / Target |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
     ]
     if any(row.get("proof_scope") for row in trace_rows):
         lines[-2:-2] = [
@@ -656,13 +970,36 @@ def write_traceability_markdown(
             else ("TCB audit" if row["status"] == "audited_tcb" else "none")
         )
         runtime = f"`{row['runtime_test']}`" if row["runtime_test"] else "audit"
+        cats = ", ".join(f"`{c}`" for c in row.get("test_categories", []))
+        tgts = ", ".join(f"`{t}`" for t in row.get("test_targets", []))
+        if cats and tgts:
+            test_col = f"{cats}<br>({tgts})"
+        else:
+            test_col = cats or tgts or "none"
         if row.get("proof_scope"):
             proofs += "<br>" + row["proof_scope"].replace("|", "&#124;")
         status_label = f"{row['status']} ({row['target_phase']})"
         lines.append(
             f"| `{row['id']}` | {row['subsystem']} | {row['standard']} `{row['clause']}` | "
-            f"`{row['component']}` | {proofs} | {runtime} | {status_label} |"
+            f"`{row['component']}` | {proofs} | {test_col} | {runtime} | {status_label} |"
         )
+    if matrix_report is not None:
+        lines.extend(
+            [
+                "",
+                "## Test Matrix Coverage",
+                "",
+                f"Profile: `{matrix_report.get('profile', 'full')}` | "
+                f"Categories passed: **{len(matrix_report.get('categories_passed', []))}** / "
+                f"**{len(matrix_report.get('categories_canonical', []))}** | "
+                f"Waivers: **{len(matrix_report.get('waivers', []))}**.",
+            ]
+        )
+        waivers = list(matrix_report.get("waivers", []))
+        if waivers:
+            lines.extend(["", "| Category | Scope | Rationale |", "| :--- | :--- | :--- |"])
+            for w in waivers:
+                lines.append(f"| `{w['category']}` | {w.get('scope', '')} | {w.get('rationale', '')} |")
     lines.append("")
     path.write_text("\n".join(lines), encoding="utf-8")
 
@@ -677,7 +1014,7 @@ def trace_gtest(
 ) -> list[str]:
     """Return allocated hosts and one active suite per named requirement.
 
-    @satisfies REQ-VG-003
+    @satisfies REQ-VG-003-03
     """
     if not isinstance(single_host, bool):
         raise ValueError("single_host must be a boolean")

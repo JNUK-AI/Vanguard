@@ -15,7 +15,7 @@ from .config import VANGUARD_ROOT, VanguardConfig
 def load_hook_module(config: VanguardConfig) -> ModuleType | None:
     """Dynamically load an optional project-local verification hook module.
 
-    @satisfies REQ-VG-010
+    @satisfies REQ-VG-010-01
     """
     hook_rel = config.hooks.get("module")
     if not hook_rel:
@@ -34,7 +34,7 @@ def load_hook_module(config: VanguardConfig) -> ModuleType | None:
 def install_pre_commit_hook(source_root: pathlib.Path) -> int:
     """Copy Vanguard's pre-commit hook template into .git/hooks/pre-commit.
 
-    @satisfies REQ-VG-010
+    @satisfies REQ-VG-010-01
     """
     src_hook = VANGUARD_ROOT / "templates" / "pre-commit"
     dst_hook = source_root.resolve() / ".git" / "hooks" / "pre-commit"

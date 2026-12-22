@@ -17,7 +17,7 @@ package VanguardArchitecture {
     }
 
     part def TraceabilityAuditor {
-        doc /* Audits normative references, verification traces, zero-orphan code coverage, and compiled GoogleTest links. */
+        doc /* Audits normative references, verification traces, requirement granularity, zero-orphan code coverage, and compiled GoogleTest links. */
         port reportIn : VerificationReportPort;
         port reportOut : VerificationReportPort;
     }
@@ -37,7 +37,13 @@ package VanguardArchitecture {
     }
 
     part def StyleAndQualityGateRunner {
-        doc /* Executes formatting, Doxygen AST, ASD-STE100, coverage, sanitizer, and DAG gates. */
+        doc /* Executes formatting, Doxygen AST, ASD-STE100, British English, metric SI unit, coverage, sanitiser, and DAG gates. */
+        port reportOut : VerificationReportPort;
+    }
+
+    part def TestMatrixRunner {
+        doc /* Executes domain-profile testing gates, ten standard-library drivers including cpp_coverage and cpp_sanitisers, resource budgets, and executed-test closure across all disciplines. */
+        port reportIn : VerificationReportPort;
         port reportOut : VerificationReportPort;
     }
 
@@ -52,7 +58,7 @@ package VanguardArchitecture {
     }
 
     action def RunSysmlVerifyPipeline {
-        doc /* Executes toolchain, model, ABI, traceability, orphan, and formal proof stages. */
+        doc /* Executes toolchain, model, ABI, traceability, granularity, orphan, formal proof, test-matrix, and closure stages. */
     }
 
     part def VanguardSuite {
@@ -62,6 +68,7 @@ package VanguardArchitecture {
         part traceabilityAuditor : TraceabilityAuditor;
         part abiChecker : AbiRefinementChecker;
         part proofOrchestrator : ProofOrchestrator;
+        part testMatrixRunner : TestMatrixRunner;
         part qualityRunner : StyleAndQualityGateRunner;
         part hookManager : HookManager;
         part cliDispatcher : CliDispatcher;

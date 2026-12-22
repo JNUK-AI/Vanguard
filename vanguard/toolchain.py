@@ -15,7 +15,7 @@ from .config import VanguardConfig
 def sha256_file(path: pathlib.Path) -> str:
     """Compute SHA-256 hex digest of a file.
 
-    @satisfies REQ-VG-001
+    @satisfies REQ-VG-001-01
     """
     h = hashlib.sha256()
     with path.open("rb") as f:
@@ -27,7 +27,7 @@ def sha256_file(path: pathlib.Path) -> str:
 def resolve_tool_path(source_root: pathlib.Path, raw_path: str) -> pathlib.Path:
     """Resolve a tool path, supporting ${VANGUARD_TOOLS_DIR} and source_root-relative paths.
 
-    @satisfies REQ-VG-001
+    @satisfies REQ-VG-001-01
     """
     expanded = raw_path
     if "${VANGUARD_TOOLS_DIR}" in expanded:
@@ -45,7 +45,7 @@ def resolve_tool_path(source_root: pathlib.Path, raw_path: str) -> pathlib.Path:
 def first_line(cmd: list[str]) -> str:
     """Run a command and return its first stdout or stderr line.
 
-    @satisfies REQ-VG-001
+    @satisfies REQ-VG-001-01
     """
     proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
     text = (proc.stdout or proc.stderr).strip()
@@ -55,7 +55,7 @@ def first_line(cmd: list[str]) -> str:
 def verify_toolchain_lock(config: VanguardConfig) -> dict[str, Any]:
     """Verify SHA-256 hashes and versions of all tools pinned in toolchain.lock.
 
-    @satisfies REQ-VG-001
+    @satisfies REQ-VG-001-01
     """
     source_root = config.source_root
     lock_path = source_root / config.toolchain_lock_file

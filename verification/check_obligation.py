@@ -11,7 +11,7 @@ import z3
 def check(path):
     """Solve three independent queries and retain the two concrete models.
 
-    @satisfies REQ-VG-005
+    @satisfies REQ-VG-005-02
     """
     spec = runpy.run_path(str(path))
     domain, claim, witness, mutant = (spec[k] for k in ("domain", "claim", "witness", "mutant"))

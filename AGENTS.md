@@ -6,24 +6,27 @@ This guide defines the mandatory rules for agents and contributors working in Va
 
 - **Model First:** Update `models/sysml/*.sysml` before changing requirements, modules, or verification logic.
 - **Strict Zero-Orphan Traceability:** Trace every Python file in `vanguard/`, `scripts/`, and `vanguard.py` to a requirement or `verification/TCB.md`.
-- **Symbol-Level Binding:** Add `@satisfies REQ-VG-XXX` to the docstring of every top-level function, class, and class method. Match the owning requirement's `component` list.
+- **Leaf Symbol Binding:** Add `@satisfies REQ-VG-XXX-YY` (or standalone `REQ-VG-004`/`REQ-VG-007`) to every top-level function, class, and method docstring.
+- **Granular Requirements:** Keep every requirement to one `shall` sentence of `<= 25` words with bounded leaf fan-out (`<= 1` file, `<= 10` symbols).
 - **Standard Library Only:** Keep `vanguard/` strictly on Python 3.11+ standard library modules.
+- **British English and SI Units:** Write all identifiers, docstrings, comments, `SysML` models, diagnostics, and docs in British English with metric SI units.
 - **Downstream Compatibility:** Preserve `sysml/vanguard_normative.sysml`, `cmake/VanguardGates.cmake`, and opt-in defaults for external Git-submodule consumers.
 
 ## Requirement Ownership Map
 
-| Requirement | Owning Files | Status |
-| :--- | :--- | :--- |
-| `REQ-VG-001` | `vanguard/toolchain.py`, `scripts/provision_tools.py` | `verified` |
-| `REQ-VG-002` | `vanguard/sysml.py` | `verified` |
-| `REQ-VG-003` | `vanguard/traceability.py` | `verified` |
-| `REQ-VG-004` | `vanguard/abi.py` | `verified` |
-| `REQ-VG-005` | `vanguard/proofs.py`, `verification/check_obligation.py` | `verified` |
-| `REQ-VG-006` | `vanguard/cli.py`, `vanguard/config.py`, `vanguard.py` | `verified` |
-| `REQ-VG-007` | `vanguard/dag_check.py` | `verified` |
-| `REQ-VG-008` | `vanguard/ste100_check.py` | `audited_tcb` |
-| `REQ-VG-009` | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitizers_check.py` | `audited_tcb` |
-| `REQ-VG-010` | `vanguard/hooks.py`, `vanguard/__init__.py` | `audited_tcb` |
+| Parent / Standalone | Leaf IDs | Owning Files | Status |
+| :--- | :--- | :--- | :--- |
+| `REQ-VG-001` | `REQ-VG-001-01`, `REQ-VG-001-02` | `vanguard/toolchain.py`, `scripts/provision_tools.py` | `verified` / `audited_tcb` |
+| `REQ-VG-002` | `REQ-VG-002-01`, `REQ-VG-002-02` | `vanguard/sysml.py` | `verified` |
+| `REQ-VG-003` | `REQ-VG-003-01`..`REQ-VG-003-04` | `vanguard/traceability.py` | `verified` |
+| `REQ-VG-004` | standalone leaf | `vanguard/abi.py` | `verified` |
+| `REQ-VG-005` | `REQ-VG-005-01`, `REQ-VG-005-02` | `vanguard/proofs.py`, `verification/check_obligation.py` | `verified` |
+| `REQ-VG-006` | `REQ-VG-006-01`..`REQ-VG-006-04` | `vanguard/cli.py`, `vanguard.py`, `vanguard/config.py` | `verified` |
+| `REQ-VG-007` | standalone leaf | `vanguard/dag_check.py` | `verified` |
+| `REQ-VG-008` | `REQ-VG-008-01`..`REQ-VG-008-03` | `vanguard/ste100_check.py` | `audited_tcb` |
+| `REQ-VG-009` | `REQ-VG-009-01`..`REQ-VG-009-04` | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py` | `audited_tcb` |
+| `REQ-VG-010` | `REQ-VG-010-01`, `REQ-VG-010-02` | `vanguard/hooks.py`, `vanguard/__init__.py` | `audited_tcb` |
+| `REQ-VG-011` | `REQ-VG-011-01`..`REQ-VG-011-03` | `vanguard/test_matrix.py` | `verified` |
 
 ## Mandatory Verification Commands
 
@@ -33,11 +36,14 @@ Run these checks before finishing any change:
 # Provision local tools when .cache/verify-tools is absent
 python3 scripts/provision_tools.py --write-lock
 
-# Run unit tests, parser regressions, and mutation tests
+# Run unit tests, parser regressions, integration, system, and mutation tests
 python3 -m unittest discover -s tests -v
 
-# Check ASD-STE100 style across tracked Markdown docs
+# Check ASD-STE100, British English, and metric SI units across docs, models, and source code
 python3 vanguard.py ste100 .
+
+# Run full-spectrum 11-discipline software testing matrix
+python3 vanguard.py test-matrix . build
 
 # Run full self-hosting formal verification
 python3 vanguard.py sysml-verify . build
@@ -45,7 +51,7 @@ python3 vanguard.py sysml-verify . build
 
 ## Documentation and Proof Rules
 
-- **Style Compliance:** Write Markdown in `ASD-STE100` style with active sentences of `<= 25` words (`<= 20` for numbered steps). Avoid forbidden modals (`should`, `may`, `could`, `might`), passive auxiliaries, and unapproved words. Wrap specialized acronyms in backticks.
-- **Proof Rigor:** Pair every `Z3` `SMT` proof with one soundness check (`unsat`), one valid-model check (`sat`), and one relaxed-guard mutant check (`sat`).
+- **Style Compliance:** Write Markdown in `ASD-STE100` style and British English with active sentences of `<= 25` words (`<= 20` for numbered steps). Avoid forbidden modals (`should`, `may`, `could`, `might`), passive auxiliaries, and unapproved words. Wrap specialised acronyms in backticks.
+- **Proof Rigour:** Pair every `Z3` `SMT` proof with one soundness check (`unsat`), one valid-model check (`sat`), and one relaxed-guard mutant check (`sat`).
 - **TCB Accuracy:** Keep `verification/TCB.md` accurate and minimal. Vanguard enforces `strict_tcb_paths = true`, so stale entries fail `sysml-verify`.
 - **Parser Hygiene:** Strip or mask `SysML` v2 comments while preserving quoted strings before matching keywords, braces, or annotations.

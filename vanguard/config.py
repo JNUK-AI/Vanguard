@@ -15,7 +15,7 @@ VANGUARD_ROOT = pathlib.Path(__file__).resolve().parent.parent
 class VanguardConfig:
     """Loaded manifest configuration for a Vanguard-verified repository.
 
-    @satisfies REQ-VG-006
+    @satisfies REQ-VG-006-03
     """
 
     source_root: pathlib.Path
@@ -25,7 +25,7 @@ class VanguardConfig:
     def section(self, name: str) -> dict[str, Any]:
         """Return a top-level TOML table as a dict.
 
-        @satisfies REQ-VG-006
+        @satisfies REQ-VG-006-03
         """
         val = self.raw.get(name, {})
         return val if isinstance(val, dict) else {}
@@ -34,7 +34,7 @@ class VanguardConfig:
     def project_name(self) -> str:
         """Return the configured project name.
 
-        @satisfies REQ-VG-006
+        @satisfies REQ-VG-006-03
         """
         return str(self.section("project").get("name", self.source_root.name))
 
@@ -42,7 +42,7 @@ class VanguardConfig:
     def toolchain_lock_file(self) -> str:
         """Return the relative path to toolchain.lock.
 
-        @satisfies REQ-VG-006
+        @satisfies REQ-VG-006-03
         """
         return str(self.section("toolchain").get("lock_file", "verification/toolchain.lock"))
 
@@ -50,7 +50,7 @@ class VanguardConfig:
     def sysml(self) -> dict[str, Any]:
         """Return the [sysml] configuration section.
 
-        @satisfies REQ-VG-006
+        @satisfies REQ-VG-006-03
         """
         return self.section("sysml")
 
@@ -58,15 +58,23 @@ class VanguardConfig:
     def traceability(self) -> dict[str, Any]:
         """Return the [traceability] configuration section.
 
-        @satisfies REQ-VG-006
+        @satisfies REQ-VG-006-03
         """
         return self.section("traceability")
+
+    @property
+    def granularity(self) -> dict[str, Any]:
+        """Return the [granularity] configuration section.
+
+        @satisfies REQ-VG-006-03
+        """
+        return self.section("granularity")
 
     @property
     def abi(self) -> dict[str, Any]:
         """Return the [abi] configuration section.
 
-        @satisfies REQ-VG-006
+        @satisfies REQ-VG-006-03
         """
         return self.section("abi")
 
@@ -74,7 +82,7 @@ class VanguardConfig:
     def proofs(self) -> dict[str, Any]:
         """Return the [proofs] configuration section.
 
-        @satisfies REQ-VG-006
+        @satisfies REQ-VG-006-03
         """
         return self.section("proofs")
 
@@ -82,7 +90,7 @@ class VanguardConfig:
     def format(self) -> dict[str, Any]:
         """Return the [format] configuration section.
 
-        @satisfies REQ-VG-006
+        @satisfies REQ-VG-006-04
         """
         return self.section("format")
 
@@ -90,7 +98,7 @@ class VanguardConfig:
     def doxygen(self) -> dict[str, Any]:
         """Return the [doxygen] configuration section.
 
-        @satisfies REQ-VG-006
+        @satisfies REQ-VG-006-04
         """
         return self.section("doxygen")
 
@@ -98,7 +106,7 @@ class VanguardConfig:
     def ste100(self) -> dict[str, Any]:
         """Return the [ste100] configuration section.
 
-        @satisfies REQ-VG-006
+        @satisfies REQ-VG-006-04
         """
         return self.section("ste100")
 
@@ -106,23 +114,31 @@ class VanguardConfig:
     def coverage(self) -> dict[str, Any]:
         """Return the [coverage] configuration section.
 
-        @satisfies REQ-VG-006
+        @satisfies REQ-VG-006-04
         """
         return self.section("coverage")
 
     @property
-    def sanitizers(self) -> dict[str, Any]:
-        """Return the [sanitizers] configuration section.
+    def sanitisers(self) -> dict[str, Any]:
+        """Return the [sanitisers] configuration section.
 
-        @satisfies REQ-VG-006
+        @satisfies REQ-VG-006-04
         """
-        return self.section("sanitizers")
+        return self.section("sanitisers") or self.section("sanitizers")  # uk-compat
+
+    @property
+    def testing(self) -> dict[str, Any]:
+        """Return the [testing] configuration section.
+
+        @satisfies REQ-VG-006-04
+        """
+        return self.section("testing")
 
     @property
     def dag(self) -> dict[str, Any]:
         """Return the [dag] configuration section.
 
-        @satisfies REQ-VG-006
+        @satisfies REQ-VG-006-04
         """
         return self.section("dag")
 
@@ -130,7 +146,7 @@ class VanguardConfig:
     def hooks(self) -> dict[str, Any]:
         """Return the [hooks] configuration section.
 
-        @satisfies REQ-VG-006
+        @satisfies REQ-VG-006-04
         """
         return self.section("hooks")
 
@@ -138,7 +154,7 @@ class VanguardConfig:
 def load_config(source_root: pathlib.Path, config_path: pathlib.Path | None = None) -> VanguardConfig:
     """Load vanguard.toml from source_root or an explicit config_path.
 
-    @satisfies REQ-VG-006
+    @satisfies REQ-VG-006-03
     """
     resolved_root = source_root.resolve()
     target = config_path.resolve() if config_path is not None else resolved_root / "vanguard.toml"

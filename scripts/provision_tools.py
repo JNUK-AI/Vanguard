@@ -27,7 +27,7 @@ TLC_JAR_SHA256 = "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6
 def sha256_file(path: pathlib.Path) -> str:
     """Compute SHA-256 hex digest of a file.
 
-    @satisfies REQ-VG-001
+    @satisfies REQ-VG-001-02
     """
     digest = hashlib.sha256()
     with path.open("rb") as f:
@@ -39,7 +39,7 @@ def sha256_file(path: pathlib.Path) -> str:
 def first_line(cmd: list[str]) -> str:
     """Run a command and return its first stdout or stderr line.
 
-    @satisfies REQ-VG-001
+    @satisfies REQ-VG-001-02
     """
     proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
     text = (proc.stdout or proc.stderr).strip()
@@ -49,7 +49,7 @@ def first_line(cmd: list[str]) -> str:
 def ensure_symlink(target: pathlib.Path, link_path: pathlib.Path) -> None:
     """Create or update a symlink at link_path pointing to target.
 
-    @satisfies REQ-VG-001
+    @satisfies REQ-VG-001-02
     """
     link_path.parent.mkdir(parents=True, exist_ok=True)
     if link_path.is_symlink() or link_path.exists():
@@ -60,7 +60,7 @@ def ensure_symlink(target: pathlib.Path, link_path: pathlib.Path) -> None:
 def provision_syster(tools_dir: pathlib.Path) -> dict[str, str]:
     """Symlink the installed syster binary into tools_dir/bin/syster.
 
-    @satisfies REQ-VG-001
+    @satisfies REQ-VG-001-02
     """
     syster_raw = shutil.which("syster")
     if not syster_raw:
@@ -81,7 +81,7 @@ def provision_syster(tools_dir: pathlib.Path) -> dict[str, str]:
 def provision_z3(tools_dir: pathlib.Path, force: bool) -> dict[str, str]:
     """Create a Python venv with z3-solver and return its toolchain.lock entry.
 
-    @satisfies REQ-VG-001
+    @satisfies REQ-VG-001-02
     """
     venv_dir = tools_dir / "z3-venv"
     venv_py = venv_dir / "bin" / "python"
@@ -131,7 +131,7 @@ def provision_z3(tools_dir: pathlib.Path, force: bool) -> dict[str, str]:
 def provision_tlc(tools_dir: pathlib.Path, force: bool) -> dict[str, str]:
     """Download tla2tools.jar, symlink java, and return the TLC toolchain.lock entry.
 
-    @satisfies REQ-VG-001
+    @satisfies REQ-VG-001-02
     """
     java_raw = shutil.which("java")
     if not java_raw:
@@ -174,7 +174,7 @@ def provision_tlc(tools_dir: pathlib.Path, force: bool) -> dict[str, str]:
 def main(argv: list[str] | None = None) -> int:
     """Implement main.
 
-    @satisfies REQ-VG-001
+    @satisfies REQ-VG-001-02
     """
     parser = argparse.ArgumentParser(description="Provision Vanguard self-verification tools")
     parser.add_argument(

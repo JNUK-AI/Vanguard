@@ -22,7 +22,7 @@ def _collect_files(
 ) -> list[pathlib.Path]:
     """Implement _collect_files.
 
-    @satisfies REQ-VG-005
+    @satisfies REQ-VG-005-01
     """
     seen: set[pathlib.Path] = set()
     found: list[pathlib.Path] = []
@@ -41,12 +41,30 @@ def _collect_files(
     return found
 
 
+def _run_proof_cmd(
+    cmd: list[str],
+    label: str,
+    timeout_s: float,
+    *,
+    cwd: str | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Execute one formal proof subprocess with a mandatory timeout.
+
+    @satisfies REQ-VG-005-01
+    """
+    try:
+        return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout_s)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"{label} timed out after {timeout_s} s") from exc
+
+
 def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[str, Any]]:
     """Run all configured Z3 SMT proof scripts.
 
-    @satisfies REQ-VG-005
+    @satisfies REQ-VG-005-01
     """
     proofs_cfg = config.proofs
+    timeout_s = float(proofs_cfg.get("timeout_s", proofs_cfg.get("timeout_sec", 120.0)))  # si-compat
     scripts = _collect_files(
         config.source_root,
         list(proofs_cfg.get("smt_dirs", [])),
@@ -66,7 +84,7 @@ def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
         command = [str(z3_py)]
         if scoped:
             command.append(str(VANGUARD_ROOT / "verification" / "check_obligation.py"))
-        proc = subprocess.run([*command, str(script)], capture_output=True, text=True)
+        proc = _run_proof_cmd([*command, str(script)], f"SMT proof {rel}", timeout_s)
         elapsed = round(time.monotonic() - start, 3)
         if proc.returncode != 0:
             sys.stderr.write(proc.stdout)
@@ -88,7 +106,7 @@ def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
                 )
             ):
                 raise RuntimeError(f"Incomplete SMT evidence for {rel}")
-        print(f"[PASS] SMT {rel} ({elapsed}s)")
+        print(f"[PASS] SMT {rel} ({elapsed} s)")
         results.append({**evidence, "file": rel, "seconds": elapsed, "status": "PASS"})
     return results
 
@@ -96,9 +114,10 @@ def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
 def run_tla_checks(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[str, Any]]:
     """Run TLC model checking on all configured TLA+ specs with sibling .cfg files.
 
-    @satisfies REQ-VG-005
+    @satisfies REQ-VG-005-01
     """
     proofs_cfg = config.proofs
+    timeout_s = float(proofs_cfg.get("timeout_s", proofs_cfg.get("timeout_sec", 120.0)))  # si-compat
     specs = _collect_files(
         config.source_root,
         list(proofs_cfg.get("tla_dirs", [])),
@@ -134,13 +153,13 @@ def run_tla_checks(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
                 str(cfg),
                 str(spec),
             ]
-            proc = subprocess.run(cmd, cwd=tmpdir, capture_output=True, text=True)
+            proc = _run_proof_cmd(cmd, f"TLA+ model check {rel}", timeout_s, cwd=tmpdir)
         elapsed = round(time.monotonic() - start, 3)
         combined = proc.stdout + "\n" + proc.stderr
         if proc.returncode != 0 or "No error has been found." not in combined:
             sys.stderr.write(combined)
             raise RuntimeError(f"TLA+ model check failed: {rel}")
-        print(f"[PASS] TLA+ {rel} ({elapsed}s)")
+        print(f"[PASS] TLA+ {rel} ({elapsed} s)")
         results.append({"file": rel, "seconds": elapsed, "status": "PASS"})
     return results
 
@@ -148,10 +167,11 @@ def run_tla_checks(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
 def run_bmc_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[str, Any]]:
     """Run ESBMC harnesses with mandatory vacuity probes.
 
-    @satisfies REQ-VG-005
+    @satisfies REQ-VG-005-01
     """
     source_root = config.source_root
     proofs_cfg = config.proofs
+    timeout_s = float(proofs_cfg.get("timeout_s", proofs_cfg.get("timeout_sec", 120.0)))  # si-compat
     harnesses = _collect_files(
         source_root,
         list(proofs_cfg.get("bmc_dirs", [])),
@@ -199,16 +219,16 @@ def run_bmc_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
         base_cmd.extend(["--std", cpp_std, *include_flags, *extra_flags])
 
         start = time.monotonic()
-        normal_proc = subprocess.run([*base_cmd, str(harness), *extra_sources], capture_output=True, text=True)
+        normal_proc = _run_proof_cmd([*base_cmd, str(harness), *extra_sources], f"BMC proof {rel}", timeout_s)
         normal_out = normal_proc.stdout + "\n" + normal_proc.stderr
         if normal_proc.returncode != 0 or "VERIFICATION SUCCESSFUL" not in normal_out:
             sys.stderr.write(normal_out)
             raise RuntimeError(f"BMC proof failed: {rel}")
 
-        vac_proc = subprocess.run(
+        vac_proc = _run_proof_cmd(
             [*base_cmd, f"-D{vacuity_macro}", str(harness), *extra_sources],
-            capture_output=True,
-            text=True,
+            f"BMC vacuity probe {rel}",
+            timeout_s,
         )
         vac_out = vac_proc.stdout + "\n" + vac_proc.stderr
         if vac_proc.returncode == 0 or "VERIFICATION FAILED" not in vac_out:
@@ -216,15 +236,15 @@ def run_bmc_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
             raise RuntimeError(f"BMC vacuity check FAILED (harness may be vacuous): {rel}")
 
         elapsed = round(time.monotonic() - start, 3)
-        print(f"[PASS] BMC {rel} + vacuity probe ({elapsed}s)")
+        print(f"[PASS] BMC {rel} + vacuity probe ({elapsed} s)")
         results.append({"file": rel, "seconds": elapsed, "status": "PASS", "vacuity_probe": "FAILED_AS_EXPECTED"})
     return results
 
 
 def verify_executed_proofs(trace_rows: list[dict[str, Any]], executed_files: set[str]) -> None:
-    """Ensure every verified requirement's proof artifacts actually executed.
+    """Verify every requirement's proof artefacts actually executed.
 
-    @satisfies REQ-VG-005
+    @satisfies REQ-VG-005-01
     """
     missing: list[str] = []
     for row in trace_rows:
@@ -236,13 +256,13 @@ def verify_executed_proofs(trace_rows: list[dict[str, Any]], executed_files: set
     if missing:
         for item in missing:
             print(f"[FAIL] {item}", file=sys.stderr)
-        raise RuntimeError("Verified requirements reference unexecuted proof artifacts")
+        raise RuntimeError("Verified requirements reference unexecuted proof artefacts")
 
 
 def check_smt_coverage(rows: list[dict[str, Any]], results: list[dict[str, Any]]) -> None:
     """Require a bijection between model IDs and executed, scope-matched obligations.
 
-    @satisfies REQ-VG-005
+    @satisfies REQ-VG-005-01
     """
     pending = {item["file"]: item.get("scope") for item in results}
     if not rows or len(pending) != len(results):

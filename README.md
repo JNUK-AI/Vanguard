@@ -1,8 +1,8 @@
 # Vanguard
 
-**Vanguard** is a config-driven formal verification and quality-gate suite for `SysML` v2 projects. It uses only Python 3.11+ standard library modules (`ast`, `hashlib`, `json`, `re`, `subprocess`, `tomllib`, `xml.etree`).
+**Vanguard** is a config-driven formal verification and quality-gate suite for `SysML` v2 projects. It uses only Python 3.11+ standard library modules (`ast`, `hashlib`, `json`, `re`, `resource`, `subprocess`, `tokenize`, `tomllib`, `xml.etree`).
 
-Vanguard drives `toolchain.lock` pinning, `SysML` v2 validation, `@NormativeRef` and `@VerificationTrace` traceability, and ABI refinement checks. It also runs `Z3` `SMT`, `TLA+`/`TLC`, and `ESBMC` bounded model checking with vacuity probes. Quality gates cover WebKit formatting, Doxygen AST coverage, `ASD-STE100` style checks, `gcov` coverage, and `ASan`/`UBSan`/`libFuzzer` runs.
+Vanguard drives `toolchain.lock` pinning, `SysML` v2 validation, `@NormativeRef` and `@VerificationTrace` traceability, and ABI refinement checks. It also runs `Z3` `SMT`, `TLA+`/`TLC`, and `ESBMC` bounded model checking with vacuity probes. Quality gates cover WebKit formatting, Doxygen AST coverage, `ASD-STE100`, British English, metric SI units, `gcov` branch coverage, `ASan`/`UBSan`/`libFuzzer`, and full-spectrum test matrices.
 
 ## Consumption via Git Submodule
 
@@ -19,44 +19,55 @@ include("${CMAKE_SOURCE_DIR}/tools/vanguard/cmake/VanguardGates.cmake")
 vanguard_register_gates(
     VANGUARD_DIR "${CMAKE_SOURCE_DIR}/tools/vanguard"
     CONFIG "${CMAKE_SOURCE_DIR}/vanguard.toml"
+    ENABLE_TEST_MATRIX
 )
 ```
 
 ## CLI Subcommands
 
-Invoke directly via `python3 tools/vanguard/vanguard.py <subcommand> <source_root> [build_dir]`:
+Invoke directly with `python3 tools/vanguard/vanguard.py <subcommand> <source_root> [build_dir]`:
 
 - `gtest-trace`: Check allocations and verification objectives against active suites in compiled GoogleTest executables.
-- `sysml-verify`: Validate toolchain pins, `SysML` v2 models, ABI refinement, strict file/symbol zero-orphan traceability, hooks, `SMT`, `TLA+`, and `BMC` proofs.
+- `sysml-verify`: Validate toolchain pins, `SysML` v2 models, ABI refinement, strict file/symbol traceability, requirement granularity, proofs, test matrices, and closure.
+- `test-matrix`: Execute all configured domain-profile testing gates, explicit waivers, resource budgets, and executed-test closure.
 - `format`: Verify WebKit formatting with `clang-format --dry-run --Werror`.
 - `doxygen`: Run `doxygen` and verify 100% Clang JSON-AST comment coverage.
-- `ste100`: Check `ASD-STE100` rules across Markdown, C++ `///` comments, and optional Doxygen XML.
-- `coverage`: Compile host tests with `g++ --coverage` and check `gcov` thresholds.
-- `sanitizers`: Build and run `libFuzzer` and `ASan`/`UBSan` host test suites.
+- `ste100`: Check `ASD-STE100`, British English, and metric SI unit rules across Markdown, `SysML`, Python, C++ `///` comments, and optional Doxygen XML.
+- `coverage`: Compile host tests with `g++ --coverage` and check `gcov` line, function, and branch thresholds.
+- `sanitisers`: Build and run `libFuzzer` and `ASan`/`UBSan` host test suites (rejects empty configuration by default).
 - `dag`: Check module include Directed Acyclic Graph (DAG) rules and reusable-library isolation.
 - `install-hooks`: Install the Git `pre-commit` hook template.
 
+## Full-Spectrum Testing Taxonomy
+
+Vanguard tracks eleven canonical software testing disciplines in `[testing]`:
+
+`unit`, `smoke`, `integration`, `system`, `coverage`, `fuzz`, `performance`, `security`, `resilience`, `usability`, and `accessibility`.
+
+Projects select a domain profile (`full`, `application`, `cli_tool`, `service`, `library`, or `embedded`). Omitted categories fail closed unless `[[testing.waivers]]` declares a non-empty rationale. Requirements bind to disciplines with `testCategories` and `testTargets` inside `@VerificationTrace`. C++ repositories can wire `ctest`, `cpp_coverage`, and `cpp_sanitisers` directly as matrix drivers.
+
 ## Self-Hosting Verification
 
-Vanguard verifies its own models, traceability bijection, Python AST symbols, `Z3` `SMT` proofs, `TLA+` pipeline, and docs:
+Vanguard verifies its own models, traceability bijection, Python AST symbols, `Z3` `SMT` proofs, `TLA+` pipeline, test matrix, and docs:
 
 ```bash
 python3 scripts/provision_tools.py --write-lock
 python3 -m unittest discover -s tests -v
 python3 vanguard.py ste100 .
+python3 vanguard.py test-matrix . build
 python3 vanguard.py sysml-verify . build
 ```
 
 ## Documentation
 
-- [ARCHITECTURE.md](ARCHITECTURE.md): Pipeline stages, module map, traceability layers, and proof summary.
+- [ARCHITECTURE.md](ARCHITECTURE.md): Pipeline stages, module map, traceability layers, test matrix, and proof summary.
 - [AGENTS.md](AGENTS.md): Contributor and agent workflow, requirement ownership map, and mandatory checks.
 - [rules/VERIFICATION_RULES.md](rules/VERIFICATION_RULES.md): Baseline verification rules for consuming projects.
 - [verification/TCB.md](verification/TCB.md): Trusted Computing Base (`TCB`) boundary and soundness limits.
 
 ## Naming
 
-Vanguard honors `HMS` Vanguard, the last Royal Navy battleship (1946), and reflects verification leading at the front of every project.
+Vanguard honours `HMS` Vanguard, the last Royal Navy battleship (1946), and reflects verification leading at the front of every project.
 
 ## GoogleTest profile
 

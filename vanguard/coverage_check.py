@@ -12,21 +12,34 @@ from .config import VanguardConfig
 
 
 def _pct(covered: int, total: int) -> float:
-    """Implement _pct.
+    """Compute a percentage rounded to one decimal place.
 
-    @satisfies REQ-VG-009
+    @satisfies REQ-VG-009-03
     """
     return 100.0 if total == 0 else round((covered * 100.0) / total, 1)
+
+
+def _run_checked(cmd: list[str], timeout_s: float) -> subprocess.CompletedProcess[str] | None:
+    """Run a coverage subprocess with a timeout, printing failures on timeout.
+
+    @satisfies REQ-VG-009-03
+    """
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        print(f"Coverage subprocess timed out after {timeout_s} s: {cmd[0]}", file=sys.stderr)
+        return None
 
 
 def run_coverage_check(config: VanguardConfig, build_dir: pathlib.Path) -> int:
     """Compile host tests with --coverage, run them, and verify gcov thresholds.
 
-    @satisfies REQ-VG-009
+    @satisfies REQ-VG-009-03
     """
     root = config.source_root
     build_dir = build_dir.resolve()
     cov_cfg = config.coverage
+    timeout_s = float(cov_cfg.get("timeout_s", cov_cfg.get("timeout_sec", 120.0)))  # si-compat
     cov_dir = build_dir / "coverage"
     if cov_dir.exists():
         shutil.rmtree(cov_dir)
@@ -48,24 +61,29 @@ def run_coverage_check(config: VanguardConfig, build_dir: pathlib.Path) -> int:
     for tf in test_files:
         obj = cov_dir / f"{tf.stem}.o"
         obj_files.append(obj)
-        proc = subprocess.run([compiler, *flags, *inc_flags, "-c", str(tf), "-o", str(obj)], capture_output=True, text=True)
+        proc = _run_checked([compiler, *flags, *inc_flags, "-c", str(tf), "-o", str(obj)], timeout_s)
+        if proc is None:
+            return 1
         if proc.returncode != 0:
             sys.stderr.write(proc.stdout)
             sys.stderr.write(proc.stderr)
             return proc.returncode
 
     cov_bin = cov_dir / bin_name
-    link_proc = subprocess.run(
+    link_proc = _run_checked(
         [compiler, "--coverage", *[str(o) for o in obj_files], *libs, "-o", str(cov_bin)],
-        capture_output=True,
-        text=True,
+        timeout_s,
     )
+    if link_proc is None:
+        return 1
     if link_proc.returncode != 0:
         sys.stderr.write(link_proc.stdout)
         sys.stderr.write(link_proc.stderr)
         return link_proc.returncode
 
-    run_proc = subprocess.run([str(cov_bin)], capture_output=True, text=True)
+    run_proc = _run_checked([str(cov_bin)], timeout_s)
+    if run_proc is None:
+        return 1
     if run_proc.returncode != 0:
         sys.stderr.write(run_proc.stdout)
         sys.stderr.write(run_proc.stderr)
@@ -80,7 +98,9 @@ def run_coverage_check(config: VanguardConfig, build_dir: pathlib.Path) -> int:
     branch_counts: dict[tuple[str, int, int], int] = {}
 
     for obj in obj_files:
-        gcov_proc = subprocess.run([gcov_bin, "-b", "-j", "-t", str(obj)], capture_output=True, text=True)
+        gcov_proc = _run_checked([gcov_bin, "-b", "-j", "-t", str(obj)], timeout_s)
+        if gcov_proc is None:
+            return 1
         if gcov_proc.returncode != 0:
             sys.stderr.write(gcov_proc.stderr)
             return gcov_proc.returncode
@@ -169,10 +189,12 @@ def run_coverage_check(config: VanguardConfig, build_dir: pathlib.Path) -> int:
 
     min_line = float(cov_cfg.get("min_line_pct", 90.0))
     min_func = float(cov_cfg.get("min_function_pct", 95.0))
-    if line_pct < min_line or func_pct < min_func:
+    min_branch = float(cov_cfg.get("min_branch_pct", 0.0))
+    if line_pct < min_line or func_pct < min_func or branch_pct < min_branch:
         print(
             f"Coverage below threshold: lines {line_pct}% (min {min_line}%), "
-            f"functions {func_pct}% (min {min_func}%).",
+            f"functions {func_pct}% (min {min_func}%), "
+            f"branches {branch_pct}% (min {min_branch}%).",
             file=sys.stderr,
         )
         return 1

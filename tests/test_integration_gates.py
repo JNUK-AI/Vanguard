@@ -1,0 +1,612 @@
+"""Integration and regression tests for test_matrix, British English, and hardened gates."""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import stat
+import sys
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from vanguard.config import load_config
+from vanguard.coverage_check import run_coverage_check
+from vanguard.proofs import run_smt_proofs
+from vanguard.sanitisers_check import run_sanitisers_check
+from vanguard.ste100_check import check_british_english, check_metric_si_units
+from vanguard.sysml import check_strict_hygiene
+from vanguard.traceability import audit_requirements_and_traceability, audit_zero_orphan_code
+from vanguard.test_matrix import (
+    CANONICAL_TEST_CATEGORIES,
+    resolve_test_matrix_plan,
+    run_test_matrix,
+    verify_executed_test_closure,
+)
+
+
+class TestMatrixIntegrationTests(unittest.TestCase):
+    def _minimal_config(self, root: pathlib.Path, body: str):
+        (root / "vanguard.toml").write_text(body, encoding="utf-8")
+        return load_config(root)
+
+    def test_profile_requires_gates_or_justified_waivers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cfg = self._minimal_config(root, '[testing]\nprofile = "cli_tool"\n')
+            with self.assertRaises(RuntimeError) as ctx:
+                resolve_test_matrix_plan(cfg)
+            self.assertIn("missing gates or explicit waivers", str(ctx.exception))
+
+            bad_waiver = self._minimal_config(
+                root,
+                '[testing]\nprofile = "library"\n'
+                '[[testing.waivers]]\ncategory = "usability"\nrationale = ""\n',
+            )
+            with self.assertRaises(RuntimeError):
+                resolve_test_matrix_plan(bad_waiver)
+
+            lines = ['[testing]', 'profile = "library"']
+            for cat in CANONICAL_TEST_CATEGORIES:
+                lines.append(f'[[testing.waivers]]\ncategory = "{cat}"\nrationale = "Test fixture waiver."\n')
+            ok_cfg = self._minimal_config(root, "\n".join(lines) + "\n")
+            profile, gates, waivers = resolve_test_matrix_plan(ok_cfg)
+            self.assertEqual(profile, "library")
+            self.assertEqual(gates, [])
+            self.assertEqual(len(waivers), len(CANONICAL_TEST_CATEGORIES))
+
+    def test_command_driver_budget_regex_and_timeout(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cfg = self._minimal_config(
+                root,
+                '[testing]\nprofile = "full"\nrequire_explicit_waivers = false\n'
+                + "\n".join(
+                    f'[[testing.waivers]]\ncategory = "{c}"\nrationale = "Skipped in fixture."\n'
+                    for c in CANONICAL_TEST_CATEGORIES
+                    if c != "smoke"
+                )
+                + '\n[[testing.gates]]\nid = "smoke_ok"\ncategory = "smoke"\ndriver = "command"\n'
+                'cmd = ["{python}", "-c", "print(\'READY\')"]\nstdout_regex = "READY"\nmax_wall_s = 5.0\n',
+            )
+            report = run_test_matrix(cfg)
+            self.assertEqual(report["status"], "PASS")
+            self.assertEqual(report["gates"][0]["tests_run"], 1)
+
+            slow_cfg = self._minimal_config(
+                root,
+                '[testing]\nrequire_explicit_waivers = false\n'
+                + "\n".join(
+                    f'[[testing.waivers]]\ncategory = "{c}"\nrationale = "Skipped."\n'
+                    for c in CANONICAL_TEST_CATEGORIES
+                    if c != "resilience"
+                )
+                + '\n[[testing.gates]]\nid = "timeout_probe"\ncategory = "resilience"\ndriver = "command"\n'
+                'cmd = ["{python}", "-c", "import time; time.sleep(5)"]\ntimeout_s = 0.2\n',
+            )
+            with self.assertRaises(RuntimeError) as ctx:
+                run_test_matrix(slow_cfg)
+            self.assertIn("timed out", str(ctx.exception))
+
+    def test_ctest_driver_rejects_zero_tests_and_accepts_executed_tests(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            bdir = root / "build"
+            bdir.mkdir()
+            mock_ctest = root / "mock_ctest.py"
+            mock_ctest.write_text(
+                "#!/usr/bin/env python3\nimport sys\n"
+                "if 'empty' in sys.argv:\n    print('No tests were found!!!')\nelse:\n"
+                "    print('100% tests passed, 0 tests failed out of 3')\n",
+                encoding="utf-8",
+            )
+            mock_ctest.chmod(mock_ctest.stat().st_mode | stat.S_IXUSR)
+            waivers = "\n".join(
+                f'[[testing.waivers]]\ncategory = "{c}"\nrationale = "Fixture."\n'
+                for c in CANONICAL_TEST_CATEGORIES
+                if c != "integration"
+            )
+            bad = self._minimal_config(
+                root,
+                f'[testing]\n{waivers}\n[[testing.gates]]\nid = "ct_zero"\ncategory = "integration"\n'
+                f'driver = "ctest"\nctest_bin = "{mock_ctest}"\nlabel = "empty"\n',
+            )
+            with self.assertRaises(RuntimeError):
+                run_test_matrix(bad, bdir)
+
+            good = self._minimal_config(
+                root,
+                f'[testing]\n{waivers}\n[[testing.gates]]\nid = "ct_ok"\ncategory = "integration"\n'
+                f'driver = "ctest"\nctest_bin = "{mock_ctest}"\nlabel = "core"\nmin_tests = 3\n',
+            )
+            report = run_test_matrix(good, bdir)
+            self.assertEqual(report["gates"][0]["tests_run"], 3)
+
+    def test_python_unittest_and_coverage_drivers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "pkg").mkdir()
+            (root / "pkg" / "__init__.py").write_text("", encoding="utf-8")
+            (root / "pkg" / "math_ops.py").write_text(
+                "def classify(n: int) -> str:\n"
+                "    if n > 0:\n"
+                "        return 'pos'\n"
+                "    return 'nonpos'\n",
+                encoding="utf-8",
+            )
+            (root / "test_math.py").write_text(
+                "import unittest\nfrom pkg.math_ops import classify\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_pos(self):\n        self.assertEqual(classify(1), 'pos')\n",
+                encoding="utf-8",
+            )
+            waivers = "\n".join(
+                f'[[testing.waivers]]\ncategory = "{c}"\nrationale = "Fixture."\n'
+                for c in CANONICAL_TEST_CATEGORIES
+                if c not in ("unit", "coverage")
+            )
+            cfg_fail = self._minimal_config(
+                root,
+                f'[testing]\n{waivers}\n'
+                '[[testing.gates]]\nid = "u"\ncategory = "unit"\ndriver = "python_unittest"\ntargets = ["test_math"]\n'
+                '[[testing.gates]]\nid = "c"\ncategory = "coverage"\ndriver = "python_coverage"\n'
+                'scope_dirs = ["pkg"]\ntargets = ["test_math"]\nmin_branch_pct = 90.0\n',
+            )
+            with self.assertRaises(RuntimeError) as ctx:
+                run_test_matrix(cfg_fail, root / "build")
+            self.assertIn("branches", str(ctx.exception))
+
+            (root / "test_math.py").write_text(
+                "import unittest\nfrom pkg.math_ops import classify\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_both(self):\n"
+                "        self.assertEqual(classify(1), 'pos')\n"
+                "        self.assertEqual(classify(0), 'nonpos')\n",
+                encoding="utf-8",
+            )
+            report = run_test_matrix(cfg_fail, root / "build")
+            self.assertEqual(report["gates"][1]["details"]["branch_pct"], 100.0)
+
+    def test_python_fuzz_driver_passes_and_rejects_crash(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "fuzz_ok.py").write_text(
+                "def run(iterations=10, seed=1):\n    return {'iterations': iterations, 'crashes': 0}\n",
+                encoding="utf-8",
+            )
+            (root / "fuzz_bad.py").write_text(
+                "def run(iterations=10, seed=1):\n    return {'iterations': iterations, 'crashes': 1}\n",
+                encoding="utf-8",
+            )
+            waivers = "\n".join(
+                f'[[testing.waivers]]\ncategory = "{c}"\nrationale = "Fixture."\n'
+                for c in CANONICAL_TEST_CATEGORIES
+                if c != "fuzz"
+            )
+            ok = self._minimal_config(
+                root,
+                f'[testing]\n{waivers}\n[[testing.gates]]\nid = "fz"\ncategory = "fuzz"\n'
+                'driver = "python_fuzz"\ntarget = "fuzz_ok:run"\niterations = 25\nmin_iterations = 20\n',
+            )
+            self.assertEqual(run_test_matrix(ok)["gates"][0]["tests_run"], 25)
+            bad = self._minimal_config(
+                root,
+                f'[testing]\n{waivers}\n[[testing.gates]]\nid = "fz"\ncategory = "fuzz"\n'
+                'driver = "python_fuzz"\ntarget = "fuzz_bad:run"\niterations = 25\nmin_iterations = 20\n',
+            )
+            with self.assertRaises(RuntimeError):
+                run_test_matrix(bad)
+
+    def test_static_security_driver_detects_risky_patterns_and_sarif(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            bad_py = root / "bad.py"
+            bad_py.write_text(
+                "import subprocess\n"
+                "subprocess.run('ls', shell=True)\n"
+                "eval('1')\n"
+                f"URL = 'ht' + 'tp://insecure.example'\n",
+                encoding="utf-8",
+            )
+            sarif = root / "scan.sarif"
+            sarif.write_text(
+                json.dumps(
+                    {
+                        "runs": [
+                            {
+                                "results": [
+                                    {"level": "error", "ruleId": "SEC001", "message": {"text": "Bad sink"}}
+                                ]
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            waivers = "\n".join(
+                f'[[testing.waivers]]\ncategory = "{c}"\nrationale = "Fixture."\n'
+                for c in CANONICAL_TEST_CATEGORIES
+                if c != "security"
+            )
+            cfg = self._minimal_config(
+                root,
+                f'[testing]\n{waivers}\n[[testing.gates]]\nid = "sec"\ncategory = "security"\n'
+                'driver = "static_security"\nscan_roots = ["bad.py"]\nsarif_files = ["scan.sarif"]\n',
+            )
+            with self.assertRaises(RuntimeError) as ctx:
+                run_test_matrix(cfg)
+            msg = str(ctx.exception)
+            self.assertIn("shell=True", msg)
+            self.assertIn("eval", msg)
+            self.assertIn("SARIF error", msg)
+
+    def test_structured_report_driver_formats(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "junit.xml").write_text(
+                '<testsuite name="s" tests="2" failures="0" errors="0"></testsuite>', encoding="utf-8"
+            )
+            (root / "metrics.json").write_text(json.dumps({"latency_ms": 12.0, "throughput": 500.0}), encoding="utf-8")
+            (root / "audit.json").write_text(
+                json.dumps({"protocol": "WCAG-2.2", "auditor": "QA", "checks_passed": 4, "failures": 0, "status": "PASS"}),
+                encoding="utf-8",
+            )
+            (root / "ok.sarif").write_text(json.dumps({"runs": [{"results": []}]}), encoding="utf-8")
+            waivers = "\n".join(
+                f'[[testing.waivers]]\ncategory = "{c}"\nrationale = "Fixture."\n'
+                for c in CANONICAL_TEST_CATEGORIES
+                if c not in ("unit", "performance", "security", "accessibility")
+            )
+            cfg = self._minimal_config(
+                root,
+                f'[testing]\n{waivers}\n'
+                '[[testing.gates]]\nid = "j"\ncategory = "unit"\ndriver = "structured_report"\n'
+                'format = "junit_xml"\nreport_file = "junit.xml"\nmin_tests = 2\n'
+                '[[testing.gates]]\nid = "m"\ncategory = "performance"\ndriver = "structured_report"\n'
+                'format = "metrics_json"\nreport_file = "metrics.json"\n'
+                '[testing.gates.max_metrics]\nlatency_ms = 20.0\n'
+                '[testing.gates.min_metrics]\nthroughput = 100.0\n'
+                '[[testing.gates]]\nid = "s"\ncategory = "security"\ndriver = "structured_report"\n'
+                'format = "sarif_json"\nreport_file = "ok.sarif"\n'
+                '[[testing.gates]]\nid = "a"\ncategory = "accessibility"\ndriver = "structured_report"\n'
+                'format = "audit_json"\nreport_file = "audit.json"\nmin_checks = 4\n',
+            )
+            report = run_test_matrix(cfg)
+            self.assertEqual(report["status"], "PASS")
+            self.assertEqual(len(report["gates"]), 4)
+
+    def test_cli_ux_and_accessibility_driver(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            waivers = "\n".join(
+                f'[[testing.waivers]]\ncategory = "{c}"\nrationale = "Fixture."\n'
+                for c in CANONICAL_TEST_CATEGORIES
+                if c not in ("usability", "accessibility")
+            )
+            cfg = self._minimal_config(
+                ROOT,
+                "",
+            ) if False else load_config(root) if False else None
+            del cfg
+            (root / "cli.py").write_text(
+                "import argparse, sys\n"
+                "p = argparse.ArgumentParser(description='Plain British tool.')\n"
+                "sub = p.add_subparsers(dest='cmd', required=True)\n"
+                "sub.add_parser('check', help='Run check.')\n"
+                "p.parse_args()\n",
+                encoding="utf-8",
+            )
+            good = self._minimal_config(
+                root,
+                f'[testing]\n{waivers}\n'
+                '[[testing.gates]]\nid = "ux"\ncategory = "usability"\ndriver = "cli_ux_a11y"\n'
+                'mode = "usability"\nentrypoint = "cli.py"\nsubcommands = ["check"]\n'
+                '[[testing.gates]]\nid = "a11y"\ncategory = "accessibility"\ndriver = "cli_ux_a11y"\n'
+                'mode = "accessibility"\nentrypoint = "cli.py"\n',
+            )
+            self.assertEqual(run_test_matrix(good)["status"], "PASS")
+
+            (root / "cli.py").write_text(
+                "import sys\nif '--help' in sys.argv:\n    print('usage: cli\\n\\x1b[31mRed\\x1b[0m')\n    sys.exit(0)\n"
+                "print('Unknown command', file=sys.stderr)\nsys.exit(1)\n",
+                encoding="utf-8",
+            )
+            with self.assertRaises(RuntimeError) as ctx:
+                run_test_matrix(good)
+            self.assertIn("ANSI", str(ctx.exception))
+
+    def test_executed_test_closure_rejects_unexecuted_and_mismatched_targets(self) -> None:
+        matrix = {
+            "gates": [
+                {"id": "unit_a", "category": "unit", "status": "PASS", "tests_run": 3},
+                {"id": "zero_b", "category": "fuzz", "status": "PASS", "tests_run": 0},
+            ]
+        }
+        verify_executed_test_closure(
+            [{"id": "REQ-1", "test_categories": ["unit"], "test_targets": ["unit_a"]}],
+            matrix,
+        )
+        for bad_row in (
+            {"id": "REQ-2", "test_categories": ["fuzz"], "test_targets": ["zero_b"]},
+            {"id": "REQ-3", "test_categories": ["security"], "test_targets": []},
+            {"id": "REQ-4", "test_categories": ["smoke"], "test_targets": ["unit_a"]},
+        ):
+            with self.subTest(row=bad_row), self.assertRaises(RuntimeError):
+                verify_executed_test_closure([bad_row], matrix)
+
+    def test_sanitisers_empty_fails_and_coverage_branch_threshold_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cfg_empty = self._minimal_config(root, "[sanitisers]\n")
+            self.assertEqual(run_sanitisers_check(cfg_empty, root / "build"), 1)
+
+            cfg_allow = self._minimal_config(root, "[sanitisers]\nallow_empty = true\n")
+            self.assertEqual(run_sanitisers_check(cfg_allow, root / "build"), 0)
+
+            (root / "tests" / "host").mkdir(parents=True)
+            (root / "tests" / "host" / "t.cpp").write_text("int main() { return 0; }\n", encoding="utf-8")
+            fake_gcov = root / "fake_gcov.py"
+            fake_gcov.write_text(
+                "#!/usr/bin/env python3\nimport json, sys\n"
+                f"target = '{(root / 'include' / 'a.hpp').resolve()}'\n"
+                "payload = {'files': [{'file': target, 'lines': [{'line_number': 1, 'count': 1, "
+                "'branches': [{'count': 1}, {'count': 0}]}], 'functions': [{'name': 'f', 'execution_count': 1}]}]}\n"
+                "print(json.dumps(payload))\n",
+                encoding="utf-8",
+            )
+            fake_gcov.chmod(fake_gcov.stat().st_mode | stat.S_IXUSR)
+            fake_cxx = root / "fake_cxx.py"
+            fake_cxx.write_text(
+                "#!/usr/bin/env python3\nimport pathlib, stat, sys\n"
+                "if '-o' in sys.argv:\n    out = pathlib.Path(sys.argv[sys.argv.index('-o') + 1])\n"
+                "    out.write_text('#!/usr/bin/env python3\\nimport sys\\nsys.exit(0)\\n')\n"
+                "    out.chmod(out.stat().st_mode | stat.S_IXUSR)\n",
+                encoding="utf-8",
+            )
+            fake_cxx.chmod(fake_cxx.stat().st_mode | stat.S_IXUSR)
+            (root / "include").mkdir()
+            (root / "include" / "a.hpp").write_text("int f() { return 0; }\n", encoding="utf-8")
+            cfg_cov = self._minimal_config(
+                root,
+                f'[coverage]\ncompiler = "{fake_cxx}"\ngcov_bin = "{fake_gcov}"\n'
+                'min_line_pct = 100.0\nmin_function_pct = 100.0\nmin_branch_pct = 80.0\n',
+            )
+            self.assertEqual(run_coverage_check(cfg_cov, root / "build"), 1)
+
+    def test_british_english_checker_catches_american_spellings(self) -> None:
+        md_issues = check_british_english(
+            "README.md",
+            "This tool honors behavior and uses a sanitizer.\n",  # uk-compat
+            kind="markdown",
+        )
+        self.assertEqual(len(md_issues), 3)
+
+        py_issues = check_british_english(
+            "mod.py",
+            "def run_color_check():\n    '''Normalize output.'''\n    return 0\n",  # uk-compat
+            kind="python",
+        )
+        self.assertEqual(len(py_issues), 2)
+
+        sysml_issues = check_british_english(
+            "m.sysml",
+            "package Demo { doc /* Verify artifacts. */ }\n",  # uk-compat
+            kind="sysml",
+        )
+        self.assertEqual(len(sysml_issues), 1)
+
+        # British adjective 'rigorous' must remain accepted while the US noun is flagged.
+        self.assertEqual(check_british_english("ok.md", "Apply rigorous British checks.\n", kind="markdown"), [])
+        self.assertEqual(len(check_british_english("bad.md", "Apply rigor.\n", kind="markdown")), 1)  # uk-compat
+
+    def test_proof_timeout_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            smt_dir = root / "smt"
+            smt_dir.mkdir()
+            (smt_dir / "hang.py").write_text("import time\ntime.sleep(5)\n", encoding="utf-8")
+            cfg = self._minimal_config(root, '[proofs]\nsmt_dirs = ["smt"]\ntimeout_s = 0.2\n')
+            with self.assertRaises(RuntimeError) as ctx:
+                run_smt_proofs(cfg, {"z3": {"python": sys.executable}})
+            self.assertIn("timed out", str(ctx.exception))
+
+            # Backward-compatible legacy timeout_sec key remains honoured.  # si-compat
+            legacy_cfg = self._minimal_config(root, '[proofs]\nsmt_dirs = ["smt"]\ntimeout_sec = 0.2\n')  # si-compat
+            with self.assertRaises(RuntimeError) as ctx_legacy:
+                run_smt_proofs(legacy_cfg, {"z3": {"python": sys.executable}})
+            self.assertIn("timed out", str(ctx_legacy.exception))
+
+    def test_metric_and_si_unit_enforcement(self) -> None:
+        bad_imperial = check_metric_si_units(
+            "spec.md",
+            "Length is 12 inches at 65 mph and 14.7 psi and 72 \u00b0F.\n",  # si-compat
+            kind="markdown",
+        )
+        self.assertGreaterEqual(len(bad_imperial), 4)
+
+        bad_non_si = check_metric_si_units(
+            "physics.md",
+            "Budget: 500 kcal, 100 ergs, 1 bar, 760 mmHg, and 512 KiB.\n",  # si-compat
+            kind="markdown",
+        )
+        self.assertGreaterEqual(len(bad_non_si), 5)
+
+        bad_format = check_metric_si_units(
+            "cfg.py",
+            "timeout_sec = 10  # 10 sec, 64 KB, 15ms, 0.5s\nmass_lbs = 2\n",  # si-compat
+            kind="python",
+        )
+        self.assertGreaterEqual(len(bad_format), 5)
+
+        bad_fstr = check_metric_si_units(
+            "fmt.py",
+            'msg = f"Done in {elapsed}s"\n',  # si-compat
+            kind="python",
+        )
+        self.assertEqual(len(bad_fstr), 1)
+
+        valid_text = (
+            "Elapsed 15 ms, timeout 0.5 s, budget 250 kB, temp 300 K or 25 \u00b0C, "
+            "pressure 101.325 kPa, 1 in 10 checks, 1940s era, hex 0x9A.\n"
+        )
+        self.assertEqual(check_metric_si_units("ok.md", valid_text, kind="markdown"), [])
+        self.assertEqual(check_metric_si_units("m.sysml", "attribute len : ISQ::LengthValue; // SI::metre\n", kind="sysml"), [])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            model = root / "units.sysml"
+            model.write_text("package Demo { doc /* Non-SI. */ attribute d : USCustomaryUnits::ft; }\n", encoding="utf-8")  # si-compat
+            errs = check_strict_hygiene(root, [model])
+            self.assertTrue(any("non-SI unit package" in e for e in errs))
+
+    def test_requirement_granularity_linguistic_and_structural_rules(self) -> None:
+        base_toml = (
+            "[traceability]\n"
+            'impl_roots = ["src"]\n'
+            'python_symbol_roots = ["src"]\n'
+            'inline_req_roots = ["src"]\n'
+            'inline_req_regex = "\\\\bREQ-G-\\\\d+(?:-\\\\d+)?\\\\b"\n'
+            'satisfies_id_regex = "\\\\bREQ-G-\\\\d+(?:-\\\\d+)?\\\\b"\n'
+            "strict_symbol_component_match = true\n"
+            'extensions = [".py"]\n'
+            "[granularity]\n"
+            "enabled = true\n"
+            "max_sentences = 1\n"
+            "max_words = 25\n"
+            "require_single_shall = true\n"
+            "max_conjunctions = 2\n"
+            "forbid_and_or = true\n"
+            "enforce_ste100_on_requirements = true\n"
+            "min_children_per_parent = 2\n"
+            "require_leaf_symbol_binding = true\n"
+            "forbid_directory_components = true\n"
+            "max_components_per_leaf = 1\n"
+            "max_symbols_per_leaf = 2\n"
+        )
+        base_model = (
+            "package Demo {\n"
+            "  doc /* Demo package. */\n"
+            "  requirement def <'REQ-G-001'> ParentRule {\n"
+            "    doc /* System shall enforce two cohesive checks. */\n"
+            "    @NormativeRef { 'standard' = \"ISO\"; volume = \"1\"; clause = \"1\"; normType = \"shall\"; }\n"
+            "  }\n"
+            "  requirement def <'REQ-G-001-01'> LeafAlpha :> ParentRule {\n"
+            "    doc /* System shall validate alpha input records. */\n"
+            "    @NormativeRef { 'standard' = \"ISO\"; volume = \"1\"; clause = \"1.1\"; normType = \"shall\"; }\n"
+            "  }\n"
+            "  requirement def <'REQ-G-001-02'> LeafBeta :> ParentRule {\n"
+            "    doc /* System shall validate beta input records. */\n"
+            "    @NormativeRef { 'standard' = \"ISO\"; volume = \"1\"; clause = \"1.2\"; normType = \"shall\"; }\n"
+            "  }\n"
+            "  verification def V0 {\n"
+            "    doc /* Parent trace. */\n"
+            '    @VerificationTrace { requirementId = "REQ-G-001"; status = "audited_tcb"; component = "src/a.py, src/b.py"; }\n'
+            "  }\n"
+            "  verification def V1 {\n"
+            "    doc /* Leaf alpha trace. */\n"
+            '    @VerificationTrace { requirementId = "REQ-G-001-01"; status = "audited_tcb"; component = "src/a.py"; }\n'
+            "  }\n"
+            "  verification def V2 {\n"
+            "    doc /* Leaf beta trace. */\n"
+            '    @VerificationTrace { requirementId = "REQ-G-001-02"; status = "audited_tcb"; component = "src/b.py"; }\n'
+            "  }\n"
+            "}\n"
+        )
+        alpha_py = (
+            'def fn_a1() -> int:\n    """Alpha one.\n\n    @satisfies REQ-G-001-01\n    """\n    return 1\n'
+            'def fn_a2() -> int:\n    """Alpha two.\n\n    @satisfies REQ-G-001-01\n    """\n    return 2\n'
+        )
+        beta_py = 'def fn_b1() -> int:\n    """Beta one.\n\n    @satisfies REQ-G-001-02\n    """\n    return 1\n'
+
+        def run_case(model_text: str, a_src: str = alpha_py, b_src: str = beta_py) -> dict[str, object]:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                (root / "src").mkdir()
+                (root / "src/a.py").write_text(a_src, encoding="utf-8")
+                (root / "src/b.py").write_text(b_src, encoding="utf-8")
+                model_path = root / "m.sysml"
+                model_path.write_text(model_text, encoding="utf-8")
+                cfg = self._minimal_config(root, base_toml)
+                _, rows = audit_requirements_and_traceability(cfg, [model_path])
+                return audit_zero_orphan_code(cfg, rows)
+
+        res = run_case(base_model)
+        self.assertEqual(res["granularity"], {"parents": 1, "leaves": 2, "max_leaf_symbols": 2})
+
+        ling_mutations = (
+            # Multi-sentence requirement doc.
+            base_model.replace(
+                "System shall validate alpha input records.",
+                "System shall validate alpha records. Second sentence follows.",
+            ),
+            # Over 25 words.
+            base_model.replace(
+                "System shall validate alpha input records.",
+                "System shall validate every single incoming alpha record against every configured schema rule field range constraint limit threshold boundary condition format code and header flag today.",
+            ),
+            # Missing 'shall'.
+            base_model.replace(
+                "System shall validate alpha input records.",
+                "System validates alpha input records.",
+            ),
+            # Duplicate 'shall'.
+            base_model.replace(
+                "System shall validate alpha input records.",
+                "System shall validate alpha records and shall log status.",
+            ),
+            # Excessive conjunctions (> 2).
+            base_model.replace(
+                "System shall validate alpha input records.",
+                "System shall parse and validate and log or reject alpha records.",
+            ),
+            # Forbidden 'and/or'.
+            base_model.replace(
+                "System shall validate alpha input records.",
+                "System shall validate alpha and/or beta records.",
+            ),
+            # Forbidden STE100 modal.
+            base_model.replace(
+                "System shall validate alpha input records.",
+                "System shall validate records that should pass.",
+            ),
+            # Single-child parent (< 2 children).
+            base_model.replace("LeafBeta :> ParentRule", "LeafBeta"),
+            # Cyclic parent-child hierarchy.
+            base_model.replace("ParentRule {", "ParentRule :> LeafAlpha {"),
+            # Leaf owning a directory component.
+            base_model.replace(
+                'requirementId = "REQ-G-001-01"; status = "audited_tcb"; component = "src/a.py";',
+                'requirementId = "REQ-G-001-01"; status = "audited_tcb"; component = "src";',
+            ),
+            # Leaf owning > 1 component file.
+            base_model.replace(
+                'requirementId = "REQ-G-001-01"; status = "audited_tcb"; component = "src/a.py";',
+                'requirementId = "REQ-G-001-01"; status = "audited_tcb"; component = "src/a.py, src/b.py";',
+            ),
+        )
+        for bad_model in ling_mutations:
+            with self.subTest(bad_model=bad_model[:100]), self.assertRaises(RuntimeError):
+                run_case(bad_model)
+
+        # Symbol citing a non-leaf parent requirement must fail closed.
+        parent_citing = (
+            'def fn_a1() -> int:\n    """Bad.\n\n    @satisfies REQ-G-001\n    """\n    return 1\n'
+            'def fn_a2() -> int:\n    """Alpha two.\n\n    @satisfies REQ-G-001-01\n    """\n    return 2\n'
+        )
+        with self.assertRaises(RuntimeError):
+            run_case(base_model, a_src=parent_citing)
+
+        # Leaf exceeding max_symbols_per_leaf (2) must fail closed.
+        too_many = (
+            alpha_py
+            + 'def fn_a3() -> int:\n    """Alpha three.\n\n    @satisfies REQ-G-001-01\n    """\n    return 3\n'
+        )
+        with self.assertRaises(RuntimeError):
+            run_case(base_model, a_src=too_many)
+
+
+if __name__ == "__main__":
+    unittest.main()

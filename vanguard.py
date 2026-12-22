@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Thin CLI launcher for the Vanguard formal verification suite.
-@satisfies REQ-VG-006
+@satisfies REQ-VG-006-02
 """
 
 from __future__ import annotations
