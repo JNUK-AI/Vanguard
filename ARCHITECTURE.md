@@ -35,7 +35,7 @@ Any stage failure transitions immediately to `FAIL` and returns exit status `1`.
 | Layer | Files | Responsibility |
 | :--- | :--- | :--- |
 | Entry & Config | `vanguard.py`, `vanguard/__init__.py`, `vanguard/cli.py`, `vanguard/config.py`, `vanguard/hooks.py` | CLI dispatch, `vanguard.toml` loading, optional project hooks, `pre-commit` installer. |
-| Formal Gates | `vanguard/toolchain.py`, `vanguard/sysml.py`, `vanguard/traceability.py`, `vanguard/abi.py`, `vanguard/proofs.py` | Tool pinning, comment-safe `SysML` v2 checks, traceability/orphan audits, ABI equivalence, proof runners. |
+| Formal Gates | `vanguard/toolchain.py`, `vanguard/sysml.py`, `vanguard/traceability.py`, `vanguard/abi.py`, `vanguard/proofs.py` | Tool pinning, comment-safe `SysML` v2 checks, traceability/orphan audits, ABI equivalence, bounded proof runners (`RLIMIT_AS`, `-Xmx`, `--memlimit`, timeouts). |
 | Testing Matrix | `vanguard/test_matrix.py` | Eleven-discipline taxonomy, domain profiles, waivers, resource budgets, 10 stdlib drivers, executed-test closure. |
 | Quality Gates | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/ste100_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py`, `vanguard/dag_check.py` | WebKit formatting, Doxygen AST coverage, `ASD-STE100`, British English, SI units, `gcov`, `ASan`/`UBSan`/`libFuzzer`, module `DAG` isolation. |
 | Consumer Assets | `sysml/vanguard_normative.sysml`, `cmake/VanguardGates.cmake`, `data/acronym-allowlist.json`, `templates/`, `rules/VERIFICATION_RULES.md` | Shared metadata definitions, CTest registration, base allowlist, formatter/doc/hook templates, baseline rules. |

@@ -4,14 +4,41 @@ from __future__ import annotations
 
 import json
 import pathlib
+try:
+    import resource
+except ImportError:  # pragma: no cover - non-POSIX platforms
+    resource = None  # type: ignore[assignment]
 import subprocess
 import sys
 import tempfile
 import time
-from typing import Any
+from typing import Any, Callable
 
 from .config import VANGUARD_ROOT, VanguardConfig
 from .toolchain import resolve_tool_path
+
+DEFAULT_SMT_MAX_MEM_MB = 4096
+DEFAULT_TLA_MAX_HEAP = "2g"  # si-compat
+DEFAULT_BMC_MAX_MEM_MB = 6144
+DEFAULT_PROOF_TIMEOUT_S = 120.0
+
+
+def _make_rlimit_as_preexec(max_mem_mb: int) -> Callable[[], None] | None:
+    """Return a POSIX preexec hook that caps virtual address space (RLIMIT_AS).
+
+    @satisfies REQ-VG-005-01
+    """
+    if max_mem_mb <= 0 or resource is None or not hasattr(resource, "RLIMIT_AS"):
+        return None
+    limit_bytes = max_mem_mb * 1024 * 1024
+
+    def _apply() -> None:
+        _soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+        new_hard = limit_bytes if hard == resource.RLIM_INFINITY else min(limit_bytes, hard)
+        new_soft = min(limit_bytes, new_hard)
+        resource.setrlimit(resource.RLIMIT_AS, (new_soft, new_hard))
+
+    return _apply
 
 
 def _collect_files(
@@ -46,15 +73,31 @@ def _run_proof_cmd(
     label: str,
     timeout_s: float,
     *,
+    max_mem_mb: int = 0,
     cwd: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Execute one formal proof subprocess with a mandatory timeout.
+    """Execute one formal proof subprocess with timeout and optional RLIMIT_AS cap.
 
     @satisfies REQ-VG-005-01
     """
+    timeout = timeout_s if timeout_s > 0 else None
+    preexec = _make_rlimit_as_preexec(max_mem_mb)
     try:
-        return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout_s)
+        return subprocess.run(
+            cmd,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            preexec_fn=preexec,
+        )
     except subprocess.TimeoutExpired as exc:
+        out = exc.stdout.decode("utf-8", errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        err = exc.stderr.decode("utf-8", errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+        if out:
+            sys.stderr.write(out)
+        if err:
+            sys.stderr.write(err)
         raise RuntimeError(f"{label} timed out after {timeout_s} s") from exc
 
 
@@ -64,7 +107,9 @@ def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
     @satisfies REQ-VG-005-01
     """
     proofs_cfg = config.proofs
-    timeout_s = float(proofs_cfg.get("timeout_s", proofs_cfg.get("timeout_sec", 120.0)))  # si-compat
+    default_timeout_s = float(proofs_cfg.get("timeout_s", proofs_cfg.get("timeout_sec", DEFAULT_PROOF_TIMEOUT_S)))  # si-compat
+    timeout_s = float(proofs_cfg.get("smt_timeout_s", proofs_cfg.get("smt_timeout_sec", default_timeout_s)))  # si-compat
+    max_mem_mb = int(proofs_cfg.get("smt_max_mem_mb", DEFAULT_SMT_MAX_MEM_MB))
     scripts = _collect_files(
         config.source_root,
         list(proofs_cfg.get("smt_dirs", [])),
@@ -84,11 +129,14 @@ def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
         command = [str(z3_py)]
         if scoped:
             command.append(str(VANGUARD_ROOT / "verification" / "check_obligation.py"))
-        proc = _run_proof_cmd([*command, str(script)], f"SMT proof {rel}", timeout_s)
+        proc = _run_proof_cmd([*command, str(script)], f"SMT proof {rel}", timeout_s, max_mem_mb=max_mem_mb)
         elapsed = round(time.monotonic() - start, 3)
         if proc.returncode != 0:
             sys.stderr.write(proc.stdout)
             sys.stderr.write(proc.stderr)
+            combined = proc.stdout + "\n" + proc.stderr
+            if max_mem_mb > 0 and ("MemoryError" in combined or proc.returncode < 0):
+                raise RuntimeError(f"SMT proof exceeded memory limit ({max_mem_mb} MB): {rel}")
             raise RuntimeError(f"SMT proof failed: {rel}")
         evidence = {}
         if scoped:
@@ -117,7 +165,9 @@ def run_tla_checks(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
     @satisfies REQ-VG-005-01
     """
     proofs_cfg = config.proofs
-    timeout_s = float(proofs_cfg.get("timeout_s", proofs_cfg.get("timeout_sec", 120.0)))  # si-compat
+    default_timeout_s = float(proofs_cfg.get("timeout_s", proofs_cfg.get("timeout_sec", DEFAULT_PROOF_TIMEOUT_S)))  # si-compat
+    timeout_s = float(proofs_cfg.get("tla_timeout_s", proofs_cfg.get("tla_timeout_sec", default_timeout_s)))  # si-compat
+    max_heap = str(proofs_cfg.get("tla_max_heap", DEFAULT_TLA_MAX_HEAP)).strip()
     specs = _collect_files(
         config.source_root,
         list(proofs_cfg.get("tla_dirs", [])),
@@ -138,8 +188,10 @@ def run_tla_checks(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
         rel = str(spec.relative_to(config.source_root))
         start = time.monotonic()
         with tempfile.TemporaryDirectory(prefix="vanguard-tlc-") as tmpdir:
-            cmd = [
-                str(java_path),
+            cmd = [str(java_path)]
+            if max_heap:
+                cmd.append(f"-Xmx{max_heap}")
+            cmd.extend([
                 "-XX:+UseParallelGC",
                 "-cp",
                 str(jar_path),
@@ -152,8 +204,9 @@ def run_tla_checks(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
                 "-config",
                 str(cfg),
                 str(spec),
-            ]
-            proc = _run_proof_cmd(cmd, f"TLA+ model check {rel}", timeout_s, cwd=tmpdir)
+            ])
+            # OpenJDK reserves multi-GB virtual address space; cap heap with -Xmx instead of RLIMIT_AS.
+            proc = _run_proof_cmd(cmd, f"TLA+ model check {rel}", timeout_s, max_mem_mb=0, cwd=tmpdir)
         elapsed = round(time.monotonic() - start, 3)
         combined = proc.stdout + "\n" + proc.stderr
         if proc.returncode != 0 or "No error has been found." not in combined:
@@ -171,7 +224,11 @@ def run_bmc_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
     """
     source_root = config.source_root
     proofs_cfg = config.proofs
-    timeout_s = float(proofs_cfg.get("timeout_s", proofs_cfg.get("timeout_sec", 120.0)))  # si-compat
+    default_timeout_s = float(proofs_cfg.get("timeout_s", proofs_cfg.get("timeout_sec", DEFAULT_PROOF_TIMEOUT_S)))  # si-compat
+    bmc_timeout_s = float(proofs_cfg.get("bmc_timeout_s", proofs_cfg.get("bmc_timeout_sec", default_timeout_s)))  # si-compat
+    max_mem_mb = int(proofs_cfg.get("bmc_max_mem_mb", DEFAULT_BMC_MAX_MEM_MB))
+    timeout_int = int(bmc_timeout_s)
+    outer_timeout_s = bmc_timeout_s + 15.0 if bmc_timeout_s > 0 else 0.0
     harnesses = _collect_files(
         source_root,
         list(proofs_cfg.get("bmc_dirs", [])),
@@ -213,22 +270,45 @@ def run_bmc_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
                     include_flags.append(f"-I{comp_inc}")
                 include_flags.append(f"-I{comp_root}")
 
+        limit_flags: list[str] = []
+        if max_mem_mb > 0 and not any(f == "--memlimit" or f.startswith("--memlimit=") for f in extra_flags):
+            limit_flags.extend(["--memlimit", f"{max_mem_mb}m"])  # si-compat
+        if timeout_int > 0 and not any(f == "--timeout" or f.startswith("--timeout=") for f in extra_flags):
+            limit_flags.extend(["--timeout", f"{timeout_int}s"])  # si-compat
+
         base_cmd = [str(esbmc_bin), "--z3"]
         if use_irep2_adjust:
             base_cmd.append("--clang-cpp-irep2-adjust-only")
-        base_cmd.extend(["--std", cpp_std, *include_flags, *extra_flags])
+        base_cmd.extend(["--std", cpp_std, *include_flags, *limit_flags, *extra_flags])
 
         start = time.monotonic()
-        normal_proc = _run_proof_cmd([*base_cmd, str(harness), *extra_sources], f"BMC proof {rel}", timeout_s)
+        normal_proc = _run_proof_cmd(
+            [*base_cmd, str(harness), *extra_sources],
+            f"BMC proof {rel}",
+            outer_timeout_s,
+            max_mem_mb=max_mem_mb,
+        )
         normal_out = normal_proc.stdout + "\n" + normal_proc.stderr
         if normal_proc.returncode != 0 or "VERIFICATION SUCCESSFUL" not in normal_out:
             sys.stderr.write(normal_out)
+            if (
+                max_mem_mb > 0
+                and (
+                    "Out of memory" in normal_out
+                    or "std::bad_alloc" in normal_out
+                    or normal_proc.returncode < 0
+                )
+            ):
+                raise RuntimeError(
+                    f"BMC proof exceeded memory limit ({max_mem_mb} MB; check loop --unwind bounds): {rel}"
+                )
             raise RuntimeError(f"BMC proof failed: {rel}")
 
         vac_proc = _run_proof_cmd(
             [*base_cmd, f"-D{vacuity_macro}", str(harness), *extra_sources],
             f"BMC vacuity probe {rel}",
-            timeout_s,
+            outer_timeout_s,
+            max_mem_mb=max_mem_mb,
         )
         vac_out = vac_proc.stdout + "\n" + vac_proc.stderr
         if vac_proc.returncode == 0 or "VERIFICATION FAILED" not in vac_out:

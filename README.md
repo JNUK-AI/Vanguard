@@ -38,6 +38,29 @@ Invoke directly with `python3 tools/vanguard/vanguard.py <subcommand> <source_ro
 - `dag`: Check module include Directed Acyclic Graph (DAG) rules and reusable-library isolation.
 - `install-hooks`: Install the Git `pre-commit` hook template.
 
+## Resource Limits and Memory Safety
+
+Vanguard applies default memory and time caps to every solver subprocess in `sysml-verify`. Configure these keys under `[proofs]` in `vanguard.toml`:
+
+| Key | Default | Enforcement |
+| :--- | :--- | :--- |
+| `smt_max_mem_mb` | `4096` | `RLIMIT_AS` virtual memory cap (`4096 MB`) on each `Z3` script. |
+| `smt_timeout_s` | `120.0` | Wall-clock timeout (`120 s`, falls back to `timeout_s`) on each `Z3` script. |
+| `tla_max_heap` | `"2g"` | Java Virtual Machine (`JVM`) `-Xmx` heap cap on `TLC`. |
+| `tla_timeout_s` | `120.0` | Wall-clock timeout (`120 s`, falls back to `timeout_s`) on each `TLA+` check. |
+| `bmc_max_mem_mb` | `6144` | `ESBMC` `--memlimit` flag and kernel `RLIMIT_AS` cap (`6144 MB`). |
+| `bmc_timeout_s` | `120.0` | `ESBMC` `--timeout` flag (falls back to `timeout_s`) plus a `15 s` outer kill grace. |
+
+`TLC` uses `-Xmx` instead of `ulimit -v`. OpenJDK reserves large uncommitted virtual address ranges at startup even when resident memory stays small.
+
+Set memory and time caps during manual `ESBMC` debugging:
+
+```bash
+bash -c "ulimit -v 4194304 && esbmc --memlimit 4g --timeout 60s --z3 ..."
+```
+
+Add `// @esbmc-extra-flags: --memlimit ... --timeout ...` to override the default caps for one harness.
+
 ## Full-Spectrum Testing Taxonomy
 
 Vanguard tracks eleven canonical software testing disciplines in `[testing]`:

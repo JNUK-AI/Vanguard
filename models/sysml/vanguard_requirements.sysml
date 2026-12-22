@@ -146,7 +146,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-005-01'> ProofRunnerClosureAndVacuity :> ProofClosureAndVacuity {
-        doc /* Vanguard shall verify proof execution closure and fail vacuous BMC harnesses. */
+        doc /* Vanguard shall bound solver memory, verify proof execution closure, and fail vacuous BMC harnesses. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
