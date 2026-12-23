@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import random
 
+from vanguard.commit_report import validate_report_text
+from vanguard.config import VanguardConfig
 from vanguard.ste100_check import check_british_english, check_metric_si_units
 from vanguard.sysml import extract_block, has_direct_doc, mask_sysml_comments, strip_sysml_comments
 from vanguard.traceability import parse_attrs, trace_gtest
+
+import pathlib
 
 _ALPHABET = (
     "abcdefghijklmnopqrstuvwxyz"
@@ -51,6 +55,8 @@ def _mutate(rng: random.Random, base: str) -> str:
 def run_fuzz_suite(*, iterations: int = 400, seed: int = 1337) -> dict[str, int]:
     """Run bounded property and mutation fuzzing over Vanguard parsers and style checks."""
     rng = random.Random(seed)
+    fuzz_cfg = VanguardConfig(source_root=pathlib.Path("."), config_path=pathlib.Path("vanguard.toml"), raw={})
+    fuzz_report_path = pathlib.Path("docs/reports/commits/fuzz.md")
     crashes = 0
     for idx in range(iterations):
         seed_text = _SEED_CORPUS[idx % len(_SEED_CORPUS)]
@@ -71,6 +77,7 @@ def run_fuzz_suite(*, iterations: int = 400, seed: int = 1337) -> dict[str, int]
             parse_attrs(sample)
             check_british_english("fuzz.md", sample, kind="markdown")
             check_metric_si_units("fuzz.md", sample, kind="markdown")
+            validate_report_text(sample, fuzz_report_path, fuzz_cfg)
             try:
                 trace_gtest(sample, "Walking.\n  Moves\n")
             except ValueError:

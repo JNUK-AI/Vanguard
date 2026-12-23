@@ -2,7 +2,7 @@
 function(vanguard_register_gates)
     cmake_parse_arguments(
         VG
-        "ENABLE_DAG;ENABLE_TEST_MATRIX"
+        "ENABLE_DAG;ENABLE_TEST_MATRIX;ENABLE_COMMIT_REPORT"
         "VANGUARD_DIR;CONFIG"
         ""
         ${ARGN}
@@ -65,6 +65,13 @@ function(vanguard_register_gates)
         add_test(
             NAME test_matrix_check
             COMMAND "${Python3_EXECUTABLE}" "${_VG_CLI}" test-matrix "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}" --config "${VG_CONFIG}"
+        )
+    endif()
+
+    if(VG_ENABLE_COMMIT_REPORT)
+        add_test(
+            NAME commit_report_check
+            COMMAND "${Python3_EXECUTABLE}" "${_VG_CLI}" commit-report "${CMAKE_SOURCE_DIR}" --rev HEAD --config "${VG_CONFIG}"
         )
     endif()
 endfunction()

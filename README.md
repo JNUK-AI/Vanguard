@@ -62,7 +62,8 @@ Invoke directly with `python3 tools/vanguard/vanguard.py <subcommand> <source_ro
 - `coverage`: Compile host tests with `g++ --coverage` and check aggregate and optional per-file (`min_file_line_pct`, `min_file_branch_pct`) `gcov` thresholds.
 - `sanitisers`: Build and run `libFuzzer` and `ASan`/`UBSan` host test suites, checking optional `require_all_glob` completeness.
 - `dag`: Check module include Directed Acyclic Graph (DAG) rules and reusable-library isolation.
-- `install-hooks`: Install the Git `pre-commit` hook template.
+- `commit-report`: Classify commits and validate or scaffold scientific Markdown engineering reports with Executive Summaries, diagrams, SVG charts, and LaTeX mathematics.
+- `install-hooks`: Install the Git `pre-commit` and `commit-msg` hook templates.
 
 ## Resource Limits and Memory Safety
 
@@ -94,6 +95,21 @@ Vanguard tracks eleven canonical software testing disciplines in `[testing]`:
 `unit`, `smoke`, `integration`, `system`, `coverage`, `fuzz`, `performance`, `security`, `resilience`, `usability`, and `accessibility`.
 
 Projects select a domain profile (`full`, `application`, `cli_tool`, `service`, `library`, or `embedded`). Omitted categories fail closed unless `[[testing.waivers]]` declares a non-empty rationale. Requirements bind to disciplines with `testCategories` and `testTargets` inside `@VerificationTrace`. C++ repositories can wire `ctest`, `cpp_coverage`, and `cpp_sanitisers` directly as matrix drivers.
+
+## Commit Engineering Reports
+
+Every substantive commit includes a versioned Markdown report at `docs/reports/commits/YYYY-MM-DD-<slug>.md` (configurable in `[commit_report]`). Prefix filenames with today's ISO date and exclude time. The `commit-msg` hook, `ENABLE_COMMIT_REPORT` CMake option, and `commit-report` subcommand enforce this rule fail closed.
+
+Reports open with an Executive Summary, add architectural or sequence diagrams, include quantitative charts or linked vector SVG figures, and present LaTeX mathematics. Vanguard automatically exempts chore-only paths, conventional chore prefixes without substantive triggers, and small trivial edits. Use a `Report-Exempt: <rationale>` trailer with at least three words for justified exceptions.
+
+```bash
+# Scaffold a report and companion SVG diff profile chart for staged changes
+python3 vanguard.py commit-report . --init --staged --slug my-change
+
+# Verify staged changes or committed history
+python3 vanguard.py commit-report . --staged --commit-msg-file .git/COMMIT_EDITMSG
+python3 vanguard.py commit-report . --rev HEAD
+```
 
 ## Self-Hosting Verification
 

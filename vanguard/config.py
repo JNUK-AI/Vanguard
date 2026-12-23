@@ -150,6 +150,14 @@ class VanguardConfig:
         """
         return self.section("hooks")
 
+    @property
+    def commit_report(self) -> dict[str, Any]:
+        """Return the [commit_report] configuration section.
+
+        @satisfies REQ-VG-006-04
+        """
+        return self.section("commit_report")
+
 
 def load_config(source_root: pathlib.Path, config_path: pathlib.Path | None = None) -> VanguardConfig:
     """Load vanguard.toml from source_root or an explicit config_path.

@@ -408,4 +408,48 @@ package VanguardRequirements {
             uri = "rules/VERIFICATION_RULES.md";
         }
     }
+
+    requirement def <'REQ-VG-012'> CommitEngineeringReportEnforcement {
+        doc /* Vanguard shall enforce technical engineering reports with visual and mathematical analysis for substantive commits. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Commit Engineering Reports";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-012-01'> CommitChangeClassification :> CommitEngineeringReportEnforcement {
+        doc /* Vanguard shall classify repository diffs as exempt chores, trivial fixes, or substantive engineering changes. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Commit Classification";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-012-02'> EngineeringReportValidation :> CommitEngineeringReportEnforcement {
+        doc /* Vanguard shall validate executive summary placement, visual diagrams, mathematical detail, and local figures in reports. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Engineering Report Validation";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-012-03'> EngineeringReportScaffolding :> CommitEngineeringReportEnforcement {
+        doc /* Vanguard shall generate scientific engineering report scaffolds with quantitative diff charts and diagram templates. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Engineering Report Scaffolding";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
 }

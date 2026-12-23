@@ -47,6 +47,11 @@ package VanguardArchitecture {
         port reportOut : VerificationReportPort;
     }
 
+    part def CommitReportGate {
+        doc /* Classifies commit changes, validates scientific engineering reports, and generates diff visualisations. */
+        port reportOut : VerificationReportPort;
+    }
+
     part def HookManager {
         doc /* Loads optional project-local Python hooks and installs Git pre-commit hooks. */
         port reportOut : VerificationReportPort;
@@ -69,6 +74,7 @@ package VanguardArchitecture {
         part abiChecker : AbiRefinementChecker;
         part proofOrchestrator : ProofOrchestrator;
         part testMatrixRunner : TestMatrixRunner;
+        part commitReportGate : CommitReportGate;
         part qualityRunner : StyleAndQualityGateRunner;
         part hookManager : HookManager;
         part cliDispatcher : CliDispatcher;

@@ -31,13 +31,13 @@ def load_hook_module(config: VanguardConfig) -> ModuleType | None:
     return module
 
 
-def install_pre_commit_hook(source_root: pathlib.Path) -> int:
-    """Copy Vanguard's pre-commit hook template into .git/hooks/pre-commit.
+def _install_hook_template(source_root: pathlib.Path, template_name: str) -> int:
+    """Copy one Vanguard Git hook template into .git/hooks/<template_name>.
 
     @satisfies REQ-VG-010-01
     """
-    src_hook = VANGUARD_ROOT / "templates" / "pre-commit"
-    dst_hook = source_root.resolve() / ".git" / "hooks" / "pre-commit"
+    src_hook = VANGUARD_ROOT / "templates" / template_name
+    dst_hook = source_root.resolve() / ".git" / "hooks" / template_name
     if not src_hook.is_file():
         print(f"ERROR: hook template missing at {src_hook}", file=sys.stderr)
         return 1
@@ -47,5 +47,17 @@ def install_pre_commit_hook(source_root: pathlib.Path) -> int:
     shutil.copy2(src_hook, dst_hook)
     mode = dst_hook.stat().st_mode
     dst_hook.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-    print(f"Installed pre-commit hook: {dst_hook} -> copied from {src_hook}")
+    print(f"Installed {template_name} hook: {dst_hook} -> copied from {src_hook}")
+    return 0
+
+
+def install_pre_commit_hook(source_root: pathlib.Path) -> int:
+    """Copy Vanguard's pre-commit and commit-msg hook templates into .git/hooks/.
+
+    @satisfies REQ-VG-010-01
+    """
+    for template_name in ("pre-commit", "commit-msg"):
+        rc = _install_hook_template(source_root, template_name)
+        if rc != 0:
+            return rc
     return 0

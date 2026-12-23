@@ -60,7 +60,25 @@ enforce_british_english = true
 enforce_metric_si_units = true
 sysml_doc_roots = ["sysml", "models/sysml"]
 python_roots = ["vanguard", "scripts", "vanguard.py", "verification", "tests"]
-extra_text_files = ["cmake/VanguardGates.cmake", "templates/pre-commit", "vanguard.toml"]
+extra_text_files = ["cmake/VanguardGates.cmake", "templates/pre-commit", "templates/commit-msg", "vanguard.toml"]
+
+[commit_report]
+report_dir = "docs/reports/commits"
+exempt_trailer = "Report-Exempt"
+min_exempt_rationale_words = 3
+max_trivial_changed_lines = 15
+max_trivial_changed_files = 2
+max_chore_code_lines = 40
+require_executive_summary_first = true
+min_executive_summary_words = 25
+min_visual_aides = 2
+require_math_expressions = true
+reject_placeholders = true
+enforce_british_english = true
+enforce_metric_si_units = true
+enforce_in_sysml_verify = false
+require_iso_date_prefix = true
+require_commit_date_match = true
 
 [testing]
 profile = "cli_tool"
@@ -71,8 +89,8 @@ require_explicit_waivers = true
 id = "unit_core"
 category = "unit"
 driver = "python_unittest"
-targets = ["tests.test_vanguard"]
-min_tests = 10
+targets = ["tests.test_vanguard", "tests.test_commit_report"]
+min_tests = 18
 
 [[testing.gates]]
 id = "smoke_cli"
@@ -101,6 +119,7 @@ category = "coverage"
 driver = "python_coverage"
 targets = [
     "tests.test_vanguard",
+    "tests.test_commit_report",
     "tests.test_self_verification",
     "tests.test_integration_gates",
     "tests.test_cpp_consumer",
@@ -147,7 +166,7 @@ category = "usability"
 driver = "cli_ux_a11y"
 mode = "usability"
 entrypoint = "vanguard.py"
-subcommands = ["sysml-verify", "test-matrix", "ste100", "sanitisers"]
+subcommands = ["sysml-verify", "test-matrix", "ste100", "sanitisers", "commit-report"]
 # Explicit exemption for the backward-compatible CLI alias retained for downstream callers.
 british_english_allowlist = ["sanitizers"]  # uk-compat
 

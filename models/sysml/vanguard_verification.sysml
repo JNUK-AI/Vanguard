@@ -656,4 +656,75 @@ package VanguardVerification {
             testTargets = "integration_pipeline, security_static, usability_cli, accessibility_cli";
         }
     }
+
+    verification def VerifyCommitEngineeringReport {
+        doc /* Parent trace for commit engineering report enforcement, classification, validation, and scaffolding. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-012";
+            subsystem = "Reporting";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/commit_report.py";
+            smtProof = "verification/smt/commit_report_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_commit_report.py";
+            testCategories = "unit, integration, system, coverage, fuzz, security, resilience, usability";
+            testTargets = "unit_core, integration_pipeline, system_e2e, coverage_python, fuzz_parsers, security_static, resilience_faults, usability_cli";
+        }
+    }
+
+    verification def VerifyCommitChangeClassification {
+        doc /* Traces hybrid commit change classification and exemption rules to SMT and tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-012-01";
+            parentRequirementId = "REQ-VG-012";
+            subsystem = "Reporting";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/commit_report.py";
+            smtProof = "verification/smt/commit_report_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_commit_report.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyEngineeringReportValidation {
+        doc /* Traces executive summary, visual aide, diagram, figure, and mathematical report validation to SMT and tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-012-02";
+            parentRequirementId = "REQ-VG-012";
+            subsystem = "Reporting";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/commit_report.py";
+            smtProof = "verification/smt/commit_report_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_commit_report.py";
+            testCategories = "unit, fuzz, resilience";
+            testTargets = "unit_core, fuzz_parsers, resilience_faults";
+        }
+    }
+
+    verification def VerifyEngineeringReportScaffolding {
+        doc /* Traces scientific engineering report scaffolding, SVG chart generation, and Mermaid templates to tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-012-03";
+            parentRequirementId = "REQ-VG-012";
+            subsystem = "Reporting";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/commit_report.py";
+            smtProof = "verification/smt/commit_report_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_commit_report.py";
+            testCategories = "unit, system, usability";
+            testTargets = "unit_core, system_e2e, usability_cli";
+        }
+    }
 }

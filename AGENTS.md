@@ -27,6 +27,7 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-009` | `REQ-VG-009-01`..`REQ-VG-009-04` | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py` | `audited_tcb` |
 | `REQ-VG-010` | `REQ-VG-010-01`, `REQ-VG-010-02` | `vanguard/hooks.py`, `vanguard/__init__.py` | `audited_tcb` |
 | `REQ-VG-011` | `REQ-VG-011-01`..`REQ-VG-011-03` | `vanguard/test_matrix.py` | `verified` |
+| `REQ-VG-012` | `REQ-VG-012-01`..`REQ-VG-012-03` | `vanguard/commit_report.py` | `verified` |
 
 ## Mandatory Verification Commands
 
@@ -45,6 +46,9 @@ python3 vanguard.py ste100 .
 # Run full-spectrum 11-discipline software testing matrix
 python3 vanguard.py test-matrix . build
 
+# Verify commit engineering report compliance for HEAD
+python3 vanguard.py commit-report . --rev HEAD
+
 # Run full self-hosting formal verification
 python3 vanguard.py sysml-verify . build
 ```
@@ -55,3 +59,4 @@ python3 vanguard.py sysml-verify . build
 - **Proof Rigour:** Pair every `Z3` `SMT` proof with one soundness check (`unsat`), one valid-model check (`sat`), and one relaxed-guard mutant check (`sat`).
 - **TCB Accuracy:** Keep `verification/TCB.md` accurate and minimal. Vanguard enforces `strict_tcb_paths = true`, so stale entries fail `sysml-verify`.
 - **Parser Hygiene:** Strip or mask `SysML` v2 comments while preserving quoted strings before matching keywords, braces, or annotations.
+- **Commit Engineering Reports:** Scaffold substantive commit reports with `python3 vanguard.py commit-report . --init --staged --slug <topic>`. Name each report `YYYY-MM-DD-<slug>.md` with today's ISO date and no time. Open with an Executive Summary, include Mermaid diagrams and SVG charts, and include LaTeX mathematical analysis.

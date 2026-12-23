@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+MSG_FILE="${1:?Missing commit message file argument}"
+if [[ -f "tools/vanguard/vanguard.py" ]]; then
+    VANGUARD_CLI="tools/vanguard/vanguard.py"
+else
+    VANGUARD_CLI="vanguard.py"
+fi
+
+python3 "$VANGUARD_CLI" commit-report "$REPO_ROOT" --staged --commit-msg-file "$MSG_FILE"

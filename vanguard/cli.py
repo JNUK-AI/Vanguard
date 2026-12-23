@@ -10,6 +10,7 @@ import sys
 from typing import Any
 
 from .abi import verify_abi_refinement
+from .commit_report import run_commit_report_check, scaffold_commit_report
 from .config import load_config
 from .coverage_check import run_coverage_check
 from .dag_check import run_dag_check
@@ -77,6 +78,10 @@ def _cmd_sysml_verify(args: argparse.Namespace) -> int:
             test_matrix_report = run_test_matrix(config, build_dir)
             verify_executed_test_closure(trace_rows, test_matrix_report)
 
+        if bool(config.commit_report.get("enforce_in_sysml_verify", False)):
+            if run_commit_report_check(config, rev="HEAD") != 0:
+                raise RuntimeError("Commit engineering report gate failed for HEAD")
+
         counts = print_traceability_summary(trace_rows)
 
         report: dict[str, Any] = {
@@ -108,6 +113,41 @@ def _cmd_sysml_verify(args: argparse.Namespace) -> int:
         return 0
     except RuntimeError as exc:
         print(f"sysml_verify FAILED: {exc}", file=sys.stderr)
+        return 1
+
+
+def _cmd_commit_report(args: argparse.Namespace) -> int:
+    """Scaffold or validate per-commit scientific engineering reports.
+
+    @satisfies REQ-VG-006-01
+    """
+    config = load_config(args.source_root, args.config)
+    try:
+        bdir = args.build_dir.resolve() if args.build_dir else None
+        if args.init:
+            md_path, svg_path = scaffold_commit_report(
+                config,
+                build_dir=bdir,
+                staged=args.staged,
+                rev=args.rev,
+                slug=args.slug,
+                force=args.force,
+            )
+            print(f"Created engineering report scaffold: {md_path}")
+            print(f"Created companion vector figure: {svg_path}")
+            return 0
+        return run_commit_report_check(
+            config,
+            staged=args.staged,
+            rev=args.rev,
+            rev_range=args.range,
+            commit_msg_file=args.commit_msg_file,
+            commit_msg=args.commit_msg,
+            report_file=args.report_file,
+            json_out=args.json_out,
+        )
+    except (RuntimeError, ValueError, OSError) as exc:
+        print(f"commit-report FAILED: {exc}", file=sys.stderr)
         return 1
 
 
@@ -163,8 +203,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_matrix.add_argument("--config", type=pathlib.Path, default=None)
     add_common(sub.add_parser("dag", help="Check module DAG and library isolation rules"))
 
-    p_hook = sub.add_parser("install-hooks", help="Install the Git pre-commit hook template")
+    p_hook = sub.add_parser("install-hooks", help="Install Git pre-commit and commit-msg hook templates")
     p_hook.add_argument("source_root", type=pathlib.Path)
+
+    p_report = sub.add_parser("commit-report", help="Classify commits and validate scientific engineering reports")
+    p_report.add_argument("source_root", type=pathlib.Path)
+    p_report.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
+    p_report.add_argument("--config", type=pathlib.Path, default=None)
+    p_report.add_argument("--staged", action="store_true", help="Analyse staged Git index changes")
+    p_report.add_argument("--rev", default=None, help="Git revision to inspect (default: HEAD)")
+    p_report.add_argument("--range", default=None, help="Git revision range (base..head) to verify")
+    p_report.add_argument("--commit-msg-file", type=pathlib.Path, default=None, help="Path to commit message file")
+    p_report.add_argument("--commit-msg", default=None, help="Inline commit message text")
+    p_report.add_argument("--report-file", type=pathlib.Path, default=None, help="Validate one report file directly")
+    p_report.add_argument("--init", action="store_true", help="Generate a Markdown report and SVG chart scaffold")
+    p_report.add_argument("--slug", default=None, help="Filename slug for --init scaffolds")
+    p_report.add_argument("--force", action="store_true", help="Overwrite existing scaffold files")
+    p_report.add_argument("--json-out", type=pathlib.Path, default=None, help="Write JSON verdict report to path")
 
     return parser
 
@@ -180,6 +235,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_sysml_verify(args)
     if args.command == "install-hooks":
         return install_pre_commit_hook(args.source_root)
+    if args.command == "commit-report":
+        return _cmd_commit_report(args)
 
     config = load_config(args.source_root, args.config)
     if args.command == "gtest-trace":
