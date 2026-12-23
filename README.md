@@ -1,3 +1,5 @@
+![Vanguard emblem](docs/assets/vanguard-emblem.webp)
+
 # Vanguard
 
 **Vanguard** is a config-driven formal verification and quality-gate suite for `SysML` v2 projects. It uses only Python 3.11+ standard library modules (`ast`, `hashlib`, `json`, `re`, `resource`, `subprocess`, `tokenize`, `tomllib`, `xml.etree`).
