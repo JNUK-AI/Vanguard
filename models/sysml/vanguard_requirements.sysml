@@ -452,4 +452,92 @@ package VanguardRequirements {
             uri = "rules/VERIFICATION_RULES.md";
         }
     }
+
+    requirement def <'REQ-VG-013'> CodeStandardsEnforcement {
+        doc /* Vanguard shall enforce Clean Code metrics and MISRA C++:2023 rules with explicit C++23 exemptions. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Clean Code and MISRA C++:2023";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-01'> CleanCodeMetricAnalysis :> CodeStandardsEnforcement {
+        doc /* Vanguard shall measure function length, parameter count, nesting depth, and complexity across Python and C++23 code. */
+        @NormativeRef {
+            'standard' = "Clean Code";
+            volume = "1";
+            clause = "Clean Code Metrics";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-02'> MisraCpp23Compliance :> CodeStandardsEnforcement {
+        doc /* Vanguard shall enforce MISRA C++:2023 static rules while honouring documented C++23 feature exemptions. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "MISRA C++:2023 Baseline";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-03'> CodeStandardsGateRunner :> CodeStandardsEnforcement {
+        doc /* Vanguard shall orchestrate Clean Code and MISRA C++:2023 gates with fail-closed diagnostics and JSON reports. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Code Standards Orchestration";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-04'> Cpp23OopConstAndAutoRules :> CodeStandardsEnforcement {
+        doc /* Vanguard shall enforce Rule of Five, const defaults, obvious-only auto, and architecture-aligned namespaces on C++23 sources. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "OOP Const and Auto Rules";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-014'> ProjectOnboardingScaffolding {
+        doc /* Vanguard shall bootstrap new C++23 and Python repositories with uniform development standards and verification gates. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Project Bootstrap";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-014-01'> ProjectTemplateRendering :> ProjectOnboardingScaffolding {
+        doc /* Vanguard shall render starter manifests, build scripts, agent guides, and style configs for new repositories. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Project Templates";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-014-02'> ProjectWorkspaceBootstrap :> ProjectOnboardingScaffolding {
+        doc /* Vanguard shall scaffold repository directories, starter models, and Git hooks without overwriting existing files unless forced. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Project Scaffolding";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
 }

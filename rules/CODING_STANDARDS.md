@@ -1,0 +1,123 @@
+# Vanguard Shared Coding Standards
+
+Every current and new project consuming Vanguard applies this single standard when creating, modifying, and maintaining source code. It combines **Clean Code** discipline for Python and C++23 with **MISRA C++:2023** safety rules and an explicit **C++23** feature exemption register.
+
+## Uniform Development Lifecycle
+
+1. Update `SysML` v2 models before changing code or interfaces.
+2. Write small, cohesive functions within Clean Code metric caps.
+3. Follow MISRA C++:2023 rules in all C++23 sources.
+4. Annotate unavoidable C++23 exemptions with a registered feature key.
+5. Add automated tests across the eleven testing matrix disciplines.
+6. Keep formatting, Doxygen AST comments, British English, and SI units green.
+7. Include a `YYYY-MM-DD-<slug>.md` commit engineering report for substantive changes.
+
+## Clean Code Rules (Python and C++23)
+
+Apply these structural limits to every function, method, and module:
+
+| Rule ID | Metric or Practice | Default Limit | Rationale |
+| :--- | :--- | :--- | :--- |
+| `CC-001` | Function body length | `<= 50` lines | Keeps each function focused on one clear responsibility. |
+| `CC-002` | Parameter count | `<= 5` parameters | Replaces wide argument lists with typed option records. |
+| `CC-003` | Maximum nesting depth | `<= 4` levels | Favours guard clauses and flat early returns. |
+| `CC-004` | McCabe cyclomatic complexity | `<= 12` branches | Bounds independent test paths per function. |
+| `CC-005` | Error handling hygiene | No bare `except:` or silent `pass` | Fails explicitly instead of hiding runtime defects. |
+| `CC-006` | Dead commented-out code | `< 3` consecutive lines | Relies on Git history instead of stale comment blocks. |
+| `CC-007` | Mutable Python defaults | Disallowed | Prevents shared state leaks across function calls. |
+
+Use intention-revealing names in British English; allow short loop or coordinate names (`i`, `j`, `k`, `x`, `y`, `z`, `m`, `n`). Replace magic numbers with named `constexpr` constants or module-level constants, excluding trivial identities (`0`, `1`, `-1`, `2`, `0.0`, `1.0`). When Clean Code decomposition pushes a leaf requirement past `10` symbols, split it into smaller atomic leaves (`<= 10` symbols each). Apply RAII for every C++ resource lifetime. Leave touched files cleaner than before each change.
+
+Mark narrowly justified Clean Code suppressions inline with `# clean-allow: <RULE-ID>` (Python) or `// clean-allow: <RULE-ID>` (C++).
+
+## Object-Oriented Design (OOP)
+
+Use OOP where stateful domain entities, invariant-preserving value objects, or polymorphic abstractions clarify ownership and behaviour. Keep stateless transformations as cohesive free functions.
+
+- Encapsulate state behind `private` members with minimal, cohesive `public` interfaces.
+- Prefer composition over deep inheritance hierarchies.
+- Mark concrete leaf classes `final` in C++23.
+- Require a `virtual` destructor on every non-`final` polymorphic base class (`MISRA-M23-017`).
+- Mark overridden virtual member functions `override` in C++23.
+- Mark single-parameter converting constructors `explicit` (`MISRA-M23-014`).
+- Follow the Rule of Zero, or define all five special members explicitly (`MISRA-M23-018`).
+- Mark non-mutating class methods `const` by default (`MISRA-M23-019`).
+- Mark unmodified pointer and reference parameters `const` by default (`MISRA-M23-020`).
+- Use `auto` only when the type is obvious on the right-hand side (`MISRA-M23-021`), such as `auto a = std::make_shared<Object>()` or `auto a = Get<Object>()`.
+- Derive C++23 folder layout from the `SysML` architecture `ModuleDagSpec` (`ARCH-001`), and match namespaces to directory paths (`MISRA-M23-022`).
+- Apply RAII for every resource lifetime, and use `deducing this` where it simplifies member overloads.
+
+## MISRA C++:2023 Baseline Rules
+
+Vanguard checks these MISRA C++:2023 rules across C++23 headers and source files:
+
+| Rule ID | Scope | Constraint |
+| :--- | :--- | :--- |
+| `MISRA-M23-001` | Clang AST | Ban C-style casts (excluding `(void)` discards). |
+| `MISRA-M23-002` | Lexical | Ban `reinterpret_cast`. |
+| `MISRA-M23-003` | Lexical | Ban `const_cast`. |
+| `MISRA-M23-004` | Lexical | Ban raw `new`, `delete`, `malloc`, `calloc`, `realloc`, and `free`. |
+| `MISRA-M23-005` | Lexical | Ban `goto` statements. |
+| `MISRA-M23-006` | Lexical | Ban `using namespace` directives. |
+| `MISRA-M23-007` | Lexical | Ban function-like `#define` macros. |
+| `MISRA-M23-008` | Lexical | Ban empty `catch` blocks. |
+| `MISRA-M23-009` | Lexical | Ban unsafe C string functions (`strcpy`, `strcat`, `sprintf`, `gets`). |
+| `MISRA-M23-010` | Lexical | Ban `NULL`; use `nullptr`. |
+| `MISRA-M23-011` | Lexical | Ban `#undef` directives. |
+| `MISRA-M23-012` | Lexical | Ban `<cstdarg>` and `va_list`. |
+| `MISRA-M23-013` | Lexical | Require braces on single-line `if`, `for`, and `while` bodies. |
+| `MISRA-M23-014` | Clang AST | Mark single-parameter converting constructors `explicit`. |
+| `MISRA-M23-015` | Clang AST | Ban non-`const` mutable namespace or file-scope global variables. |
+| `MISRA-M23-016` | Clang AST | Require a `default:` branch on every `switch` statement. |
+| `MISRA-M23-017` | Clang AST | Require a virtual destructor on every non-`final` polymorphic base class. |
+| `MISRA-M23-018` | Clang AST | Follow Rule of Zero or declare all five special member functions. |
+| `MISRA-M23-019` | Clang AST | Mark non-mutating non-static class methods `const` by default. |
+| `MISRA-M23-020` | Clang AST | Mark unmodified pointer and reference parameters `const` by default. |
+| `MISRA-M23-021` | Clang AST | Use `auto` only when the type is obvious (explicit template, cast, constructor, or lambda). |
+| `MISRA-M23-022` | Structural | Match C++23 namespaces to directory paths (`include/app/core/x.hpp` -> `app::core`); ban header anonymous namespaces. |
+| `ARCH-001` | Architecture | Declare every C++23 module directory in the `SysML` architecture model (`ModuleDagSpec`). |
+
+Optional external `clang-tidy` and `cppcheck` runs extend coverage with full data-flow checks when installed.
+
+## C++23 Feature Exemption Register
+
+Do not weaken MISRA C++:2023 rules globally. Exempt only the exact line where a rule conflicts with an approved C++23 feature:
+
+```cpp
+// misra-cpp23-exempt: MISRA-M23-002 (std-byteswap-unreachable) - hardware byte view
+```
+
+Every exemption annotation must cite one registered feature key and a rationale of at least two words. Unregistered feature keys or missing rationales fail closed with `MISRA-EXEMPT-INVALID`.
+
+| Feature Key | C++23 Capability |
+| :--- | :--- |
+| `std-expected` | Monadic error return values with `std::expected` and `std::unexpected`. |
+| `std-print` | Type-safe formatted output with `<print>`. |
+| `std-mdspan` | Non-owning multidimensional array views with `std::mdspan`. |
+| `std-flat-containers` | Contiguous associative containers `std::flat_map` and `std::flat_set`. |
+| `deducing-this` | Explicit object parameter syntax for member functions. |
+| `if-consteval` | Compile-time branch selection using `if consteval`. |
+| `static-call-operator` | Stateless `static operator()` and `static operator[]` definitions. |
+| `ranges-cpp23` | C++23 `<ranges>` adaptors, `zip`, `enumerate`, and `std::ranges::to`. |
+| `std-move-only-function` | Move-only callable wrapper `std::move_only_function`. |
+| `std-byteswap-unreachable` | `std::byteswap`, `std::unreachable`, and `std::to_underlying` utilities. |
+| `auto-decay-copy` | Explicit decay-copy expression `auto(expr)`. |
+| `size-t-literals` | Signed and unsigned size literals `z` and `uz`. |
+| `assume-attribute` | Optimiser assumption attribute `[[assume(...)]]`. |
+| `constexpr-cpp23` | Expanded `constexpr` control flow, `<cmath>`, and `<bitset>` operations. |
+| `import-std` | Standard library module imports (`import std;`). |
+
+## Bootstrapping Projects
+
+Scaffold a new project that inherits this complete standard:
+
+```bash
+python3 tools/vanguard/vanguard.py init-project /path/to/repo --profile cpp23 --install-hooks
+python3 tools/vanguard/vanguard.py init-project /path/to/repo --profile python --install-hooks
+```
+
+Check any project against this standard with:
+
+```bash
+python3 tools/vanguard/vanguard.py code-standards .
+```

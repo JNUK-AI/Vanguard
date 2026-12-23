@@ -727,4 +727,146 @@ package VanguardVerification {
             testTargets = "unit_core, system_e2e, usability_cli";
         }
     }
+
+    verification def VerifyCodeStandardsEnforcement {
+        doc /* Parent trace for Clean Code metrics and MISRA C++:2023 enforcement with C++23 exemptions. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/code_standards.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit, integration, coverage, fuzz, security, resilience, usability";
+            testTargets = "unit_core, integration_pipeline, coverage_python, fuzz_parsers, security_static, resilience_faults, usability_cli";
+        }
+    }
+
+    verification def VerifyCleanCodeMetricAnalysis {
+        doc /* Traces Python and C++23 Clean Code metric checks to SMT, unit, and fuzz tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-01";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/code_standards.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit, coverage, fuzz";
+            testTargets = "unit_core, coverage_python, fuzz_parsers";
+        }
+    }
+
+    verification def VerifyMisraCpp23Compliance {
+        doc /* Traces MISRA C++:2023 lexical, Clang AST, and C++23 exemption checks to SMT and tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-02";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/code_standards.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit, integration, fuzz, resilience";
+            testTargets = "unit_core, integration_pipeline, fuzz_parsers, resilience_faults";
+        }
+    }
+
+    verification def VerifyCodeStandardsGateRunner {
+        doc /* Traces Clean Code and MISRA C++:2023 gate orchestration and JSON output to unit and CLI tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-03";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/code_standards.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit, security, usability";
+            testTargets = "unit_core, security_static, usability_cli";
+        }
+    }
+
+    verification def VerifyCpp23OopConstAndAutoRules {
+        doc /* Traces Rule of Five, const defaults, obvious-only auto, and architecture-aligned namespace checks to SMT and C++23 tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-04";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/code_standards.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyProjectOnboardingScaffolding {
+        doc /* Parent trace for uniform new-project bootstrapping across C++23 and Python repositories. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-014";
+            subsystem = "Onboarding";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/project_init.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit, coverage, usability";
+            testTargets = "unit_core, coverage_python, usability_cli";
+        }
+    }
+
+    verification def VerifyProjectTemplateRendering {
+        doc /* Traces starter manifest, CMake, agent guide, and source template rendering to unit tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-014-01";
+            parentRequirementId = "REQ-VG-014";
+            subsystem = "Onboarding";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/project_init.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit, coverage";
+            testTargets = "unit_core, coverage_python";
+        }
+    }
+
+    verification def VerifyProjectWorkspaceBootstrap {
+        doc /* Traces workspace scaffolding, overwrite guards, and Git hook installation to unit and CLI tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-014-02";
+            parentRequirementId = "REQ-VG-014";
+            subsystem = "Onboarding";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/project_init.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit, usability";
+            testTargets = "unit_core, usability_cli";
+        }
+    }
 }

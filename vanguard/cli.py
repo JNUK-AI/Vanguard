@@ -10,6 +10,7 @@ import sys
 from typing import Any
 
 from .abi import verify_abi_refinement
+from .code_standards import run_code_standards_check
 from .commit_report import run_commit_report_check, scaffold_commit_report
 from .config import load_config
 from .coverage_check import run_coverage_check
@@ -17,6 +18,7 @@ from .dag_check import run_dag_check
 from .doxygen_check import run_doxygen_check
 from .format_check import run_format_check
 from .hooks import install_pre_commit_hook, load_hook_module
+from .project_init import InitOptions, format_init_summary, init_project
 from .proofs import check_smt_coverage, run_bmc_proofs, run_smt_proofs, run_tla_checks, verify_executed_proofs
 from .sanitisers_check import run_sanitisers_check
 from .ste100_check import run_ste100_check
@@ -77,6 +79,10 @@ def _cmd_sysml_verify(args: argparse.Namespace) -> int:
         if config.testing or any(r.get("test_categories") or r.get("test_targets") for r in trace_rows):
             test_matrix_report = run_test_matrix(config, build_dir)
             verify_executed_test_closure(trace_rows, test_matrix_report)
+
+        if bool(config.code_standards.get("enforce_in_sysml_verify", False)):
+            if run_code_standards_check(config, build_dir) != 0:
+                raise RuntimeError("Clean Code and MISRA C++:2023 gate failed")
 
         if bool(config.commit_report.get("enforce_in_sysml_verify", False)):
             if run_commit_report_check(config, rev="HEAD") != 0:
@@ -151,6 +157,41 @@ def _cmd_commit_report(args: argparse.Namespace) -> int:
         return 1
 
 
+def _cmd_code_standards(args: argparse.Namespace) -> int:
+    """Run Clean Code and MISRA C++:2023 checks with explicit C++23 exemptions.
+
+    @satisfies REQ-VG-006-01
+    """
+    config = load_config(args.source_root, args.config)
+    bdir = args.build_dir.resolve() if args.build_dir else None
+    try:
+        return run_code_standards_check(config, bdir, json_out=args.json_out)
+    except (RuntimeError, ValueError, OSError) as exc:
+        print(f"code-standards FAILED: {exc}", file=sys.stderr)
+        return 1
+
+
+def _cmd_init_project(args: argparse.Namespace) -> int:
+    """Bootstrap a new repository with uniform Vanguard standards and templates.
+
+    @satisfies REQ-VG-006-01
+    """
+    try:
+        opts = InitOptions(
+            name=args.name,
+            profile=args.profile,
+            vanguard_rel=args.vanguard_rel,
+            install_hooks=args.install_hooks,
+            force=args.force,
+        )
+        created = init_project(args.target_dir, opts)
+        print(format_init_summary(args.target_dir, args.profile, created))
+        return 0
+    except (RuntimeError, ValueError, OSError) as exc:
+        print(f"init-project FAILED: {exc}", file=sys.stderr)
+        return 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Construct the Vanguard command-line argument parser.
 
@@ -221,6 +262,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_report.add_argument("--force", action="store_true", help="Overwrite existing scaffold files")
     p_report.add_argument("--json-out", type=pathlib.Path, default=None, help="Write JSON verdict report to path")
 
+    p_std = sub.add_parser("code-standards", help="Enforce Clean Code metrics and MISRA C++:2023 rules")
+    p_std.add_argument("source_root", type=pathlib.Path)
+    p_std.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
+    p_std.add_argument("--config", type=pathlib.Path, default=None)
+    p_std.add_argument("--json-out", type=pathlib.Path, default=None, help="Write JSON findings report to path")
+
+    p_init = sub.add_parser("init-project", help="Bootstrap a new repository with Vanguard standards")
+    p_init.add_argument("target_dir", type=pathlib.Path)
+    p_init.add_argument("--name", default=None, help="Human-readable project name")
+    p_init.add_argument("--profile", choices=("cpp23", "python"), default="cpp23", help="Starter project profile")
+    p_init.add_argument("--vanguard-rel", default="tools/vanguard", help="Relative path to Vanguard submodule")
+    p_init.add_argument("--install-hooks", action="store_true", help="Install Git pre-commit and commit-msg hooks")
+    p_init.add_argument("--force", action="store_true", help="Overwrite existing scaffold files")
+
     return parser
 
 
@@ -237,6 +292,10 @@ def main(argv: list[str] | None = None) -> int:
         return install_pre_commit_hook(args.source_root)
     if args.command == "commit-report":
         return _cmd_commit_report(args)
+    if args.command == "code-standards":
+        return _cmd_code_standards(args)
+    if args.command == "init-project":
+        return _cmd_init_project(args)
 
     config = load_config(args.source_root, args.config)
     if args.command == "gtest-trace":

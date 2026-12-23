@@ -53,6 +53,7 @@ markdown_files = [
     "AGENTS.md",
     "ARCHITECTURE.md",
     "rules/VERIFICATION_RULES.md",
+    "rules/CODING_STANDARDS.md",
     "verification/TCB.md",
 ]
 project_identifiers = ["Vanguard"]
@@ -80,6 +81,21 @@ enforce_in_sysml_verify = false
 require_iso_date_prefix = true
 require_commit_date_match = true
 
+[code_standards]
+# Incremental rollout: legacy modules migrate into python_roots as they are decomposed.
+python_roots = ["vanguard/code_standards.py", "vanguard/project_init.py"]
+py_max_function_lines = 50
+py_max_parameters = 5
+py_max_nesting_depth = 4
+py_max_cyclomatic_complexity = 12
+cpp_max_function_lines = 50
+cpp_max_parameters = 5
+cpp_max_nesting_depth = 4
+cpp_max_cyclomatic_complexity = 12
+cpp_standard = "c++23"
+use_clang_ast = true
+enforce_in_sysml_verify = false
+
 [testing]
 profile = "cli_tool"
 default_timeout_s = 60.0
@@ -89,8 +105,8 @@ require_explicit_waivers = true
 id = "unit_core"
 category = "unit"
 driver = "python_unittest"
-targets = ["tests.test_vanguard", "tests.test_commit_report"]
-min_tests = 18
+targets = ["tests.test_vanguard", "tests.test_commit_report", "tests.test_code_standards"]
+min_tests = 28
 
 [[testing.gates]]
 id = "smoke_cli"
@@ -120,6 +136,7 @@ driver = "python_coverage"
 targets = [
     "tests.test_vanguard",
     "tests.test_commit_report",
+    "tests.test_code_standards",
     "tests.test_self_verification",
     "tests.test_integration_gates",
     "tests.test_cpp_consumer",
@@ -166,7 +183,7 @@ category = "usability"
 driver = "cli_ux_a11y"
 mode = "usability"
 entrypoint = "vanguard.py"
-subcommands = ["sysml-verify", "test-matrix", "ste100", "sanitisers", "commit-report"]
+subcommands = ["sysml-verify", "test-matrix", "ste100", "sanitisers", "commit-report", "code-standards", "init-project"]
 # Explicit exemption for the backward-compatible CLI alias retained for downstream callers.
 british_english_allowlist = ["sanitizers"]  # uk-compat
 

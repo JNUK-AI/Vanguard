@@ -52,6 +52,16 @@ package VanguardArchitecture {
         port reportOut : VerificationReportPort;
     }
 
+    part def CodeStandardsChecker {
+        doc /* Enforces Clean Code metrics and MISRA C++:2023 static rules with explicit C++23 feature exemptions. */
+        port reportOut : VerificationReportPort;
+    }
+
+    part def ProjectBootstrapper {
+        doc /* Scaffolds new C++23 and Python repositories with shared Vanguard development standards and templates. */
+        port reportOut : VerificationReportPort;
+    }
+
     part def HookManager {
         doc /* Loads optional project-local Python hooks and installs Git pre-commit hooks. */
         port reportOut : VerificationReportPort;
@@ -75,6 +85,8 @@ package VanguardArchitecture {
         part proofOrchestrator : ProofOrchestrator;
         part testMatrixRunner : TestMatrixRunner;
         part commitReportGate : CommitReportGate;
+        part codeStandardsChecker : CodeStandardsChecker;
+        part projectBootstrapper : ProjectBootstrapper;
         part qualityRunner : StyleAndQualityGateRunner;
         part hookManager : HookManager;
         part cliDispatcher : CliDispatcher;

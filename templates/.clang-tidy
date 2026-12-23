@@ -1,0 +1,54 @@
+---
+# Vanguard MISRA C++:2023-aligned clang-tidy configuration with C++23 feature compatibility.
+Checks: >
+  bugprone-*,
+  cert-*,
+  cppcoreguidelines-*,
+  hicpp-*,
+  misc-*,
+  modernize-*,
+  performance-*,
+  readability-*,
+  -modernize-use-trailing-return-type,
+  -modernize-use-auto,
+  -hicpp-use-auto,
+  -modernize-loop-convert,
+  -bugprone-easily-swappable-parameters,
+  -cppcoreguidelines-pro-bounds-array-to-pointer-decay,
+  -hicpp-no-array-decay,
+  -fuchsia-*,
+  -llvmlibc-*,
+  -abseil-*
+WarningsAsErrors: '*'
+HeaderFilterRegex: '^(include|src)/'
+FormatStyle: file
+CheckOptions:
+  - key: readability-function-size.LineThreshold
+    value: '50'
+  - key: readability-function-size.ParameterThreshold
+    value: '5'
+  - key: readability-function-size.NestingThreshold
+    value: '4'
+  - key: readability-function-size.BranchThreshold
+    value: '12'
+  - key: readability-function-cognitive-complexity.Threshold
+    value: '12'
+  - key: cppcoreguidelines-special-member-functions.AllowSoleDefaultDtor
+    value: 'false'
+  - key: misc-const-correctness.AnalyzeValues
+    value: 'false'
+  - key: misc-const-correctness.AnalyzeReferences
+    value: 'true'
+  - key: readability-magic-numbers.IgnoredIntegerValues
+    value: '0;1;-1;2'
+  - key: readability-magic-numbers.IgnoredFloatingPointValues
+    value: '0.0;1.0'
+  - key: readability-identifier-length.IgnoredVariableNames
+    value: '^[ijkxyzmn]$'
+  - key: readability-identifier-length.IgnoredParameterNames
+    value: '^[ijkxyzmn]$'
+  - key: cert-dcl16-c.NewSuffixes
+    value: 'L;LL;LU;LLU;Z;UZ'
+  - key: modernize-use-nullptr.NullMacros
+    value: 'NULL'
+...

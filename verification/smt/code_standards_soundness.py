@@ -1,0 +1,117 @@
+"""Z3 SMT proof: Clean Code and MISRA C++:2023 gate soundness with C++23 exemptions."""
+
+from __future__ import annotations
+
+import sys
+import z3
+
+
+def main() -> int:
+    # Clean Code metric inputs.
+    fn_lines = z3.Int("fn_lines")
+    fn_params = z3.Int("fn_params")
+    fn_nesting = z3.Int("fn_nesting")
+    fn_complexity = z3.Int("fn_complexity")
+    clean_suppressed = z3.Bool("clean_suppressed")
+    hygiene_ok = z3.Bool("hygiene_ok")
+
+    bounds = z3.And(fn_lines >= 0, fn_params >= 0, fn_nesting >= 0, fn_complexity >= 1)
+    within_clean_caps = z3.And(
+        fn_lines <= 50,
+        fn_params <= 5,
+        fn_nesting <= 4,
+        fn_complexity <= 12,
+        hygiene_ok,
+    )
+    clean_pass = z3.Or(within_clean_caps, clean_suppressed)
+
+    # MISRA C++:2023 and C++23 exemption inputs.
+    misra_violation = z3.Bool("misra_violation")
+    has_exemption = z3.Bool("has_exemption")
+    feature_registered = z3.Bool("feature_registered")
+    rationale_ok = z3.Bool("rationale_ok")
+    external_ok = z3.Bool("external_ok")
+
+    exemption_invalid = z3.And(has_exemption, z3.Not(z3.And(feature_registered, rationale_ok)))
+    exemption_valid = z3.And(has_exemption, feature_registered, rationale_ok)
+    misra_pass = z3.And(
+        z3.Not(exemption_invalid),
+        z3.Implies(misra_violation, exemption_valid),
+        external_ok,
+    )
+
+    gate_pass = z3.And(clean_pass, misra_pass)
+
+    # 1. Soundness: unexempted MISRA violation cannot pass.
+    s1 = z3.Solver()
+    s1.add(bounds, misra_violation, z3.Not(exemption_valid), gate_pass)
+    assert s1.check() == z3.unsat, "Soundness failed: unexempted MISRA violation passed"
+
+    # 2. Soundness: unregistered C++23 feature key cannot exempt a rule.
+    s2 = z3.Solver()
+    s2.add(bounds, has_exemption, z3.Not(feature_registered), gate_pass)
+    assert s2.check() == z3.unsat, "Soundness failed: unregistered C++23 feature exempted MISRA rule"
+
+    # 3. Soundness: under-justified exemption rationale cannot pass.
+    s3 = z3.Solver()
+    s3.add(bounds, has_exemption, z3.Not(rationale_ok), gate_pass)
+    assert s3.check() == z3.unsat, "Soundness failed: unjustified exemption passed"
+
+    # 4. Soundness: Clean Code limit breach without suppression cannot pass.
+    s4 = z3.Solver()
+    s4.add(bounds, z3.Not(clean_suppressed), fn_complexity > 12, gate_pass)
+    assert s4.check() == z3.unsat, "Soundness failed: excessive complexity passed without suppression"
+
+    # 5. Non-vacuity: clean compliant C++23 function passes.
+    sat_clean = z3.Solver()
+    sat_clean.add(
+        bounds,
+        fn_lines == 20,
+        fn_params == 2,
+        fn_nesting == 2,
+        fn_complexity == 4,
+        hygiene_ok,
+        z3.Not(misra_violation),
+        z3.Not(has_exemption),
+        external_ok,
+        gate_pass,
+    )
+    assert sat_clean.check() == z3.sat, "Vacuity check failed: clean C++23 model unsatisfiable"
+
+    # 6. Non-vacuity: valid registered C++23 feature exemption passes.
+    sat_exempt = z3.Solver()
+    sat_exempt.add(
+        bounds,
+        within_clean_caps,
+        misra_violation,
+        has_exemption,
+        feature_registered,
+        rationale_ok,
+        external_ok,
+        gate_pass,
+    )
+    assert sat_exempt.check() == z3.sat, "Vacuity check failed: valid C++23 exemption unsatisfiable"
+
+    # 7. Mutant check: dropping feature_registered check admits an unregistered exemption.
+    relaxed_misra = z3.And(
+        z3.Implies(misra_violation, z3.And(has_exemption, rationale_ok)),
+        external_ok,
+    )
+    mut = z3.Solver()
+    mut.add(
+        bounds,
+        within_clean_caps,
+        misra_violation,
+        has_exemption,
+        rationale_ok,
+        z3.Not(feature_registered),
+        relaxed_misra,
+    )
+    assert mut.check() == z3.sat, "Mutation check failed: relaxed exemption guard admitted no defect"
+
+    print("PASS: code_standards_soundness (unsat soundness, sat models, sat mutant)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

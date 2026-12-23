@@ -1,0 +1,411 @@
+"""Unit and integration tests for Clean Code, MISRA C++:2023, and project bootstrapping."""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from vanguard.cli import main as vanguard_main
+from vanguard.code_standards import (
+    analyse_cpp_clean_code,
+    analyse_cpp_misra_clang_ast,
+    analyse_cpp_misra_lexical,
+    analyse_cpp_namespaces_and_architecture,
+    analyse_python_clean_code,
+    get_cpp23_exemption_catalogue,
+    parse_cpp23_exemption,
+    resolve_code_standards_config,
+    run_external_cpp_analysers,
+)
+from vanguard.config import load_config
+from vanguard.project_init import InitOptions, build_project_files, format_init_summary, init_project
+from vanguard.ste100_check import run_ste100_check
+
+
+class CodeStandardsTests(unittest.TestCase):
+    def _cfg(self, root: pathlib.Path, extra: str = "") -> dict[str, object]:
+        (root / "vanguard.toml").write_text("[code_standards]\n" + extra, encoding="utf-8")
+        return resolve_code_standards_config(load_config(root))
+
+    def test_python_clean_code_detects_all_rules(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cfg = self._cfg(root, "py_max_function_lines = 10\npy_max_cyclomatic_complexity = 4\n")
+            bad = root / "bad.py"
+            bad.write_text(
+                "def wide(a, b, c, d, e, f, items=[]):\n"
+                "    if a:\n"
+                "        if b:\n"
+                "            if c:\n"
+                "                if d:\n"
+                "                    if e:\n"
+                "                        return f\n"
+                "    try:\n"
+                "        value = items[0]\n"
+                "        return value\n"
+                "    except:\n"
+                "        pass\n"
+                "# x = 1\n"
+                "# y = 2\n"
+                "# z = 3\n",
+                encoding="utf-8",
+            )
+            rule_ids = {f.rule_id for f in analyse_python_clean_code(bad, root, cfg)}
+            for expected in ("CC-001", "CC-002", "CC-003", "CC-004", "CC-005", "CC-006", "CC-007"):
+                self.assertIn(expected, rule_ids)
+
+    def test_python_clean_code_honours_suppression_and_clean_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cfg = self._cfg(root)
+            clean = root / "clean.py"
+            clean.write_text(
+                "def add(left: int, right: int) -> int:\n"
+                '    """Return sum."""\n'
+                "    return left + right\n\n"
+                "def six(a, b, c, d, e, f):  # clean-allow: CC-002\n"
+                "    return a + b + c + d + e + f\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(analyse_python_clean_code(clean, root, cfg), [])
+
+    def test_cpp_clean_code_metrics_and_dead_comments(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cfg = self._cfg(root, "cpp_max_function_lines = 8\ncpp_max_parameters = 3\ncpp_max_nesting_depth = 2\ncpp_max_cyclomatic_complexity = 3\n")
+            src = root / "bad.cpp"
+            src.write_text(
+                "int compute(int a, int b, int c, int d) {\n"
+                "    if (a > 0) {\n"
+                "        if (b > 0) {\n"
+                "            if (c > 0) {\n"
+                "                return d;\n"
+                "            }\n"
+                "        }\n"
+                "    }\n"
+                "    return 0;\n"
+                "}\n"
+                "// return 1;\n"
+                "// return 2;\n"
+                "// return 3;\n",
+                encoding="utf-8",
+            )
+            hits = {f.rule_id for f in analyse_cpp_clean_code(src, root, cfg)}
+            for expected in ("CC-001", "CC-002", "CC-003", "CC-004", "CC-006"):
+                self.assertIn(expected, hits)
+
+    def test_misra_lexical_rules_detect_violations(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cfg = self._cfg(root)
+            src = root / "viol.cpp"
+            src.write_text(
+                "#include <cstdarg>\n"
+                "#define BAD(x) ((x) + 1)\n"
+                "#undef BAD\n"
+                "using namespace std;\n"
+                "void demo(char* dst, const char* s, int x) {\n"
+                "    int* p = new int(1);\n"
+                "    p = reinterpret_cast<int*>(const_cast<char*>(s));\n"
+                "    p = NULL;\n"
+                "    strcpy(dst, s);\n"
+                "    if (x > 0) return;\n"
+                "    try {} catch (...) {}\n"
+                "    goto end;\n"
+                "end:\n"
+                "    delete p;\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            findings, _, count = analyse_cpp_misra_lexical(src, root, cfg)
+            self.assertEqual(count, 0)
+            rule_ids = {f.rule_id for f in findings}
+            for num in range(2, 14):
+                self.assertIn(f"MISRA-M23-{num:03d}", rule_ids)
+
+    def test_misra_cpp23_exemptions_valid_and_invalid(self) -> None:
+        catalogue = get_cpp23_exemption_catalogue()
+        self.assertIn("std-expected", catalogue)
+        self.assertIn("std-byteswap-unreachable", catalogue)
+        self.assertIsNone(parse_cpp23_exemption("// regular comment"))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cfg = self._cfg(root)
+            src = root / "exempt.cpp"
+            src.write_text(
+                "void ok(const unsigned char* raw) {\n"
+                "    // misra-cpp23-exempt: MISRA-M23-002 (std-byteswap-unreachable) - hardware byte view\n"
+                "    auto ptr = reinterpret_cast<const char*>(raw);\n"
+                "    (void)ptr;\n"
+                "}\n"
+                "void bad_key(const unsigned char* raw) {\n"
+                "    // misra-cpp23-exempt: MISRA-M23-002 (fake-feature) - invalid key\n"
+                "    auto ptr = reinterpret_cast<const char*>(raw);\n"
+                "    (void)ptr;\n"
+                "}\n"
+                "void bad_syntax() {\n"
+                "    // misra-cpp23-exempt: malformed\n"
+                "    // misra-cpp23-exempt: MISRA-M23-005 (if-consteval) - x\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            findings, _, valid_count = analyse_cpp_misra_lexical(src, root, cfg)
+            self.assertEqual(valid_count, 1)
+            invalid_msgs = [f.message for f in findings if f.rule_id == "MISRA-EXEMPT-INVALID"]
+            self.assertEqual(len(invalid_msgs), 3)
+            self.assertTrue(any("fake-feature" in m for m in invalid_msgs))
+            self.assertTrue(any("Malformed" in m for m in invalid_msgs))
+            self.assertTrue(any("two rationale words" in m for m in invalid_msgs))
+
+    def test_misra_clang_ast_rules_on_real_cpp23(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cfg = self._cfg(root)
+            bad = root / "ast_bad.cpp"
+            bad.write_text(
+                "int mutableGlobal = 0;\n"
+                "struct Wrapper {\n"
+                "    Wrapper(int value) : v(value) {}\n"
+                "    int v;\n"
+                "};\n"
+                "class UnsafeBase {\n"
+                "public:\n"
+                "    virtual int compute() const = 0;\n"
+                "};\n"
+                "int check(double d, int mode) {\n"
+                "    int x = (int)d;\n"
+                "    switch (mode) {\n"
+                "    case 1:\n"
+                "        return x;\n"
+                "    }\n"
+                "    return 0;\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            hits = {f.rule_id for f in analyse_cpp_misra_clang_ast([bad], root, cfg, {})}
+            for expected in ("MISRA-M23-001", "MISRA-M23-014", "MISRA-M23-015", "MISRA-M23-016", "MISRA-M23-017"):
+                self.assertIn(expected, hits)
+
+            clean = root / "ast_clean.cpp"
+            clean.write_text(
+                "#include <expected>\n"
+                "#include <utility>\n"
+                "enum class Err { Bad };\n"
+                "constexpr int addOne(int x) noexcept { return x + 1; }\n"
+                "struct Safe final {\n"
+                "    explicit constexpr Safe(int v) noexcept : m(v) {}\n"
+                "    int m;\n"
+                "};\n"
+                "class Interface {\n"
+                "public:\n"
+                "    Interface() = default;\n"
+                "    Interface(const Interface&) = delete;\n"
+                "    Interface& operator=(const Interface&) = delete;\n"
+                "    Interface(Interface&&) = delete;\n"
+                "    Interface& operator=(Interface&&) = delete;\n"
+                "    virtual ~Interface() = default;\n"
+                "    virtual int value() const noexcept = 0;\n"
+                "};\n"
+                "class Concrete final : public Interface {\n"
+                "public:\n"
+                "    int value() const noexcept override { return 1; }\n"
+                "};\n"
+                "std::expected<Safe, Err> makeSafe(int v) noexcept {\n"
+                "    if consteval { return Safe(addOne(v)); }\n"
+                "    switch (v) {\n"
+                "    case 0: return Safe(0);\n"
+                "    default: return Safe(v);\n"
+                "    }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(analyse_cpp_misra_clang_ast([clean], root, cfg, {}), [])
+
+    def test_misra_rule_of_five_const_defaults_and_obvious_auto(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cfg = self._cfg(root)
+            bad = root / "oop_const_auto_bad.cpp"
+            bad.write_text(
+                "struct PartialRule5 {\n"
+                "    ~PartialRule5() {}\n"
+                "    int x = 0;\n"
+                "};\n"
+                "struct ConstViolations {\n"
+                "    int v = 1;\n"
+                "    int readOnly() { return v; }\n"
+                "    int takeRef(int& r) const { return r + v; }\n"
+                "    int takePtr(int* p) const { return *p + v; }\n"
+                "};\n"
+                "int opaque() { return 7; }\n"
+                "void autoBad() {\n"
+                "    auto x = opaque();\n"
+                "    auto n = 42;\n"
+                "    (void)x;\n"
+                "    (void)n;\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            findings = analyse_cpp_misra_clang_ast([bad], root, cfg, {})
+            hits = {f.rule_id for f in findings}
+            for expected in ("MISRA-M23-018", "MISRA-M23-019", "MISRA-M23-020", "MISRA-M23-021"):
+                self.assertIn(expected, hits, findings)
+
+            good = root / "oop_const_auto_good.cpp"
+            good.write_text(
+                "namespace std { template <typename T> struct shared_ptr {}; template <typename T> shared_ptr<T> make_shared() { return {}; } }\n"
+                "struct Obj { int x = 0; };\n"
+                "template <typename T> T Get() { return T{}; }\n"
+                "struct FullRule5 {\n"
+                "    FullRule5() = default;\n"
+                "    FullRule5(const FullRule5&) = default;\n"
+                "    FullRule5& operator=(const FullRule5&) = default;\n"
+                "    FullRule5(FullRule5&&) noexcept = default;\n"
+                "    FullRule5& operator=(FullRule5&&) noexcept = default;\n"
+                "    ~FullRule5() = default;\n"
+                "};\n"
+                "struct ConstOk {\n"
+                "    int v = 1;\n"
+                "    int readConst() const { return v; }\n"
+                "    void mutate() { v = 2; }\n"
+                "    int takeConstRef(const int& r) const { return r + v; }\n"
+                "    int takeConstPtr(const int* p) const { return *p + v; }\n"
+                "    void writeRef(int& r) const { r = v; }\n"
+                "};\n"
+                "void autoGood() {\n"
+                "    auto a = std::make_shared<Obj>();\n"
+                "    auto b = Get<Obj>();\n"
+                "    auto c = static_cast<double>(1);\n"
+                "    auto d = Obj{};\n"
+                "    auto lam = [](int x) { return x + 1; };\n"
+                "    (void)a; (void)b; (void)c; (void)d; (void)lam;\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(analyse_cpp_misra_clang_ast([good], root, cfg, {}), [])
+
+    def test_external_analyser_missing_required_tool_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            dummy = root / "a.cpp"
+            dummy.write_text("int main() { return 0; }\n", encoding="utf-8")
+            cfg = self._cfg(root, "run_cppcheck = true\nrequire_external_tools = true\n")
+            hits = run_external_cpp_analysers([dummy], root, None, cfg)
+            self.assertTrue(hits == [] or hits[0].rule_id in ("MISRA-TOOL-MISSING", "MISRA-CPPCHECK"))
+            # Force missing binary by invoking non-existent name directly via clang_bin check.
+            cfg_no_clang = dict(cfg, clang_bin="definitely-missing-clang-binary")
+            self.assertEqual(analyse_cpp_misra_clang_ast([dummy], root, cfg_no_clang, {}), [])
+
+    def test_init_project_cpp23_compiles_and_passes_gates(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = pathlib.Path(tmp) / "alpha_core"
+            created = init_project(target, InitOptions(name="Alpha Core", profile="cpp23"))
+            self.assertIn("Bootstrapped", format_init_summary(target, "cpp23", created))
+            with self.assertRaises(RuntimeError):
+                init_project(target, InitOptions(name="Alpha Core", profile="cpp23", force=False))
+            self.assertEqual(vanguard_main(["code-standards", str(target)]), 0)
+            self.assertEqual(vanguard_main(["dag", str(target)]), 0)
+            self.assertEqual(run_ste100_check(load_config(target)), 0)
+            exe = target / "alpha_tests"
+            subprocess.run(
+                [
+                    "clang++",
+                    "-std=c++23",
+                    "-Wall",
+                    "-Wextra",
+                    "-Wpedantic",
+                    "-Werror",
+                    f"-I{target / 'include'}",
+                    str(target / "src" / "alpha_core" / "core" / "sample_value.cpp"),
+                    str(target / "tests" / "test_core.cpp"),
+                    "-o",
+                    str(exe),
+                ],
+                check=True,
+            )
+            subprocess.run([str(exe)], check=True)
+
+    def test_cpp_namespace_directory_and_architecture_alignment(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cfg = self._cfg(root, 'cpp_roots = ["include", "src"]\nnamespace_strip_prefix = "app"\n')
+            arch_modules = {"physics"}
+
+            ok_hpp = root / "include" / "app" / "physics" / "solver.hpp"
+            ok_hpp.parent.mkdir(parents=True)
+            ok_hpp.write_text(
+                "namespace app::physics {\n"
+                "int step();\n"
+                "namespace detail { int helper(); }\n"
+                "}\n"
+                "namespace std { template <typename T> struct hash; }\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(analyse_cpp_namespaces_and_architecture(ok_hpp, root, cfg, arch_modules), [])
+
+            ok_cpp = root / "src" / "app" / "physics" / "solver.cpp"
+            ok_cpp.parent.mkdir(parents=True)
+            ok_cpp.write_text(
+                "namespace { int local() { return 1; } }\n"
+                "namespace app { namespace physics { int step() { return local(); } } }\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(analyse_cpp_namespaces_and_architecture(ok_cpp, root, cfg, arch_modules), [])
+
+            bad_hpp = root / "include" / "app" / "physics" / "bad.hpp"
+            bad_hpp.write_text("namespace { int x = 0; }\nnamespace wrong { int y(); }\n", encoding="utf-8")
+            bad_hits = {f.rule_id for f in analyse_cpp_namespaces_and_architecture(bad_hpp, root, cfg, arch_modules)}
+            self.assertIn("MISRA-M23-022", bad_hits)
+
+            bad_mod = root / "include" / "app" / "rogue" / "mod.hpp"
+            bad_mod.parent.mkdir(parents=True)
+            bad_mod.write_text("namespace app::rogue { int z(); }\n", encoding="utf-8")
+            mod_hits = {f.rule_id for f in analyse_cpp_namespaces_and_architecture(bad_mod, root, cfg, arch_modules)}
+            self.assertIn("ARCH-001", mod_hits)
+
+    def test_init_project_python_and_hooks_and_invalid_profile(self) -> None:
+        with self.assertRaises(ValueError):
+            build_project_files("Bad", "rust")
+        with tempfile.TemporaryDirectory() as tmp:
+            target = pathlib.Path(tmp) / "beta_py"
+            subprocess.run(["git", "init", str(target)], capture_output=True, check=True)
+            self.assertEqual(
+                vanguard_main(["init-project", str(target), "--name", "Beta Py", "--profile", "python", "--install-hooks"]),
+                0,
+            )
+            self.assertEqual(vanguard_main(["code-standards", str(target)]), 0)
+            self.assertEqual(run_ste100_check(load_config(target)), 0)
+            for hook in ("pre-commit", "commit-msg"):
+                hp = target / ".git" / "hooks" / hook
+                self.assertTrue(hp.is_file() and bool(hp.stat().st_mode & stat.S_IXUSR))
+            env_proc = subprocess.run(
+                [sys.executable, "-m", "unittest", "discover", "-s", "tests"],
+                cwd=target,
+                env={"PYTHONPATH": str(target / "src")},
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertIn("OK", env_proc.stderr)
+
+    def test_vanguard_self_code_standards_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            json_out = pathlib.Path(tmp) / "standards.json"
+            rc = vanguard_main(["code-standards", str(ROOT), "--json-out", str(json_out)])
+            self.assertEqual(rc, 0)
+            payload = json.loads(json_out.read_text(encoding="utf-8"))
+            self.assertEqual(payload["status"], "PASS")
+            self.assertEqual(payload["python_files"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -4,6 +4,11 @@ from __future__ import annotations
 
 import random
 
+from vanguard.code_standards import (
+    _extract_cpp_functions,
+    _strip_cpp_comments_and_strings,
+    parse_cpp23_exemption,
+)
 from vanguard.commit_report import validate_report_text
 from vanguard.config import VanguardConfig
 from vanguard.ste100_check import check_british_english, check_metric_si_units
@@ -78,6 +83,9 @@ def run_fuzz_suite(*, iterations: int = 400, seed: int = 1337) -> dict[str, int]
             check_british_english("fuzz.md", sample, kind="markdown")
             check_metric_si_units("fuzz.md", sample, kind="markdown")
             validate_report_text(sample, fuzz_report_path, fuzz_cfg)
+            masked_cpp, _ = _strip_cpp_comments_and_strings(sample)
+            _extract_cpp_functions(masked_cpp)
+            parse_cpp23_exemption(sample)
             try:
                 trace_gtest(sample, "Walking.\n  Moves\n")
             except ValueError:

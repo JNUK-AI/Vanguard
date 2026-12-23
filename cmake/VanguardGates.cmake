@@ -2,7 +2,7 @@
 function(vanguard_register_gates)
     cmake_parse_arguments(
         VG
-        "ENABLE_DAG;ENABLE_TEST_MATRIX;ENABLE_COMMIT_REPORT"
+        "ENABLE_DAG;ENABLE_TEST_MATRIX;ENABLE_COMMIT_REPORT;ENABLE_CODE_STANDARDS"
         "VANGUARD_DIR;CONFIG"
         ""
         ${ARGN}
@@ -72,6 +72,13 @@ function(vanguard_register_gates)
         add_test(
             NAME commit_report_check
             COMMAND "${Python3_EXECUTABLE}" "${_VG_CLI}" commit-report "${CMAKE_SOURCE_DIR}" --rev HEAD --config "${VG_CONFIG}"
+        )
+    endif()
+
+    if(VG_ENABLE_CODE_STANDARDS)
+        add_test(
+            NAME code_standards_check
+            COMMAND "${Python3_EXECUTABLE}" "${_VG_CLI}" code-standards "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}" --config "${VG_CONFIG}"
         )
     endif()
 endfunction()

@@ -63,6 +63,8 @@ Invoke directly with `python3 tools/vanguard/vanguard.py <subcommand> <source_ro
 - `sanitisers`: Build and run `libFuzzer` and `ASan`/`UBSan` host test suites, checking optional `require_all_glob` completeness.
 - `dag`: Check module include Directed Acyclic Graph (DAG) rules and reusable-library isolation.
 - `commit-report`: Classify commits and validate or scaffold scientific Markdown engineering reports with Executive Summaries, diagrams, SVG charts, and LaTeX mathematics.
+- `code-standards`: Enforce Clean Code metrics and MISRA C++:2023 static rules with audited C++23 feature exemptions.
+- `init-project`: Bootstrap new C++23 and Python repositories with uniform Vanguard standards, models, configs, and Git hooks.
 - `install-hooks`: Install the Git `pre-commit` and `commit-msg` hook templates.
 
 ## Resource Limits and Memory Safety
@@ -96,6 +98,21 @@ Vanguard tracks eleven canonical software testing disciplines in `[testing]`:
 
 Projects select a domain profile (`full`, `application`, `cli_tool`, `service`, `library`, or `embedded`). Omitted categories fail closed unless `[[testing.waivers]]` declares a non-empty rationale. Requirements bind to disciplines with `testCategories` and `testTargets` inside `@VerificationTrace`. C++ repositories can wire `ctest`, `cpp_coverage`, and `cpp_sanitisers` directly as matrix drivers.
 
+## Clean Code, MISRA C++:2023, and Project Bootstrap
+
+Every current and new project follows [rules/CODING_STANDARDS.md](rules/CODING_STANDARDS.md). Vanguard encourages OOP where suitable and enforces Clean Code limits (`<= 50` body lines, `<= 5` parameters, `<= 4` nesting levels, `<= 12` cyclomatic complexity) across Python and C++23. It also enforces MISRA C++:2023 rules, Rule of Zero or Five, `const` defaults, obvious-only `auto`, architecture-aligned namespaces, and 15 approved C++23 exemptions.
+
+Annotate unavoidable C++23 conflicts inline with `// misra-cpp23-exempt: <RULE-ID> (<feature-key>) - <rationale>`. Unregistered feature keys or missing rationales fail closed.
+
+```bash
+# Bootstrap a new project with uniform Vanguard rules, templates, and hooks
+python3 vanguard.py init-project /path/to/repo --profile cpp23 --install-hooks
+python3 vanguard.py init-project /path/to/repo --profile python --install-hooks
+
+# Enforce Clean Code and MISRA C++:2023 checks
+python3 vanguard.py code-standards .
+```
+
 ## Commit Engineering Reports
 
 Every substantive commit includes a versioned Markdown report at `docs/reports/commits/YYYY-MM-DD-<slug>.md` (configurable in `[commit_report]`). Prefix filenames with today's ISO date and exclude time. The `commit-msg` hook, `ENABLE_COMMIT_REPORT` CMake option, and `commit-report` subcommand enforce this rule fail closed.
@@ -128,6 +145,7 @@ python3 vanguard.py sysml-verify . build
 - [ARCHITECTURE.md](ARCHITECTURE.md): Pipeline stages, module map, traceability layers, test matrix, and proof summary.
 - [AGENTS.md](AGENTS.md): Contributor and agent workflow, requirement ownership map, and mandatory checks.
 - [rules/VERIFICATION_RULES.md](rules/VERIFICATION_RULES.md): Baseline verification rules for consuming projects.
+- [rules/CODING_STANDARDS.md](rules/CODING_STANDARDS.md): Shared Clean Code and MISRA C++:2023 rules with C++23 exemptions.
 - [verification/TCB.md](verification/TCB.md): Trusted Computing Base (`TCB`) boundary and soundness limits.
 
 ## GoogleTest profile

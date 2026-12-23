@@ -62,7 +62,10 @@
     "NEXT",
     "DONE",
     "TODO",
-    "WIP"
+    "WIP",
+    "MISRA",
+    "RAII",
+    "OOP"
   ],
   "formal_verification": [
     "SMT",

@@ -4,6 +4,13 @@ set -euo pipefail
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
 
-python3 tools/vanguard/vanguard.py format "$REPO_ROOT"
-python3 tools/vanguard/vanguard.py ste100 "$REPO_ROOT"
-python3 tools/vanguard/vanguard.py sysml-verify "$REPO_ROOT"
+if [[ -f "tools/vanguard/vanguard.py" ]]; then
+    VANGUARD_CLI="tools/vanguard/vanguard.py"
+else
+    VANGUARD_CLI="vanguard.py"
+fi
+
+python3 "$VANGUARD_CLI" format "$REPO_ROOT"
+python3 "$VANGUARD_CLI" ste100 "$REPO_ROOT"
+python3 "$VANGUARD_CLI" code-standards "$REPO_ROOT"
+python3 "$VANGUARD_CLI" sysml-verify "$REPO_ROOT"
