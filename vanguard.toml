@@ -77,13 +77,12 @@ require_math_expressions = true
 reject_placeholders = true
 enforce_british_english = true
 enforce_metric_si_units = true
-enforce_in_sysml_verify = false
+enforce_in_sysml_verify = true
 require_iso_date_prefix = true
 require_commit_date_match = true
 
 [code_standards]
-# Incremental rollout: legacy modules migrate into python_roots as they are decomposed.
-python_roots = ["vanguard/code_standards.py", "vanguard/project_init.py"]
+python_roots = ["vanguard", "scripts", "vanguard.py"]
 py_max_function_lines = 50
 py_max_parameters = 5
 py_max_nesting_depth = 4
@@ -94,7 +93,7 @@ cpp_max_nesting_depth = 4
 cpp_max_cyclomatic_complexity = 12
 cpp_standard = "c++23"
 use_clang_ast = true
-enforce_in_sysml_verify = false
+enforce_in_sysml_verify = true
 
 [testing]
 profile = "cli_tool"

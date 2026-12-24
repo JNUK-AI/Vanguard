@@ -10,6 +10,40 @@ import sys
 from .config import VanguardConfig
 
 
+def _collect_target_files(source_root: pathlib.Path, targets: list[dict[str, object]]) -> list[str]:
+    """Collect matching C/C++ source files across configured target directories.
+
+    @satisfies REQ-VG-009-01
+    """
+    files: list[str] = []
+    for entry in targets:
+        base = source_root / str(entry["dir"])
+        if not base.exists():
+            continue
+        raw_exts = entry.get("extensions", [".hpp", ".cpp"])
+        exts = raw_exts if isinstance(raw_exts, list) else [".hpp", ".cpp"]
+        for ext in exts:
+            ext_str = str(ext)
+            glob_pat = f"*{ext_str}" if ext_str.startswith(".") else ext_str
+            files.extend(str(p) for p in sorted(base.rglob(glob_pat)))
+    return files
+
+
+def _find_using_namespace_violations(source_root: pathlib.Path, files: list[str]) -> list[str]:
+    """Scan source files for disallowed 'using namespace' directives.
+
+    @satisfies REQ-VG-009-01
+    """
+    using_re = re.compile(r"^\s*using\s+namespace\s+")
+    violations: list[str] = []
+    for fpath in files:
+        p = pathlib.Path(fpath)
+        for idx, line in enumerate(p.read_text(encoding="utf-8").splitlines(), start=1):
+            if using_re.match(line):
+                violations.append(f"{p.relative_to(source_root)}:{idx}: disallowed 'using namespace'")
+    return violations
+
+
 def run_format_check(
     config: VanguardConfig, file_list: pathlib.Path | None = None, formatter: str = "clang-format"
 ) -> int:
@@ -22,19 +56,11 @@ def run_format_check(
     targets = fmt_cfg.get("targets", [])
     if file_list is not None:
         files = file_list.read_text(encoding="utf-8").splitlines()
-        targets = []
     elif not targets:
         print("No [format.targets] configured; skipping format check.")
         return 0
     else:
-        files = []
-    for entry in targets:
-        base = source_root / entry["dir"]
-        if not base.exists():
-            continue
-        for ext in entry.get("extensions", [".hpp", ".cpp"]):
-            glob_pat = f"*{ext}" if ext.startswith(".") else ext
-            files.extend(str(p) for p in sorted(base.rglob(glob_pat)))
+        files = _collect_target_files(source_root, targets)
 
     if not files:
         print("No C/C++ source files found to format-check.", file=sys.stderr)
@@ -53,13 +79,7 @@ def run_format_check(
         return proc.returncode
 
     if fmt_cfg.get("forbid_using_namespace", False):
-        using_re = re.compile(r"^\s*using\s+namespace\s+")
-        violations: list[str] = []
-        for fpath in files:
-            p = pathlib.Path(fpath)
-            for idx, line in enumerate(p.read_text(encoding="utf-8").splitlines(), start=1):
-                if using_re.match(line):
-                    violations.append(f"{p.relative_to(source_root)}:{idx}: disallowed 'using namespace'")
+        violations = _find_using_namespace_violations(source_root, files)
         if violations:
             for v in violations:
                 print(v, file=sys.stderr)

@@ -108,6 +108,24 @@ package VanguardVerification {
         }
     }
 
+    verification def VerifySysmlLspProtocolChecks {
+        doc /* Traces JSON-RPC LSP diagnostic parsing and staged directory isolation to unit tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-002-03";
+            parentRequirementId = "REQ-VG-002";
+            subsystem = "SysML";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/sysml.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "verification/tla/VanguardGatePipeline.tla";
+            runtimeTest = "tests/test_vanguard.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
     verification def VerifyTraceabilityAudit {
         doc /* Parent trace for traceability, zero-orphan, and requirement granularity enforcement. */
         @VerificationTrace {
@@ -197,6 +215,24 @@ package VanguardVerification {
         }
     }
 
+    verification def VerifyTraceabilitySymbolAudits {
+        doc /* Traces Python AST and Doxygen XML symbol binding extraction to SMT and mutation tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-003-05";
+            parentRequirementId = "REQ-VG-003";
+            subsystem = "Traceability";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/traceability.py";
+            smtProof = "verification/smt/traceability_orphan_soundness.py";
+            bmcProof = "";
+            tlaModel = "verification/tla/VanguardGatePipeline.tla";
+            runtimeTest = "tests/test_self_verification.py";
+            testCategories = "integration, resilience";
+            testTargets = "integration_pipeline, resilience_faults";
+        }
+    }
+
     verification def VerifyAbiRefinement {
         doc /* Traces declarative ABI refinement equivalence to SMT and unit tests. */
         @VerificationTrace {
@@ -264,6 +300,24 @@ package VanguardVerification {
             runtimeTest = "tests/test_self_verification.py";
             testCategories = "resilience";
             testTargets = "resilience_faults";
+        }
+    }
+
+    verification def VerifyProofSubprocessHelpers {
+        doc /* Traces bounded SMT, TLA+, and BMC subprocess execution and vacuity probes to tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-005-03";
+            parentRequirementId = "REQ-VG-005";
+            subsystem = "Proofs";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/proofs.py";
+            smtProof = "verification/smt/proof_vacuity_soundness.py";
+            bmcProof = "";
+            tlaModel = "verification/tla/VanguardGatePipeline.tla";
+            runtimeTest = "tests/test_vanguard.py";
+            testCategories = "unit, resilience";
+            testTargets = "unit_core, resilience_faults";
         }
     }
 
@@ -441,6 +495,42 @@ package VanguardVerification {
             runtimeTest = "tests/test_cpp_consumer.py";
             testCategories = "integration, performance";
             testTargets = "integration_pipeline, performance_budget";
+        }
+    }
+
+    verification def AuditStyleTextNormalisation {
+        doc /* Audits British English and metric SI text scanning helpers across prose and code. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-008-04";
+            parentRequirementId = "REQ-VG-008";
+            subsystem = "Style";
+            status = "audited_tcb";
+            targetPhase = "Phase 1";
+            component = "vanguard/ste100_check.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_integration_gates.py";
+            testCategories = "integration, fuzz";
+            testTargets = "integration_pipeline, fuzz_parsers";
+        }
+    }
+
+    verification def AuditDoxygenXmlStyleChecks {
+        doc /* Audits ASD-STE100 checks across Doxygen XML descriptions and C++ diagnostic literals. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-008-05";
+            parentRequirementId = "REQ-VG-008";
+            subsystem = "Style";
+            status = "audited_tcb";
+            targetPhase = "Phase 1";
+            component = "vanguard/ste100_check.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_vanguard.py";
+            testCategories = "unit, integration";
+            testTargets = "unit_core, integration_pipeline";
         }
     }
 
@@ -657,6 +747,24 @@ package VanguardVerification {
         }
     }
 
+    verification def VerifyMatrixSecurityAndUxHelpers {
+        doc /* Traces Python static security scanning, structured report parsing, and CLI ergonomics helpers. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-011-04";
+            parentRequirementId = "REQ-VG-011";
+            subsystem = "Testing";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/test_matrix.py";
+            smtProof = "verification/smt/test_taxonomy_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_integration_gates.py";
+            testCategories = "integration, security, usability, accessibility";
+            testTargets = "integration_pipeline, security_static, usability_cli, accessibility_cli";
+        }
+    }
+
     verification def VerifyCommitEngineeringReport {
         doc /* Parent trace for commit engineering report enforcement, classification, validation, and scaffolding. */
         @VerificationTrace {
@@ -728,6 +836,42 @@ package VanguardVerification {
         }
     }
 
+    verification def VerifyReportVisualAndMathChecks {
+        doc /* Traces Mermaid, SVG figure, and LaTeX math extraction helpers to unit and fuzz tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-012-04";
+            parentRequirementId = "REQ-VG-012";
+            subsystem = "Reporting";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/commit_report.py";
+            smtProof = "verification/smt/commit_report_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_commit_report.py";
+            testCategories = "unit, fuzz";
+            testTargets = "unit_core, fuzz_parsers";
+        }
+    }
+
+    verification def VerifyReportGateExecution {
+        doc /* Traces staged, commit, and standalone report gate execution helpers to tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-012-05";
+            parentRequirementId = "REQ-VG-012";
+            subsystem = "Reporting";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/commit_report.py";
+            smtProof = "verification/smt/commit_report_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_commit_report.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
     verification def VerifyCodeStandardsEnforcement {
         doc /* Parent trace for Clean Code metrics and MISRA C++:2023 enforcement with C++23 exemptions. */
         @VerificationTrace {
@@ -764,7 +908,7 @@ package VanguardVerification {
     }
 
     verification def VerifyMisraCpp23Compliance {
-        doc /* Traces MISRA C++:2023 lexical, Clang AST, and C++23 exemption checks to SMT and tests. */
+        doc /* Traces MISRA C++:2023 lexical, header-aware Clang AST, and C++23 exemption checks to SMT and tests. */
         @VerificationTrace {
             requirementId = "REQ-VG-013-02";
             parentRequirementId = "REQ-VG-013";

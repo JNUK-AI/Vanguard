@@ -68,6 +68,17 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-002-03'> SysmlLspProtocolChecks :> SysmlValidationAndHygiene {
+        doc /* Vanguard shall parse JSON-RPC diagnostics and isolate staged SysML directories during LSP validation. */
+        @NormativeRef {
+            'standard' = "OMG SysML v2";
+            volume = "1";
+            clause = "LSP Validation";
+            normType = "shall";
+            uri = "https://www.omg.org/spec/SysML/2.0/";
+        }
+    }
+
     requirement def <'REQ-VG-003'> TraceabilityAndZeroOrphan {
         doc /* Vanguard shall enforce complete bidirectional traceability from requirements to implementation symbols. */
         @NormativeRef {
@@ -123,6 +134,17 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-003-05'> TraceabilitySymbolAudits :> TraceabilityAndZeroOrphan {
+        doc /* Vanguard shall extract Python AST and Doxygen XML symbol bindings during zero-orphan audits. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Symbol Traceability";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-004'> AbiRefinementEquivalence {
         doc /* Vanguard shall verify bidirectional key-set and value equality across SysML and C++ ABI declarations. */
         @NormativeRef {
@@ -162,6 +184,17 @@ package VanguardRequirements {
             'standard' = "Vanguard Rules";
             volume = "1";
             clause = "Per-Requirement Obligations";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-005-03'> ProofSubprocessHelpers :> ProofClosureAndVacuity {
+        doc /* Vanguard shall execute bounded SMT, TLA+, and BMC subprocesses with vacuity probe checks. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Bounded Proof Execution";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }
@@ -272,6 +305,28 @@ package VanguardRequirements {
             'standard' = "ASD-STE100";
             volume = "9";
             clause = "Scanner Targets";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-008-04'> StyleTextNormalisation :> Ste100StyleEnforcement {
+        doc /* Vanguard shall scan prose, comments, and diagnostics for British English and SI compliance. */
+        @NormativeRef {
+            'standard' = "ASD-STE100";
+            volume = "9";
+            clause = "Text Normalisation";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-008-05'> DoxygenXmlStyleChecks :> Ste100StyleEnforcement {
+        doc /* Vanguard shall validate ASD-STE100 style across Doxygen XML descriptions and C++ diagnostic literals. */
+        @NormativeRef {
+            'standard' = "ASD-STE100";
+            volume = "9";
+            clause = "Doxygen Style Checks";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }
@@ -409,6 +464,17 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-011-04'> MatrixSecurityAndUxHelpers :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall audit Python static security patterns, structured test reports, and CLI ergonomics. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "Security and UX Helpers";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-012'> CommitEngineeringReportEnforcement {
         doc /* Vanguard shall enforce technical engineering reports with visual and mathematical analysis for substantive commits. */
         @NormativeRef {
@@ -453,6 +519,28 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-012-04'> ReportVisualAndMathChecks :> CommitEngineeringReportEnforcement {
+        doc /* Vanguard shall verify Mermaid diagrams, SVG figures, and LaTeX mathematics in engineering reports. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Report Visuals and Math";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-012-05'> ReportGateExecution :> CommitEngineeringReportEnforcement {
+        doc /* Vanguard shall execute commit report validation across staged changes, commits, and standalone files. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Report Gate Execution";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-013'> CodeStandardsEnforcement {
         doc /* Vanguard shall enforce Clean Code metrics and MISRA C++:2023 rules with explicit C++23 exemptions. */
         @NormativeRef {
@@ -476,7 +564,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-013-02'> MisraCpp23Compliance :> CodeStandardsEnforcement {
-        doc /* Vanguard shall enforce MISRA C++:2023 static rules while honouring documented C++23 feature exemptions. */
+        doc /* Vanguard shall enforce MISRA C++:2023 static rules across C++23 headers and sources while honouring documented feature exemptions. */
         @NormativeRef {
             'standard' = "MISRA C++:2023";
             volume = "1";

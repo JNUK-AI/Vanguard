@@ -21,6 +21,7 @@ from vanguard.code_standards import (
     analyse_cpp_misra_lexical,
     analyse_cpp_namespaces_and_architecture,
     analyse_python_clean_code,
+    evaluate_code_standards,
     get_cpp23_exemption_catalogue,
     parse_cpp23_exemption,
     resolve_code_standards_config,
@@ -404,7 +405,138 @@ class CodeStandardsTests(unittest.TestCase):
             self.assertEqual(rc, 0)
             payload = json.loads(json_out.read_text(encoding="utf-8"))
             self.assertEqual(payload["status"], "PASS")
-            self.assertEqual(payload["python_files"], 2)
+            self.assertGreaterEqual(payload["python_files"], 20)
+
+    def test_mixed_project_reports_clang_ast_violations_in_headers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text(
+                '[code_standards]\n'
+                'cpp_roots = ["include", "src"]\n'
+                'include_dirs = ["include"]\n'
+                'enforce_namespace_matches_directory = false\n',
+                encoding="utf-8",
+            )
+            inc = root / "include"
+            src = root / "src"
+            inc.mkdir()
+            src.mkdir()
+            (inc / "widget.hpp").write_text(
+                "#pragma once\n"
+                "int opaque_val();\n"
+                "struct Widget {\n"
+                "    Widget(int v) : value(v) {}\n"
+                "    ~Widget() {}\n"
+                "    int compute(double d) const {\n"
+                "        auto inferred = opaque_val();\n"
+                "        return (int)d + value + inferred;\n"
+                "    }\n"
+                "    int value;\n"
+                "};\n",
+                encoding="utf-8",
+            )
+            (src / "widget.cpp").write_text(
+                '#include "widget.hpp"\n'
+                "int opaque_val() { return 1; }\n"
+                "int run_widget() {\n"
+                "    Widget w(2);\n"
+                "    return w.compute(3.0);\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            report = evaluate_code_standards(load_config(root))
+            self.assertEqual(report["status"], "FAIL")
+            by_rule = {(f["rule_id"], f["file"], f["line"]) for f in report["findings"]}
+            self.assertIn(("MISRA-M23-014", "include/widget.hpp", 4), by_rule)
+            self.assertIn(("MISRA-M23-018", "include/widget.hpp", 3), by_rule)
+            self.assertIn(("MISRA-M23-021", "include/widget.hpp", 7), by_rule)
+            self.assertIn(("MISRA-M23-001", "include/widget.hpp", 8), by_rule)
+
+    def test_shared_header_findings_deduplicated_across_tus(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text(
+                '[code_standards]\n'
+                'cpp_roots = ["include", "src"]\n'
+                'include_dirs = ["include"]\n'
+                'enforce_namespace_matches_directory = false\n',
+                encoding="utf-8",
+            )
+            inc = root / "include"
+            src = root / "src"
+            inc.mkdir()
+            src.mkdir()
+            (inc / "shared.hpp").write_text(
+                "#pragma once\n"
+                "struct Shared {\n"
+                "    Shared(int v) : value(v) {}\n"
+                "    int value;\n"
+                "};\n",
+                encoding="utf-8",
+            )
+            (src / "first.cpp").write_text('#include "shared.hpp"\nint f1() { Shared s(1); return s.value; }\n', encoding="utf-8")
+            (src / "second.cpp").write_text('#include "shared.hpp"\nint f2() { Shared s(2); return s.value; }\n', encoding="utf-8")
+            report = evaluate_code_standards(load_config(root))
+            m014 = [f for f in report["findings"] if f["rule_id"] == "MISRA-M23-014"]
+            self.assertEqual(len(m014), 1, report["findings"])
+            self.assertEqual(m014[0]["file"], "include/shared.hpp")
+            self.assertEqual(m014[0]["line"], 3)
+
+    def test_header_inline_misra_exemption_is_honoured(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text(
+                '[code_standards]\n'
+                'cpp_roots = ["include", "src"]\n'
+                'include_dirs = ["include"]\n'
+                'enforce_namespace_matches_directory = false\n',
+                encoding="utf-8",
+            )
+            inc = root / "include"
+            src = root / "src"
+            inc.mkdir()
+            src.mkdir()
+            (inc / "exempt_hdr.hpp").write_text(
+                "#pragma once\n"
+                "struct ExemptBox {\n"
+                "    // misra-cpp23-exempt: MISRA-M23-014 (auto-decay-copy) - deliberate implicit conversion\n"
+                "    ExemptBox(int v) : value(v) {}\n"
+                "    int value;\n"
+                "};\n",
+                encoding="utf-8",
+            )
+            (src / "use_exempt.cpp").write_text('#include "exempt_hdr.hpp"\nint use_box() { ExemptBox b(1); return b.value; }\n', encoding="utf-8")
+            report = evaluate_code_standards(load_config(root))
+            self.assertEqual(report["status"], "PASS", report["findings"])
+            self.assertEqual(report["cpp23_exemptions_audited"], 1)
+
+    def test_standalone_unincluded_header_analysed_by_clang_ast(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text(
+                '[code_standards]\n'
+                'cpp_roots = ["include", "src"]\n'
+                'include_dirs = ["include"]\n'
+                'enforce_namespace_matches_directory = false\n',
+                encoding="utf-8",
+            )
+            inc = root / "include"
+            src = root / "src"
+            inc.mkdir()
+            src.mkdir()
+            (inc / "header_only.hpp").write_text(
+                "#pragma once\n"
+                "struct Standalone {\n"
+                "    Standalone(int v) : value(v) {}\n"
+                "    int value;\n"
+                "};\n",
+                encoding="utf-8",
+            )
+            (src / "unrelated.cpp").write_text("int unrelated() { return 42; }\n", encoding="utf-8")
+            report = evaluate_code_standards(load_config(root))
+            self.assertEqual(report["status"], "FAIL")
+            hits = [(f["rule_id"], f["file"], f["line"]) for f in report["findings"]]
+            self.assertIn(("MISRA-M23-014", "include/header_only.hpp", 3), hits)
 
 
 if __name__ == "__main__":

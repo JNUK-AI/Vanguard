@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from typing import Any
 
 from .config import VanguardConfig
@@ -557,12 +558,14 @@ def _run_cpp_sanitisers_driver(
 def _run_python_unittest_driver(
     config: VanguardConfig,
     gate: dict[str, Any],
-    timeout_s: float,
+    build_dir: pathlib.Path | None = None,
+    timeout_s: float = 60.0,
 ) -> dict[str, Any]:
     """Run Python unittest targets with a minimum executed test count.
 
     @satisfies REQ-VG-011-02
     """
+    del build_dir
     targets = [str(t) for t in gate.get("targets", [])]
     if not targets:
         raise RuntimeError(f"Gate '{gate['id']}' (python_unittest) has empty 'targets'")
@@ -589,6 +592,27 @@ def _run_python_unittest_driver(
     }
 
 
+def _check_python_coverage_thresholds(gid: str, gate: dict[str, Any], summary: dict[str, Any]) -> None:
+    """Verify measured Python line, function, and branch coverage meets thresholds.
+
+    @satisfies REQ-VG-011-02
+    """
+    min_line = float(gate.get("min_line_pct", 80.0))
+    min_func = float(gate.get("min_function_pct", 85.0))
+    min_branch = float(gate.get("min_branch_pct", 65.0))
+    if (
+        float(summary["line_pct"]) < min_line
+        or float(summary["function_pct"]) < min_func
+        or float(summary["branch_pct"]) < min_branch
+    ):
+        raise RuntimeError(
+            f"Gate '{gid}' coverage below threshold: "
+            f"lines {summary['line_pct']}% (min {min_line}%), "
+            f"functions {summary['function_pct']}% (min {min_func}%), "
+            f"branches {summary['branch_pct']}% (min {min_branch}%)"
+        )
+
+
 def _run_python_coverage_driver(
     config: VanguardConfig,
     gate: dict[str, Any],
@@ -599,50 +623,29 @@ def _run_python_coverage_driver(
 
     @satisfies REQ-VG-011-02
     """
+    gid = str(gate["id"])
     scope_dirs = [str(s) for s in gate.get("scope_dirs", [])]
     targets = [str(t) for t in gate.get("targets", [])]
     if not scope_dirs or not targets:
-        raise RuntimeError(f"Gate '{gate['id']}' (python_coverage) requires 'scope_dirs' and 'targets'")
-    cmd = [
-        sys.executable,
-        "-c",
-        _PY_COV_HELPER,
-        str(config.source_root),
-        json.dumps(scope_dirs),
-        json.dumps(targets),
-    ]
+        raise RuntimeError(f"Gate '{gid}' (python_coverage) requires 'scope_dirs' and 'targets'")
+    cmd = [sys.executable, "-c", _PY_COV_HELPER, str(config.source_root), json.dumps(scope_dirs), json.dumps(targets)]
     proc, elapsed, peak_rss = _run_bounded(cmd, cwd=config.source_root, timeout_s=timeout_s)
     if proc.returncode != 0:
-        raise RuntimeError(
-            f"Gate '{gate['id']}' (python_coverage) tests failed:\n{(proc.stderr or proc.stdout)[-800:]}"
-        )
+        raise RuntimeError(f"Gate '{gid}' (python_coverage) tests failed:\n{(proc.stderr or proc.stdout)[-800:]}")
     try:
         summary = json.loads(proc.stdout.strip().splitlines()[-1])
     except (IndexError, json.JSONDecodeError) as exc:
-        raise RuntimeError(f"Gate '{gate['id']}' emitted invalid coverage JSON") from exc
+        raise RuntimeError(f"Gate '{gid}' emitted invalid coverage JSON") from exc
     if not summary.get("ok") or int(summary.get("tests_run", 0)) < 1:
-        raise RuntimeError(f"Gate '{gate['id']}' executed zero coverage tests")
-    min_line = float(gate.get("min_line_pct", 80.0))
-    min_func = float(gate.get("min_function_pct", 85.0))
-    min_branch = float(gate.get("min_branch_pct", 65.0))
-    if (
-        float(summary["line_pct"]) < min_line
-        or float(summary["function_pct"]) < min_func
-        or float(summary["branch_pct"]) < min_branch
-    ):
-        raise RuntimeError(
-            f"Gate '{gate['id']}' coverage below threshold: "
-            f"lines {summary['line_pct']}% (min {min_line}%), "
-            f"functions {summary['function_pct']}% (min {min_func}%), "
-            f"branches {summary['branch_pct']}% (min {min_branch}%)"
-        )
+        raise RuntimeError(f"Gate '{gid}' executed zero coverage tests")
+    _check_python_coverage_thresholds(gid, gate, summary)
     if build_dir is not None:
         out_dir = build_dir / "verification"
         out_dir.mkdir(parents=True, exist_ok=True)
         (out_dir / "python_coverage_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     _validate_gate_budgets(gate, elapsed, peak_rss)
     return {
-        "id": str(gate["id"]),
+        "id": gid,
         "category": str(gate["category"]),
         "driver": "python_coverage",
         "status": "PASS",
@@ -660,12 +663,14 @@ def _run_python_coverage_driver(
 def _run_python_fuzz_driver(
     config: VanguardConfig,
     gate: dict[str, Any],
-    timeout_s: float,
+    build_dir: pathlib.Path | None = None,
+    timeout_s: float = 60.0,
 ) -> dict[str, Any]:
     """Run a bounded Python fuzz callable inside an isolated child process.
 
     @satisfies REQ-VG-011-02
     """
+    del build_dir
     target = str(gate.get("target", ""))
     if ":" not in target:
         raise RuntimeError(f"Gate '{gate['id']}' (python_fuzz) target must use 'module:callable'")
@@ -701,6 +706,36 @@ def _run_python_fuzz_driver(
     }
 
 
+def _uses_subprocess_shell_true(node: ast.Call) -> bool:
+    """Return True when a subprocess AST call sets keyword shell=True.
+
+    @satisfies REQ-VG-011-04
+    """
+    for kw in node.keywords:
+        if kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True:
+            return True
+    return False
+
+
+def _inspect_python_call_node(node: ast.Call, rel: str, allow_dynamic: bool, findings: list[str]) -> None:
+    """Inspect one Python AST call node for unsafe dynamic or shell invocation.
+
+    @satisfies REQ-VG-011-04
+    """
+    func = node.func
+    if isinstance(func, ast.Name):
+        if not allow_dynamic and func.id in _DANGEROUS_PY_CALLS:
+            findings.append(f"{rel}:{node.lineno}: forbidden dynamic call '{func.id}()'")
+        return
+    if not isinstance(func, ast.Attribute) or not isinstance(func.value, ast.Name):
+        return
+    pair = (func.value.id, func.attr)
+    if not allow_dynamic and pair in _DANGEROUS_MOD_CALLS:
+        findings.append(f"{rel}:{node.lineno}: forbidden deserialisation call '{pair[0]}.{pair[1]}()'")  # uk-compat
+    if func.value.id == "subprocess" and _uses_subprocess_shell_true(node):
+        findings.append(f"{rel}:{node.lineno}: subprocess call uses shell=True")
+
+
 def _scan_python_security(path: pathlib.Path, rel: str, allow_dynamic: bool, findings: list[str]) -> None:
     """Inspect a Python AST for dangerous dynamic execution or shell-injection calls.
 
@@ -708,19 +743,8 @@ def _scan_python_security(path: pathlib.Path, rel: str, allow_dynamic: bool, fin
     """
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=rel)
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
-        func = node.func
-        if isinstance(func, ast.Name) and func.id in _DANGEROUS_PY_CALLS and not allow_dynamic:
-            findings.append(f"{rel}:{node.lineno}: forbidden dynamic call '{func.id}()'")
-        if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
-            pair = (func.value.id, func.attr)
-            if pair in _DANGEROUS_MOD_CALLS and not allow_dynamic:
-                findings.append(f"{rel}:{node.lineno}: forbidden deserialisation call '{pair[0]}.{pair[1]}()'")  # uk-compat
-            if func.value.id == "subprocess":
-                for kw in node.keywords:
-                    if kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True:
-                        findings.append(f"{rel}:{node.lineno}: subprocess call uses shell=True")
+        if isinstance(node, ast.Call):
+            _inspect_python_call_node(node, rel, allow_dynamic, findings)
 
 
 def _check_sarif_file(path: pathlib.Path, disallowed_levels: set[str], findings: list[str]) -> int:
@@ -745,25 +769,14 @@ def _check_sarif_file(path: pathlib.Path, disallowed_levels: set[str], findings:
     return max(len(runs), results_seen)
 
 
-def _run_static_security_driver(
-    config: VanguardConfig,
-    gate: dict[str, Any],
-) -> dict[str, Any]:
-    """Run stdlib static security scans and optional SARIF report checks.
+def _collect_security_scan_files(root: pathlib.Path, scan_roots: list[str]) -> list[pathlib.Path]:
+    """Collect deduplicated Python and C/C++ source files under configured scan roots.
 
-    @satisfies REQ-VG-011-03
+    @satisfies REQ-VG-011-04
     """
-    start = time.monotonic()
-    root = config.source_root
-    scan_roots = [str(r) for r in gate.get("scan_roots", [])]
-    if not scan_roots:
-        raise RuntimeError(f"Gate '{gate['id']}' (static_security) has empty 'scan_roots'")
-    allow_dynamic = {str(p) for p in gate.get("allowed_dynamic_files", [])}
-    findings: list[str] = []
-    scanned = 0
     exts = {".py", ".c", ".cpp", ".cc", ".h", ".hpp"}
     seen: set[pathlib.Path] = set()
-
+    files: list[pathlib.Path] = []
     for rel_root in scan_roots:
         base = root / rel_root
         if not base.exists():
@@ -773,22 +786,54 @@ def _run_static_security_driver(
             if not path.is_file() or path.suffix not in exts or "__pycache__" in path.parts or path in seen:
                 continue
             seen.add(path)
-            scanned += 1
-            rel = path.relative_to(root).as_posix()
-            text = path.read_text(encoding="utf-8")
-            if path.suffix == ".py":
-                _scan_python_security(path, rel, rel in allow_dynamic, findings)
-            for lineno, line in enumerate(text.splitlines(), start=1):
-                if "# sec-allow" in line or "// sec-allow" in line:
-                    continue
-                if _INSECURE_HTTP_RE.search(line):
-                    findings.append(f"{rel}:{lineno}: insecure plain HTTP URL")
-                for label, pattern in _SECRET_PATTERNS:
-                    if pattern.search(line):
-                        findings.append(f"{rel}:{lineno}: potential hardcoded secret ({label})")
-                if path.suffix in {".c", ".cpp", ".cc", ".h", ".hpp"} and _UNSAFE_C_RE.search(line):
-                    findings.append(f"{rel}:{lineno}: unsafe C string function call")
+            files.append(path)
+    return files
 
+
+def _scan_file_security_lines(path: pathlib.Path, rel: str, allow_dynamic: bool, findings: list[str]) -> None:
+    """Scan one source file for unsafe Python AST calls, secrets, HTTP URLs, or C calls.
+
+    @satisfies REQ-VG-011-04
+    """
+    text = path.read_text(encoding="utf-8")
+    if path.suffix == ".py":
+        _scan_python_security(path, rel, allow_dynamic, findings)
+    is_c_family = path.suffix in {".c", ".cpp", ".cc", ".h", ".hpp"}
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        if "# sec-allow" in line or "// sec-allow" in line:
+            continue
+        if _INSECURE_HTTP_RE.search(line):
+            findings.append(f"{rel}:{lineno}: insecure plain HTTP URL")
+        for label, pattern in _SECRET_PATTERNS:
+            if pattern.search(line):
+                findings.append(f"{rel}:{lineno}: potential hardcoded secret ({label})")
+        if is_c_family and _UNSAFE_C_RE.search(line):
+            findings.append(f"{rel}:{lineno}: unsafe C string function call")
+
+
+def _run_static_security_driver(
+    config: VanguardConfig,
+    gate: dict[str, Any],
+    build_dir: pathlib.Path | None = None,
+    timeout_s: float = 60.0,
+) -> dict[str, Any]:
+    """Run stdlib static security scans and optional SARIF report checks.
+
+    @satisfies REQ-VG-011-03
+    """
+    del build_dir, timeout_s
+    start = time.monotonic()
+    root = config.source_root
+    scan_roots = [str(r) for r in gate.get("scan_roots", [])]
+    if not scan_roots:
+        raise RuntimeError(f"Gate '{gate['id']}' (static_security) has empty 'scan_roots'")
+    allow_dynamic = {str(p) for p in gate.get("allowed_dynamic_files", [])}
+    findings: list[str] = []
+    files = _collect_security_scan_files(root, scan_roots)
+    scanned = len(files)
+    for path in files:
+        rel = path.relative_to(root).as_posix()
+        _scan_file_security_lines(path, rel, rel in allow_dynamic, findings)
     disallowed = {str(lvl).lower() for lvl in gate.get("disallowed_sarif_levels", ["error"])}
     for sarif_rel in gate.get("sarif_files", []):
         sarif_path = root / str(sarif_rel)
@@ -796,7 +841,6 @@ def _run_static_security_driver(
             findings.append(f"Missing SARIF report: {sarif_rel}")
             continue
         scanned += _check_sarif_file(sarif_path, disallowed, findings)
-
     if scanned < 1:
         raise RuntimeError(f"Gate '{gate['id']}' (static_security) scanned zero files")
     if findings:
@@ -816,14 +860,84 @@ def _run_static_security_driver(
     }
 
 
+def _validate_junit_xml_report(gid: str, path: pathlib.Path, gate: dict[str, Any]) -> int:
+    """Validate a JUnit XML report and return executed test count.
+
+    @satisfies REQ-VG-011-04
+    """
+    xml_root = ET.parse(path).getroot()
+    suites = [xml_root] if xml_root.tag == "testsuite" else list(xml_root.findall(".//testsuite"))
+    if not suites:
+        raise RuntimeError(f"Gate '{gid}' JUnit XML contains no testsuite entries")
+    tests_run = 0
+    failures = 0
+    errors = 0
+    for suite in suites:
+        tests_run += int(suite.attrib.get("tests", 0))
+        failures += int(suite.attrib.get("failures", 0))
+        errors += int(suite.attrib.get("errors", 0))
+    min_tests = int(gate.get("min_tests", 1))
+    if failures or errors or tests_run < min_tests:
+        raise RuntimeError(
+            f"Gate '{gid}' JUnit XML failed: tests={tests_run} (min {min_tests}), failures={failures}, errors={errors}"
+        )
+    return tests_run
+
+
+def _validate_metrics_json_report(gid: str, path: pathlib.Path, gate: dict[str, Any]) -> int:
+    """Validate numeric upper and lower metric thresholds in a JSON report.
+
+    @satisfies REQ-VG-011-04
+    """
+    data = json.loads(path.read_text(encoding="utf-8"))
+    checked = 0
+    for key, limit in gate.get("max_metrics", {}).items():
+        if key not in data or float(data[key]) > float(limit):
+            raise RuntimeError(f"Gate '{gid}' metric '{key}' breached max {limit}: got {data.get(key)}")
+        checked += 1
+    for key, limit in gate.get("min_metrics", {}).items():
+        if key not in data or float(data[key]) < float(limit):
+            raise RuntimeError(f"Gate '{gid}' metric '{key}' below min {limit}: got {data.get(key)}")
+        checked += 1
+    if checked < 1:
+        raise RuntimeError(f"Gate '{gid}' metrics_json checked zero thresholds")
+    return checked
+
+
+def _validate_audit_json_report(gid: str, path: pathlib.Path, gate: dict[str, Any]) -> int:
+    """Validate structured audit JSON metadata, status, and minimum check count.
+
+    @satisfies REQ-VG-011-04
+    """
+    data = json.loads(path.read_text(encoding="utf-8"))
+    min_checks = int(gate.get("min_checks", 1))
+    checks_passed = int(data.get("checks_passed", 0))
+    failures = int(data.get("failures", 0))
+    if (
+        not str(data.get("protocol", "")).strip()
+        or not str(data.get("auditor", "")).strip()
+        or str(data.get("status", "")) != "PASS"
+        or failures != 0
+        or checks_passed < min_checks
+    ):
+        raise RuntimeError(
+            f"Gate '{gid}' audit JSON invalid or failed (status={data.get('status')}, "
+            f"checks_passed={checks_passed}, failures={failures})"
+        )
+    return checks_passed
+
+
 def _run_structured_report_driver(
     config: VanguardConfig,
     gate: dict[str, Any],
+    build_dir: pathlib.Path | None = None,
+    timeout_s: float = 60.0,
 ) -> dict[str, Any]:
     """Validate structured JUnit XML, SARIF JSON, metrics JSON, or audit JSON reports.
 
     @satisfies REQ-VG-011-03
     """
+    del build_dir, timeout_s
     start = time.monotonic()
     gid = str(gate["id"])
     fmt = str(gate.get("format", ""))
@@ -833,24 +947,8 @@ def _run_structured_report_driver(
     path = config.source_root / report_rel
     if not path.is_file():
         raise RuntimeError(f"Gate '{gid}' missing structured report: {report_rel}")
-
-    tests_run = 0
     if fmt == "junit_xml":
-        xml_root = ET.parse(path).getroot()
-        suites = [xml_root] if xml_root.tag == "testsuite" else list(xml_root.findall(".//testsuite"))
-        if not suites:
-            raise RuntimeError(f"Gate '{gid}' JUnit XML contains no testsuite entries")
-        failures = 0
-        errors = 0
-        for suite in suites:
-            tests_run += int(suite.attrib.get("tests", 0))
-            failures += int(suite.attrib.get("failures", 0))
-            errors += int(suite.attrib.get("errors", 0))
-        min_tests = int(gate.get("min_tests", 1))
-        if failures or errors or tests_run < min_tests:
-            raise RuntimeError(
-                f"Gate '{gid}' JUnit XML failed: tests={tests_run} (min {min_tests}), failures={failures}, errors={errors}"
-            )
+        tests_run = _validate_junit_xml_report(gid, path, gate)
     elif fmt == "sarif_json":
         findings: list[str] = []
         disallowed = {str(lvl).lower() for lvl in gate.get("disallowed_levels", ["error"])}
@@ -858,41 +956,11 @@ def _run_structured_report_driver(
         if findings:
             raise RuntimeError(f"Gate '{gid}' SARIF report failed:\n" + "\n".join(findings[:10]))
     elif fmt == "metrics_json":
-        data = json.loads(path.read_text(encoding="utf-8"))
-        max_metrics = gate.get("max_metrics", {})
-        min_metrics = gate.get("min_metrics", {})
-        checked = 0
-        for key, limit in max_metrics.items():
-            if key not in data or float(data[key]) > float(limit):
-                raise RuntimeError(f"Gate '{gid}' metric '{key}' breached max {limit}: got {data.get(key)}")
-            checked += 1
-        for key, limit in min_metrics.items():
-            if key not in data or float(data[key]) < float(limit):
-                raise RuntimeError(f"Gate '{gid}' metric '{key}' below min {limit}: got {data.get(key)}")
-            checked += 1
-        tests_run = checked
-        if tests_run < 1:
-            raise RuntimeError(f"Gate '{gid}' metrics_json checked zero thresholds")
+        tests_run = _validate_metrics_json_report(gid, path, gate)
     elif fmt == "audit_json":
-        data = json.loads(path.read_text(encoding="utf-8"))
-        min_checks = int(gate.get("min_checks", 1))
-        checks_passed = int(data.get("checks_passed", 0))
-        failures = int(data.get("failures", 0))
-        if (
-            not str(data.get("protocol", "")).strip()
-            or not str(data.get("auditor", "")).strip()
-            or str(data.get("status", "")) != "PASS"
-            or failures != 0
-            or checks_passed < min_checks
-        ):
-            raise RuntimeError(
-                f"Gate '{gid}' audit JSON invalid or failed (status={data.get('status')}, "
-                f"checks_passed={checks_passed}, failures={failures})"
-            )
-        tests_run = checks_passed
+        tests_run = _validate_audit_json_report(gid, path, gate)
     else:
         raise RuntimeError(f"Gate '{gid}' unsupported structured_report format: '{fmt}'")
-
     elapsed = round(time.monotonic() - start, 3)
     rss = _rss_to_si_kb(int(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss))
     return {
@@ -907,104 +975,110 @@ def _run_structured_report_driver(
     }
 
 
+def _run_cli_usability_probes(
+    config: VanguardConfig,
+    gate: dict[str, Any],
+    entry: pathlib.Path,
+    timeout_s: float,
+) -> tuple[int, float, int]:
+    """Run CLI usability probes for help text, British English, SI units, and errors.
+
+    @satisfies REQ-VG-011-04
+    """
+    gid = str(gate["id"])
+    help_proc, total_elapsed, peak_rss = _run_bounded(
+        [sys.executable, str(entry), "--help"], cwd=config.source_root, timeout_s=timeout_s
+    )
+    probes = 1
+    if help_proc.returncode != 0 or not help_proc.stdout.strip():
+        raise RuntimeError(f"Gate '{gid}' --help probe failed")
+    uk_exempt = {str(x).lower() for x in gate.get("british_english_allowlist", [])}
+    uk_issues = check_british_english(f"{entry.name} --help", help_proc.stdout, kind="prose", exempt_tokens=uk_exempt)
+    if uk_issues:
+        raise RuntimeError(f"Gate '{gid}' CLI help failed British English check:\n" + "\n".join(uk_issues[:10]))
+    si_exempt = {str(x).lower() for x in gate.get("si_units_allowlist", [])}
+    si_issues = check_metric_si_units(f"{entry.name} --help", help_proc.stdout, kind="prose", exempt_tokens=si_exempt)
+    if si_issues:
+        raise RuntimeError(f"Gate '{gid}' CLI help failed metric SI unit check:\n" + "\n".join(si_issues[:10]))
+    for subcmd in gate.get("subcommands", []):
+        sub_proc, elapsed, rss = _run_bounded(
+            [sys.executable, str(entry), str(subcmd), "--help"], cwd=config.source_root, timeout_s=timeout_s
+        )
+        total_elapsed += elapsed
+        peak_rss = max(peak_rss, rss)
+        probes += 1
+        if sub_proc.returncode != 0 or "usage:" not in sub_proc.stdout.lower():
+            raise RuntimeError(f"Gate '{gid}' subcommand '{subcmd} --help' lacked usage text")
+    bad_proc, elapsed, rss = _run_bounded(
+        [sys.executable, str(entry), "__invalid_subcommand__"], cwd=config.source_root, timeout_s=timeout_s
+    )
+    total_elapsed += elapsed
+    peak_rss = max(peak_rss, rss)
+    probes += 1
+    if bad_proc.returncode == 0 or "Traceback (most recent call last):" in bad_proc.stderr:
+        raise RuntimeError(f"Gate '{gid}' invalid-command probe failed usability check")
+    if not bad_proc.stderr.strip():
+        raise RuntimeError(f"Gate '{gid}' invalid-command probe emitted empty diagnostic")
+    return probes, total_elapsed, peak_rss
+
+
+def _run_cli_accessibility_probes(
+    config: VanguardConfig,
+    gate: dict[str, Any],
+    entry: pathlib.Path,
+    timeout_s: float,
+) -> tuple[int, float, int]:
+    """Run CLI accessibility probes for NO_COLOR plain-text and stream separation.
+
+    @satisfies REQ-VG-011-04
+    """
+    gid = str(gate["id"])
+    env = os.environ.copy()
+    env["NO_COLOR"] = "1"  # uk-compat
+    env["NO_COLOUR"] = "1"
+    help_proc, total_elapsed, peak_rss = _run_bounded(
+        [sys.executable, str(entry), "--help"], cwd=config.source_root, timeout_s=timeout_s, env=env
+    )
+    if help_proc.returncode != 0 or not help_proc.stdout.strip():
+        raise RuntimeError(f"Gate '{gid}' accessibility --help probe failed")
+    if help_proc.stderr.strip():
+        raise RuntimeError(f"Gate '{gid}' accessibility violation: --help wrote to stderr")
+    if _ANSI_RE.search(help_proc.stdout) or _BOX_DRAWING_RE.search(help_proc.stdout):
+        raise RuntimeError(f"Gate '{gid}' accessibility violation: ANSI or box-drawing output under NO_COLOR=1")  # uk-compat
+    err_proc, elapsed, rss = _run_bounded(
+        [sys.executable, str(entry), "__invalid_subcommand__"], cwd=config.source_root, timeout_s=timeout_s, env=env
+    )
+    total_elapsed += elapsed
+    peak_rss = max(peak_rss, rss)
+    if err_proc.returncode == 0 or not err_proc.stderr.strip():
+        raise RuntimeError(f"Gate '{gid}' accessibility error probe failed stream check")
+    if _ANSI_RE.search(err_proc.stderr) or _BOX_DRAWING_RE.search(err_proc.stderr):
+        raise RuntimeError(f"Gate '{gid}' accessibility violation: ANSI or box-drawing output in stderr")
+    return 2, total_elapsed, peak_rss
+
+
 def _run_cli_ux_a11y_driver(
     config: VanguardConfig,
     gate: dict[str, Any],
-    timeout_s: float,
+    build_dir: pathlib.Path | None = None,
+    timeout_s: float = 60.0,
 ) -> dict[str, Any]:
     """Verify CLI usability ergonomics or plain-text accessibility guarantees.
 
     @satisfies REQ-VG-011-03
     """
+    del build_dir
     gid = str(gate["id"])
     mode = str(gate.get("mode", "usability"))
     entry = config.source_root / str(gate.get("entrypoint", "vanguard.py"))
     if not entry.is_file():
         raise RuntimeError(f"Gate '{gid}' missing CLI entrypoint: {entry}")
-    probes = 0
-    total_elapsed = 0.0
-    peak_rss = 0
-
     if mode == "usability":
-        help_proc, elapsed, rss = _run_bounded(
-            [sys.executable, str(entry), "--help"], cwd=config.source_root, timeout_s=timeout_s
-        )
-        total_elapsed += elapsed
-        peak_rss = max(peak_rss, rss)
-        probes += 1
-        if help_proc.returncode != 0 or not help_proc.stdout.strip():
-            raise RuntimeError(f"Gate '{gid}' --help probe failed")
-        uk_exempt = {str(x).lower() for x in gate.get("british_english_allowlist", [])}
-        uk_issues = check_british_english(
-            f"{entry.name} --help", help_proc.stdout, kind="prose", exempt_tokens=uk_exempt
-        )
-        if uk_issues:
-            raise RuntimeError(f"Gate '{gid}' CLI help failed British English check:\n" + "\n".join(uk_issues[:10]))
-        si_exempt = {str(x).lower() for x in gate.get("si_units_allowlist", [])}
-        si_issues = check_metric_si_units(
-            f"{entry.name} --help", help_proc.stdout, kind="prose", exempt_tokens=si_exempt
-        )
-        if si_issues:
-            raise RuntimeError(f"Gate '{gid}' CLI help failed metric SI unit check:\n" + "\n".join(si_issues[:10]))
-
-        for subcmd in gate.get("subcommands", []):
-            sub_proc, elapsed, rss = _run_bounded(
-                [sys.executable, str(entry), str(subcmd), "--help"],
-                cwd=config.source_root,
-                timeout_s=timeout_s,
-            )
-            total_elapsed += elapsed
-            peak_rss = max(peak_rss, rss)
-            probes += 1
-            if sub_proc.returncode != 0 or "usage:" not in sub_proc.stdout.lower():
-                raise RuntimeError(f"Gate '{gid}' subcommand '{subcmd} --help' lacked usage text")
-
-        bad_proc, elapsed, rss = _run_bounded(
-            [sys.executable, str(entry), "__invalid_subcommand__"],
-            cwd=config.source_root,
-            timeout_s=timeout_s,
-        )
-        total_elapsed += elapsed
-        peak_rss = max(peak_rss, rss)
-        probes += 1
-        if bad_proc.returncode == 0 or "Traceback (most recent call last):" in bad_proc.stderr:
-            raise RuntimeError(f"Gate '{gid}' invalid-command probe failed usability check")
-        if not bad_proc.stderr.strip():
-            raise RuntimeError(f"Gate '{gid}' invalid-command probe emitted empty diagnostic")
-
+        probes, total_elapsed, peak_rss = _run_cli_usability_probes(config, gate, entry, timeout_s)
     elif mode == "accessibility":
-        env = os.environ.copy()
-        env["NO_COLOR"] = "1"  # uk-compat
-        env["NO_COLOUR"] = "1"
-        help_proc, elapsed, rss = _run_bounded(
-            [sys.executable, str(entry), "--help"], cwd=config.source_root, timeout_s=timeout_s, env=env
-        )
-        total_elapsed += elapsed
-        peak_rss = max(peak_rss, rss)
-        probes += 1
-        if help_proc.returncode != 0 or not help_proc.stdout.strip():
-            raise RuntimeError(f"Gate '{gid}' accessibility --help probe failed")
-        if help_proc.stderr.strip():
-            raise RuntimeError(f"Gate '{gid}' accessibility violation: --help wrote to stderr")
-        if _ANSI_RE.search(help_proc.stdout) or _BOX_DRAWING_RE.search(help_proc.stdout):
-            raise RuntimeError(f"Gate '{gid}' accessibility violation: ANSI or box-drawing output under NO_COLOR=1")  # uk-compat
-
-        err_proc, elapsed, rss = _run_bounded(
-            [sys.executable, str(entry), "__invalid_subcommand__"],
-            cwd=config.source_root,
-            timeout_s=timeout_s,
-            env=env,
-        )
-        total_elapsed += elapsed
-        peak_rss = max(peak_rss, rss)
-        probes += 1
-        if err_proc.returncode == 0 or not err_proc.stderr.strip():
-            raise RuntimeError(f"Gate '{gid}' accessibility error probe failed stream check")
-        if _ANSI_RE.search(err_proc.stderr) or _BOX_DRAWING_RE.search(err_proc.stderr):
-            raise RuntimeError(f"Gate '{gid}' accessibility violation: ANSI or box-drawing output in stderr")
+        probes, total_elapsed, peak_rss = _run_cli_accessibility_probes(config, gate, entry, timeout_s)
     else:
         raise RuntimeError(f"Gate '{gid}' unsupported cli_ux_a11y mode: '{mode}'")
-
     _validate_gate_budgets(gate, round(total_elapsed, 3), peak_rss)
     return {
         "id": gid,
@@ -1018,6 +1092,52 @@ def _run_cli_ux_a11y_driver(
     }
 
 
+_DRIVER_DISPATCH: dict[
+    str,
+    Callable[[VanguardConfig, dict[str, Any], pathlib.Path | None, float], dict[str, Any]],
+] = {
+    "command": _run_command_driver,
+    "ctest": _run_ctest_driver,
+    "cpp_coverage": _run_cpp_coverage_driver,
+    "cpp_sanitisers": _run_cpp_sanitisers_driver,
+    "cpp_sanitizers": _run_cpp_sanitisers_driver,  # uk-compat
+    "python_unittest": _run_python_unittest_driver,
+    "python_coverage": _run_python_coverage_driver,
+    "python_fuzz": _run_python_fuzz_driver,
+    "static_security": _run_static_security_driver,
+    "structured_report": _run_structured_report_driver,
+    "cli_ux_a11y": _run_cli_ux_a11y_driver,
+}
+
+
+def _parse_testing_waivers(raw_waivers: list[dict[str, Any]]) -> tuple[list[dict[str, str]], set[str]]:
+    """Validate and normalise explicit testing-category waivers.
+
+    @satisfies REQ-VG-011-01
+    """
+    waivers: list[dict[str, str]] = []
+    waived_cats: set[str] = set()
+    for waiver in raw_waivers:
+        cat = str(waiver.get("category", "")).strip()
+        rationale = str(waiver.get("rationale", "")).strip()
+        if cat not in CANONICAL_TEST_CATEGORIES:
+            raise RuntimeError(f"Waiver uses unknown testing category: '{cat}'")
+        if not rationale:
+            raise RuntimeError(f"Waiver for '{cat}' is missing required non-empty rationale")
+        if cat in waived_cats:
+            raise RuntimeError(f"Duplicate waiver for testing category: '{cat}'")
+        waived_cats.add(cat)
+        waivers.append(
+            {
+                "category": cat,
+                "rationale": rationale,
+                "scope": str(waiver.get("scope", "project")),
+                "approved_by": str(waiver.get("approved_by", "")),
+            }
+        )
+    return waivers, waived_cats
+
+
 def resolve_test_matrix_plan(config: VanguardConfig) -> tuple[str, list[dict[str, Any]], list[dict[str, str]]]:
     """Validate [testing] profile, gates, and waivers against the 11-discipline taxonomy.
 
@@ -1029,8 +1149,6 @@ def resolve_test_matrix_plan(config: VanguardConfig) -> tuple[str, list[dict[str
         raise RuntimeError(f"Unknown [testing] profile: '{profile}'")
     require_explicit = bool(cfg.get("require_explicit_waivers", True))
     gates = list(cfg.get("gates", []))
-    raw_waivers = list(cfg.get("waivers", []))
-
     seen_ids: set[str] = set()
     covered_cats: set[str] = set()
     for gate in gates:
@@ -1045,28 +1163,7 @@ def resolve_test_matrix_plan(config: VanguardConfig) -> tuple[str, list[dict[str
             raise RuntimeError(f"Gate '{gid}' is missing driver")
         seen_ids.add(gid)
         covered_cats.add(cat)
-
-    waivers: list[dict[str, str]] = []
-    waived_cats: set[str] = set()
-    for w in raw_waivers:
-        cat = str(w.get("category", "")).strip()
-        rationale = str(w.get("rationale", "")).strip()
-        if cat not in CANONICAL_TEST_CATEGORIES:
-            raise RuntimeError(f"Waiver uses unknown testing category: '{cat}'")
-        if not rationale:
-            raise RuntimeError(f"Waiver for '{cat}' is missing required non-empty rationale")
-        if cat in waived_cats:
-            raise RuntimeError(f"Duplicate waiver for testing category: '{cat}'")
-        waived_cats.add(cat)
-        waivers.append(
-            {
-                "category": cat,
-                "rationale": rationale,
-                "scope": str(w.get("scope", "project")),
-                "approved_by": str(w.get("approved_by", "")),
-            }
-        )
-
+    waivers, waived_cats = _parse_testing_waivers(list(cfg.get("waivers", [])))
     expected = CANONICAL_TEST_CATEGORIES if require_explicit else PROFILE_REQUIRED_CATEGORIES[profile]
     missing = [cat for cat in expected if cat not in covered_cats and cat not in waived_cats]
     if missing:
@@ -1086,38 +1183,18 @@ def run_test_matrix(config: VanguardConfig, build_dir: pathlib.Path | None = Non
         config.testing.get("default_timeout_s", config.testing.get("default_timeout_sec", 60.0))  # si-compat
     )
     results: list[dict[str, Any]] = []
-
     for gate in gates:
         driver = str(gate["driver"])
         timeout_s = float(gate.get("timeout_s", gate.get("timeout_sec", default_timeout)))  # si-compat
-        if driver == "command":
-            res = _run_command_driver(config, gate, build_dir, timeout_s)
-        elif driver == "ctest":
-            res = _run_ctest_driver(config, gate, build_dir, timeout_s)
-        elif driver == "cpp_coverage":
-            res = _run_cpp_coverage_driver(config, gate, build_dir, timeout_s)
-        elif driver in ("cpp_sanitisers", "cpp_sanitizers"):  # uk-compat
-            res = _run_cpp_sanitisers_driver(config, gate, build_dir, timeout_s)
-        elif driver == "python_unittest":
-            res = _run_python_unittest_driver(config, gate, timeout_s)
-        elif driver == "python_coverage":
-            res = _run_python_coverage_driver(config, gate, build_dir, timeout_s)
-        elif driver == "python_fuzz":
-            res = _run_python_fuzz_driver(config, gate, timeout_s)
-        elif driver == "static_security":
-            res = _run_static_security_driver(config, gate)
-        elif driver == "structured_report":
-            res = _run_structured_report_driver(config, gate)
-        elif driver == "cli_ux_a11y":
-            res = _run_cli_ux_a11y_driver(config, gate, timeout_s)
-        else:
+        handler = _DRIVER_DISPATCH.get(driver)
+        if handler is None:
             raise RuntimeError(f"Gate '{gate['id']}' uses unsupported driver: '{driver}'")
+        res = handler(config, gate, build_dir, timeout_s)
         print(
             f"[PASS] TEST [{res['category']}] {res['id']} "
             f"({res['tests_run']} checks, {res['seconds']} s, {res['max_rss_kb']} kB RSS)"
         )
         results.append(res)
-
     categories_passed = sorted({r["category"] for r in results if r["status"] == "PASS" and r["tests_run"] > 0})
     report: dict[str, Any] = {
         "status": "PASS",
@@ -1140,6 +1217,41 @@ def run_test_matrix(config: VanguardConfig, build_dir: pathlib.Path | None = Non
     return report
 
 
+def _check_requirement_test_closure(
+    row: dict[str, Any],
+    gates_by_id: dict[str, dict[str, Any]],
+    cats_passed: set[str],
+    errors: list[str],
+) -> None:
+    """Validate declared test categories and targets for one traced requirement row.
+
+    @satisfies REQ-VG-011-01
+    """
+    rid = row["id"]
+    req_cats = list(row.get("test_categories", []))
+    req_targets = list(row.get("test_targets", []))
+    for cat in req_cats:
+        if cat not in cats_passed:
+            errors.append(f"{rid}: test category '{cat}' has no executed passing gate")
+    target_cats: set[str] = set()
+    for target in req_targets:
+        gate = gates_by_id.get(target)
+        if gate is None:
+            errors.append(f"{rid}: test target '{target}' did not execute with >0 checks")
+            continue
+        target_cats.add(str(gate["category"]))
+        if req_cats and str(gate["category"]) not in req_cats:
+            errors.append(
+                f"{rid}: test target '{target}' has category '{gate['category']}' not listed in testCategories"
+            )
+    if req_cats and req_targets:
+        for cat in req_cats:
+            if cat not in target_cats:
+                errors.append(
+                    f"{rid}: test category '{cat}' is not covered by any declared testTarget in {req_targets}"
+                )
+
+
 def verify_executed_test_closure(trace_rows: list[dict[str, Any]], matrix_report: dict[str, Any]) -> None:
     """Verify every requirement's declared test categories and targets executed with >0 checks.
 
@@ -1150,35 +1262,10 @@ def verify_executed_test_closure(trace_rows: list[dict[str, Any]], matrix_report
         for g in matrix_report.get("gates", [])
         if g.get("status") == "PASS" and int(g.get("tests_run", 0)) > 0
     }
-    cats_passed = {
-        str(g["category"])
-        for g in gates_by_id.values()
-    }
+    cats_passed = {str(g["category"]) for g in gates_by_id.values()}
     errors: list[str] = []
     for row in trace_rows:
-        rid = row["id"]
-        req_cats = list(row.get("test_categories", []))
-        req_targets = list(row.get("test_targets", []))
-        for cat in req_cats:
-            if cat not in cats_passed:
-                errors.append(f"{rid}: test category '{cat}' has no executed passing gate")
-        target_cats: set[str] = set()
-        for target in req_targets:
-            gate = gates_by_id.get(target)
-            if gate is None:
-                errors.append(f"{rid}: test target '{target}' did not execute with >0 checks")
-            else:
-                target_cats.add(str(gate["category"]))
-                if req_cats and str(gate["category"]) not in req_cats:
-                    errors.append(
-                        f"{rid}: test target '{target}' has category '{gate['category']}' not listed in testCategories"
-                    )
-        if req_cats and req_targets:
-            for cat in req_cats:
-                if cat not in target_cats:
-                    errors.append(
-                        f"{rid}: test category '{cat}' is not covered by any declared testTarget in {req_targets}"
-                    )
+        _check_requirement_test_closure(row, gates_by_id, cats_passed, errors)
     if errors:
         for err in errors:
             print(f"[FAIL] {err}", file=sys.stderr)

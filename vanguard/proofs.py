@@ -47,7 +47,7 @@ def _collect_files(
     globs: list[str],
     suffix: str,
 ) -> list[pathlib.Path]:
-    """Implement _collect_files.
+    """Collect sorted unique proof files matching configured directories and globs.
 
     @satisfies REQ-VG-005-01
     """
@@ -101,6 +101,169 @@ def _run_proof_cmd(
         raise RuntimeError(f"{label} timed out after {timeout_s} s") from exc
 
 
+def _parse_smt_evidence(stdout: str, rel: str) -> dict[str, Any]:
+    """Parse and validate scoped Z3 SMT evidence JSON emitted by check_obligation.
+
+    @satisfies REQ-VG-005-03
+    """
+    try:
+        evidence = json.loads(stdout)
+    except ValueError as exc:
+        raise RuntimeError(f"Missing SMT evidence for {rel}") from exc
+    expected = {"counterexample": "unsat", "witness": "sat", "mutant": "sat"}
+    if not isinstance(evidence, dict) or not isinstance(evidence.get("smt2"), dict):
+        raise RuntimeError(f"Incomplete SMT evidence for {rel}")
+    for key, outcome in expected.items():
+        if evidence.get(key) != outcome or not evidence["smt2"].get(key):
+            raise RuntimeError(f"Incomplete SMT evidence for {rel}")
+    return evidence
+
+
+def _build_tlc_command(
+    java_path: pathlib.Path,
+    jar_path: pathlib.Path,
+    spec: pathlib.Path,
+    tmpdir: str,
+    max_heap: str,
+) -> list[str]:
+    """Build the Java command line for executing TLC on one TLA+ specification.
+
+    @satisfies REQ-VG-005-03
+    """
+    cfg = spec.with_suffix(".cfg")
+    cmd = [str(java_path)]
+    if max_heap:
+        cmd.append(f"-Xmx{max_heap}")
+    cmd.extend([
+        "-XX:+UseParallelGC",
+        "-cp",
+        str(jar_path),
+        "tlc2.TLC",
+        "-workers",
+        "1",
+        "-cleanup",
+        "-metadir",
+        tmpdir,
+        "-config",
+        str(cfg),
+        str(spec),
+    ])
+    return cmd
+
+
+def _parse_bmc_directives(
+    harness: pathlib.Path,
+    source_root: pathlib.Path,
+) -> tuple[bool, list[str], list[str]]:
+    """Parse inline @esbmc-* directives from the header comments of a BMC harness.
+
+    @satisfies REQ-VG-005-03
+    """
+    head_lines = harness.read_text(encoding="utf-8").splitlines()[:8]
+    use_irep2_adjust = not any("@esbmc-no-irep2-adjust" in line for line in head_lines)
+    extra_flags: list[str] = []
+    extra_sources: list[str] = []
+    for line in head_lines:
+        if "@esbmc-extra-flags:" in line:
+            raw_flags = line.split("@esbmc-extra-flags:", 1)[1].strip()
+            if raw_flags:
+                extra_flags.extend(raw_flags.split())
+        if "@esbmc-sources:" in line:
+            raw_sources = line.split("@esbmc-sources:", 1)[1].strip()
+            if raw_sources:
+                extra_sources.extend(str(source_root / s) for s in raw_sources.split())
+    return use_irep2_adjust, extra_flags, extra_sources
+
+
+def _build_bmc_base_cmd(
+    esbmc_bin: pathlib.Path,
+    harness: pathlib.Path,
+    config: VanguardConfig,
+    max_mem_mb: int,
+    timeout_int: int,
+) -> tuple[list[str], list[str]]:
+    """Construct the base ESBMC command line and extra source paths for one harness.
+
+    @satisfies REQ-VG-005-03
+    """
+    source_root = config.source_root
+    proofs_cfg = config.proofs
+    base_includes = list(proofs_cfg.get("bmc_include_dirs", ["include"]))
+    cpp_std = str(proofs_cfg.get("bmc_cpp_std", "c++23"))
+    use_irep2_adjust, extra_flags, extra_sources = _parse_bmc_directives(harness, source_root)
+
+    include_flags = [f"-I{source_root / inc}" for inc in base_includes]
+    if len(harness.parts) >= 4 and harness.parent.name == "bmc" and harness.parent.parent.name == "verification":
+        comp_root = harness.parent.parent.parent
+        if comp_root != source_root:
+            comp_inc = comp_root / "include"
+            if comp_inc.is_dir():
+                include_flags.append(f"-I{comp_inc}")
+            include_flags.append(f"-I{comp_root}")
+
+    limit_flags: list[str] = []
+    if max_mem_mb > 0 and not any(f.split("=", 1)[0] == "--memlimit" for f in extra_flags):
+        limit_flags.extend(["--memlimit", f"{max_mem_mb}m"])  # si-compat
+    if timeout_int > 0 and not any(f.split("=", 1)[0] == "--timeout" for f in extra_flags):
+        limit_flags.extend(["--timeout", f"{timeout_int}s"])  # si-compat
+
+    base_cmd = [str(esbmc_bin), "--z3"]
+    if use_irep2_adjust:
+        base_cmd.append("--clang-cpp-irep2-adjust-only")
+    base_cmd.extend(["--std", cpp_std, *include_flags, *limit_flags, *extra_flags])
+    return base_cmd, extra_sources
+
+
+def _run_single_bmc_harness(
+    harness: pathlib.Path,
+    esbmc_bin: pathlib.Path,
+    config: VanguardConfig,
+    bmc_timeout_s: float,
+    max_mem_mb: int,
+) -> dict[str, Any]:
+    """Execute one ESBMC harness followed by its mandatory vacuity probe.
+
+    @satisfies REQ-VG-005-03
+    """
+    rel = str(harness.relative_to(config.source_root))
+    outer_timeout_s = bmc_timeout_s + 15.0 if bmc_timeout_s > 0 else 0.0
+    vacuity_macro = str(config.proofs.get("vacuity_macro", "BMC_VACUITY_PROBE"))
+    base_cmd, extra_sources = _build_bmc_base_cmd(esbmc_bin, harness, config, max_mem_mb, int(bmc_timeout_s))
+
+    start = time.monotonic()
+    normal_proc = _run_proof_cmd(
+        [*base_cmd, str(harness), *extra_sources],
+        f"BMC proof {rel}",
+        outer_timeout_s,
+        max_mem_mb=max_mem_mb,
+    )
+    normal_out = normal_proc.stdout + "\n" + normal_proc.stderr
+    if normal_proc.returncode != 0 or "VERIFICATION SUCCESSFUL" not in normal_out:
+        sys.stderr.write(normal_out)
+        if max_mem_mb > 0 and (
+            "Out of memory" in normal_out or "std::bad_alloc" in normal_out or normal_proc.returncode < 0
+        ):
+            raise RuntimeError(
+                f"BMC proof exceeded memory limit ({max_mem_mb} MB; check loop --unwind bounds): {rel}"
+            )
+        raise RuntimeError(f"BMC proof failed: {rel}")
+
+    vac_proc = _run_proof_cmd(
+        [*base_cmd, f"-D{vacuity_macro}", str(harness), *extra_sources],
+        f"BMC vacuity probe {rel}",
+        outer_timeout_s,
+        max_mem_mb=max_mem_mb,
+    )
+    vac_out = vac_proc.stdout + "\n" + vac_proc.stderr
+    if vac_proc.returncode == 0 or "VERIFICATION FAILED" not in vac_out:
+        sys.stderr.write(vac_out)
+        raise RuntimeError(f"BMC vacuity check FAILED (harness may be vacuous): {rel}")
+
+    elapsed = round(time.monotonic() - start, 3)
+    print(f"[PASS] BMC {rel} + vacuity probe ({elapsed} s)")
+    return {"file": rel, "seconds": elapsed, "status": "PASS", "vacuity_probe": "FAILED_AS_EXPECTED"}
+
+
 def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[str, Any]]:
     """Run all configured Z3 SMT proof scripts.
 
@@ -138,22 +301,7 @@ def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
             if max_mem_mb > 0 and ("MemoryError" in combined or proc.returncode < 0):
                 raise RuntimeError(f"SMT proof exceeded memory limit ({max_mem_mb} MB): {rel}")
             raise RuntimeError(f"SMT proof failed: {rel}")
-        evidence = {}
-        if scoped:
-            try:
-                evidence = json.loads(proc.stdout)
-            except ValueError as exc:
-                raise RuntimeError(f"Missing SMT evidence for {rel}") from exc
-            expected = {"counterexample": "unsat", "witness": "sat", "mutant": "sat"}
-            if (
-                not isinstance(evidence, dict)
-                or not isinstance(evidence.get("smt2"), dict)
-                or any(
-                    evidence.get(key) != outcome or not evidence["smt2"].get(key)
-                    for key, outcome in expected.items()
-                )
-            ):
-                raise RuntimeError(f"Incomplete SMT evidence for {rel}")
+        evidence = _parse_smt_evidence(proc.stdout, rel) if scoped else {}
         print(f"[PASS] SMT {rel} ({elapsed} s)")
         results.append({**evidence, "file": rel, "seconds": elapsed, "status": "PASS"})
     return results
@@ -182,29 +330,12 @@ def run_tla_checks(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
     jar_path = resolve_tool_path(config.source_root, tools["tlc"]["jar"])
     results: list[dict[str, Any]] = []
     for spec in specs:
-        cfg = spec.with_suffix(".cfg")
-        if not cfg.exists():
+        if not spec.with_suffix(".cfg").exists():
             continue
         rel = str(spec.relative_to(config.source_root))
         start = time.monotonic()
         with tempfile.TemporaryDirectory(prefix="vanguard-tlc-") as tmpdir:
-            cmd = [str(java_path)]
-            if max_heap:
-                cmd.append(f"-Xmx{max_heap}")
-            cmd.extend([
-                "-XX:+UseParallelGC",
-                "-cp",
-                str(jar_path),
-                "tlc2.TLC",
-                "-workers",
-                "1",
-                "-cleanup",
-                "-metadir",
-                tmpdir,
-                "-config",
-                str(cfg),
-                str(spec),
-            ])
+            cmd = _build_tlc_command(java_path, jar_path, spec, tmpdir, max_heap)
             # OpenJDK reserves multi-GB virtual address space; cap heap with -Xmx instead of RLIMIT_AS.
             proc = _run_proof_cmd(cmd, f"TLA+ model check {rel}", timeout_s, max_mem_mb=0, cwd=tmpdir)
         elapsed = round(time.monotonic() - start, 3)
@@ -222,15 +353,12 @@ def run_bmc_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
 
     @satisfies REQ-VG-005-01
     """
-    source_root = config.source_root
     proofs_cfg = config.proofs
     default_timeout_s = float(proofs_cfg.get("timeout_s", proofs_cfg.get("timeout_sec", DEFAULT_PROOF_TIMEOUT_S)))  # si-compat
     bmc_timeout_s = float(proofs_cfg.get("bmc_timeout_s", proofs_cfg.get("bmc_timeout_sec", default_timeout_s)))  # si-compat
     max_mem_mb = int(proofs_cfg.get("bmc_max_mem_mb", DEFAULT_BMC_MAX_MEM_MB))
-    timeout_int = int(bmc_timeout_s)
-    outer_timeout_s = bmc_timeout_s + 15.0 if bmc_timeout_s > 0 else 0.0
     harnesses = _collect_files(
-        source_root,
+        config.source_root,
         list(proofs_cfg.get("bmc_dirs", [])),
         list(proofs_cfg.get("bmc_globs", [])),
         ".cpp",
@@ -239,86 +367,11 @@ def run_bmc_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
         if proofs_cfg.get("bmc_dirs"):
             raise RuntimeError(f"No BMC harnesses found in {proofs_cfg.get('bmc_dirs')}")
         return []
-    esbmc_bin = resolve_tool_path(source_root, tools["esbmc"]["executable"])
-    vacuity_macro = str(proofs_cfg.get("vacuity_macro", "BMC_VACUITY_PROBE"))
-    base_includes = list(proofs_cfg.get("bmc_include_dirs", ["include"]))
-    cpp_std = str(proofs_cfg.get("bmc_cpp_std", "c++23"))
-
-    results: list[dict[str, Any]] = []
-    for harness in harnesses:
-        rel = str(harness.relative_to(source_root))
-        head_lines = harness.read_text(encoding="utf-8").splitlines()[:8]
-        use_irep2_adjust = not any("@esbmc-no-irep2-adjust" in line for line in head_lines)
-        extra_flags: list[str] = []
-        extra_sources: list[str] = []
-        for line in head_lines:
-            if "@esbmc-extra-flags:" in line:
-                raw_flags = line.split("@esbmc-extra-flags:", 1)[1].strip()
-                if raw_flags:
-                    extra_flags.extend(raw_flags.split())
-            if "@esbmc-sources:" in line:
-                raw_sources = line.split("@esbmc-sources:", 1)[1].strip()
-                if raw_sources:
-                    extra_sources.extend(str(source_root / s) for s in raw_sources.split())
-
-        include_flags = [f"-I{source_root / inc}" for inc in base_includes]
-        if len(harness.parts) >= 4 and harness.parent.name == "bmc" and harness.parent.parent.name == "verification":
-            comp_root = harness.parent.parent.parent
-            if comp_root != source_root:
-                comp_inc = comp_root / "include"
-                if comp_inc.is_dir():
-                    include_flags.append(f"-I{comp_inc}")
-                include_flags.append(f"-I{comp_root}")
-
-        limit_flags: list[str] = []
-        if max_mem_mb > 0 and not any(f == "--memlimit" or f.startswith("--memlimit=") for f in extra_flags):
-            limit_flags.extend(["--memlimit", f"{max_mem_mb}m"])  # si-compat
-        if timeout_int > 0 and not any(f == "--timeout" or f.startswith("--timeout=") for f in extra_flags):
-            limit_flags.extend(["--timeout", f"{timeout_int}s"])  # si-compat
-
-        base_cmd = [str(esbmc_bin), "--z3"]
-        if use_irep2_adjust:
-            base_cmd.append("--clang-cpp-irep2-adjust-only")
-        base_cmd.extend(["--std", cpp_std, *include_flags, *limit_flags, *extra_flags])
-
-        start = time.monotonic()
-        normal_proc = _run_proof_cmd(
-            [*base_cmd, str(harness), *extra_sources],
-            f"BMC proof {rel}",
-            outer_timeout_s,
-            max_mem_mb=max_mem_mb,
-        )
-        normal_out = normal_proc.stdout + "\n" + normal_proc.stderr
-        if normal_proc.returncode != 0 or "VERIFICATION SUCCESSFUL" not in normal_out:
-            sys.stderr.write(normal_out)
-            if (
-                max_mem_mb > 0
-                and (
-                    "Out of memory" in normal_out
-                    or "std::bad_alloc" in normal_out
-                    or normal_proc.returncode < 0
-                )
-            ):
-                raise RuntimeError(
-                    f"BMC proof exceeded memory limit ({max_mem_mb} MB; check loop --unwind bounds): {rel}"
-                )
-            raise RuntimeError(f"BMC proof failed: {rel}")
-
-        vac_proc = _run_proof_cmd(
-            [*base_cmd, f"-D{vacuity_macro}", str(harness), *extra_sources],
-            f"BMC vacuity probe {rel}",
-            outer_timeout_s,
-            max_mem_mb=max_mem_mb,
-        )
-        vac_out = vac_proc.stdout + "\n" + vac_proc.stderr
-        if vac_proc.returncode == 0 or "VERIFICATION FAILED" not in vac_out:
-            sys.stderr.write(vac_out)
-            raise RuntimeError(f"BMC vacuity check FAILED (harness may be vacuous): {rel}")
-
-        elapsed = round(time.monotonic() - start, 3)
-        print(f"[PASS] BMC {rel} + vacuity probe ({elapsed} s)")
-        results.append({"file": rel, "seconds": elapsed, "status": "PASS", "vacuity_probe": "FAILED_AS_EXPECTED"})
-    return results
+    esbmc_bin = resolve_tool_path(config.source_root, tools["esbmc"]["executable"])
+    return [
+        _run_single_bmc_harness(harness, esbmc_bin, config, bmc_timeout_s, max_mem_mb)
+        for harness in harnesses
+    ]
 
 
 def verify_executed_proofs(trace_rows: list[dict[str, Any]], executed_files: set[str]) -> None:

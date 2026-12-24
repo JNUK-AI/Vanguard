@@ -12,7 +12,7 @@ from typing import Any
 from .abi import verify_abi_refinement
 from .code_standards import run_code_standards_check
 from .commit_report import run_commit_report_check, scaffold_commit_report
-from .config import load_config
+from .config import VanguardConfig, load_config
 from .coverage_check import run_coverage_check
 from .dag_check import run_dag_check
 from .doxygen_check import run_doxygen_check
@@ -28,14 +28,71 @@ from .toolchain import verify_toolchain_lock
 from .traceability import (
     audit_requirements_and_traceability,
     audit_zero_orphan_code,
-    trace_gtest,
     print_traceability_summary,
+    trace_gtest,
     write_traceability_markdown,
 )
 
 
+def _run_post_trace_hooks(
+    hook_mod: Any,
+    source_root: pathlib.Path,
+    trace_rows: list[dict[str, Any]],
+    orphan_audit: dict[str, Any],
+) -> dict[str, Any]:
+    """Execute optional downstream post-traceability and extra SysML hook audits.
+
+    @satisfies REQ-VG-006-01
+    """
+    extra_report: dict[str, Any] = {}
+    if hook_mod is None:
+        return extra_report
+    if hasattr(hook_mod, "post_traceability_audit"):
+        hook_mod.post_traceability_audit(source_root, trace_rows, orphan_audit)
+    if hasattr(hook_mod, "extra_sysml_audits"):
+        extra = hook_mod.extra_sysml_audits(source_root, trace_rows, orphan_audit)
+        if isinstance(extra, dict):
+            extra_report.update(extra)
+    return extra_report
+
+
+def _run_sysml_proofs_and_gates(
+    config: VanguardConfig,
+    tools: dict[str, Any],
+    trace_rows: list[dict[str, Any]],
+    build_dir: pathlib.Path | None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], dict[str, Any] | None]:
+    """Execute SMT, TLA+, BMC proofs and optional verification gates for sysml-verify.
+
+    @satisfies REQ-VG-006-01
+    """
+    smt_results = run_smt_proofs(config, tools)
+    if config.proofs.get("per_requirement", False):
+        check_smt_coverage(trace_rows, smt_results)
+    tla_results = run_tla_checks(config, tools)
+    bmc_results = run_bmc_proofs(config, tools)
+
+    executed_files = {r["file"] for r in (*smt_results, *tla_results, *bmc_results)}
+    verify_executed_proofs(trace_rows, executed_files)
+
+    test_matrix_report: dict[str, Any] | None = None
+    if config.testing or any(r.get("test_categories") or r.get("test_targets") for r in trace_rows):
+        test_matrix_report = run_test_matrix(config, build_dir)
+        verify_executed_test_closure(trace_rows, test_matrix_report)
+
+    if bool(config.code_standards.get("enforce_in_sysml_verify", False)):
+        if run_code_standards_check(config, build_dir) != 0:
+            raise RuntimeError("Clean Code and MISRA C++:2023 gate failed")
+
+    if bool(config.commit_report.get("enforce_in_sysml_verify", False)):
+        if run_commit_report_check(config, rev="HEAD") != 0:
+            raise RuntimeError("Commit engineering report gate failed for HEAD")
+
+    return smt_results, tla_results, bmc_results, test_matrix_report
+
+
 def _cmd_sysml_verify(args: argparse.Namespace) -> int:
-    """Implement _cmd_sysml_verify.
+    """Run the full SysML v2 formal verification and traceability pipeline.
 
     @satisfies REQ-VG-006-01
     """
@@ -56,40 +113,11 @@ def _cmd_sysml_verify(args: argparse.Namespace) -> int:
             hook_mod.extra_abi_checks(config.source_root, abi_counts)
         requirements, trace_rows = audit_requirements_and_traceability(config, sysml_files)
         orphan_audit = audit_zero_orphan_code(config, trace_rows, doxygen_xml)
-
-        extra_report: dict[str, Any] = {}
-        if hook_mod is not None:
-            if hasattr(hook_mod, "post_traceability_audit"):
-                hook_mod.post_traceability_audit(config.source_root, trace_rows, orphan_audit)
-            if hasattr(hook_mod, "extra_sysml_audits"):
-                extra = hook_mod.extra_sysml_audits(config.source_root, trace_rows, orphan_audit)
-                if isinstance(extra, dict):
-                    extra_report.update(extra)
-
-        smt_results = run_smt_proofs(config, tools)
-        if config.proofs.get("per_requirement", False):
-            check_smt_coverage(trace_rows, smt_results)
-        tla_results = run_tla_checks(config, tools)
-        bmc_results = run_bmc_proofs(config, tools)
-
-        executed_files = {r["file"] for r in (*smt_results, *tla_results, *bmc_results)}
-        verify_executed_proofs(trace_rows, executed_files)
-
-        test_matrix_report: dict[str, Any] | None = None
-        if config.testing or any(r.get("test_categories") or r.get("test_targets") for r in trace_rows):
-            test_matrix_report = run_test_matrix(config, build_dir)
-            verify_executed_test_closure(trace_rows, test_matrix_report)
-
-        if bool(config.code_standards.get("enforce_in_sysml_verify", False)):
-            if run_code_standards_check(config, build_dir) != 0:
-                raise RuntimeError("Clean Code and MISRA C++:2023 gate failed")
-
-        if bool(config.commit_report.get("enforce_in_sysml_verify", False)):
-            if run_commit_report_check(config, rev="HEAD") != 0:
-                raise RuntimeError("Commit engineering report gate failed for HEAD")
-
+        extra_report = _run_post_trace_hooks(hook_mod, config.source_root, trace_rows, orphan_audit)
+        smt_results, tla_results, bmc_results, test_matrix_report = _run_sysml_proofs_and_gates(
+            config, tools, trace_rows, build_dir
+        )
         counts = print_traceability_summary(trace_rows)
-
         report: dict[str, Any] = {
             "status": "PASS",
             "sysml_files": [str(p.relative_to(config.source_root)) for p in sysml_files],
@@ -108,13 +136,10 @@ def _cmd_sysml_verify(args: argparse.Namespace) -> int:
         if build_dir is not None:
             out_dir = build_dir / "verification"
             out_dir.mkdir(parents=True, exist_ok=True)
-            report_path = out_dir / "sysml_verify_report.json"
-            matrix_path = out_dir / "traceability_matrix.md"
+            report_path, matrix_path = out_dir / "sysml_verify_report.json", out_dir / "traceability_matrix.md"
             report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
             write_traceability_markdown(matrix_path, trace_rows, counts, test_matrix_report)
-            print(f"\nWrote verification report to {report_path}")
-            print(f"Wrote traceability matrix to {matrix_path}")
-
+            print(f"\nWrote verification report to {report_path}\nWrote traceability matrix to {matrix_path}")
         print("\nsysml_verify passed.")
         return 0
     except RuntimeError as exc:
@@ -192,6 +217,72 @@ def _cmd_init_project(args: argparse.Namespace) -> int:
         return 1
 
 
+def _cmd_gtest_trace(config: VanguardConfig, args: argparse.Namespace) -> int:
+    """Trace SysML verification objectives against compiled GoogleTest binaries.
+
+    @satisfies REQ-VG-006-01
+    """
+    profile = config.section("gtest")
+    try:
+        model = (config.source_root / profile["model"]).read_text(encoding="utf-8")
+        listing = "\n".join(
+            subprocess.check_output([exe.resolve(), "--gtest_list_tests"], text=True)
+            for exe in args.executables
+        )
+        print(
+            *trace_gtest(
+                model,
+                listing,
+                single_host=profile.get("single_host", True),
+                isolated=args.isolated,
+                contracts=profile.get("contracts", ()),
+            ),
+            sep="\n",
+        )
+    except (KeyError, ValueError, OSError, subprocess.CalledProcessError) as exc:
+        print(f"gtest-trace failed: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _register_report_and_init_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Register commit-report, code-standards, and init-project subcommand parsers.
+
+    @satisfies REQ-VG-006-01
+    """
+    p_hook = sub.add_parser("install-hooks", help="Install Git pre-commit and commit-msg hook templates")
+    p_hook.add_argument("source_root", type=pathlib.Path)
+
+    p_report = sub.add_parser("commit-report", help="Classify commits and validate scientific engineering reports")
+    p_report.add_argument("source_root", type=pathlib.Path)
+    p_report.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
+    p_report.add_argument("--config", type=pathlib.Path, default=None)
+    p_report.add_argument("--staged", action="store_true", help="Analyse staged Git index changes")
+    p_report.add_argument("--rev", default=None, help="Git revision to inspect (default: HEAD)")
+    p_report.add_argument("--range", default=None, help="Git revision range (base..head) to verify")
+    p_report.add_argument("--commit-msg-file", type=pathlib.Path, default=None, help="Path to commit message file")
+    p_report.add_argument("--commit-msg", default=None, help="Inline commit message text")
+    p_report.add_argument("--report-file", type=pathlib.Path, default=None, help="Validate one report file directly")
+    p_report.add_argument("--init", action="store_true", help="Generate a Markdown report and SVG chart scaffold")
+    p_report.add_argument("--slug", default=None, help="Filename slug for --init scaffolds")
+    p_report.add_argument("--force", action="store_true", help="Overwrite existing scaffold files")
+    p_report.add_argument("--json-out", type=pathlib.Path, default=None, help="Write JSON verdict report to path")
+
+    p_std = sub.add_parser("code-standards", help="Enforce Clean Code metrics and MISRA C++:2023 rules")
+    p_std.add_argument("source_root", type=pathlib.Path)
+    p_std.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
+    p_std.add_argument("--config", type=pathlib.Path, default=None)
+    p_std.add_argument("--json-out", type=pathlib.Path, default=None, help="Write JSON findings report to path")
+
+    p_init = sub.add_parser("init-project", help="Bootstrap a new repository with Vanguard standards")
+    p_init.add_argument("target_dir", type=pathlib.Path)
+    p_init.add_argument("--name", default=None, help="Human-readable project name")
+    p_init.add_argument("--profile", choices=("cpp23", "python"), default="cpp23", help="Starter project profile")
+    p_init.add_argument("--vanguard-rel", default="tools/vanguard", help="Relative path to Vanguard submodule")
+    p_init.add_argument("--install-hooks", action="store_true", help="Install Git pre-commit and commit-msg hooks")
+    p_init.add_argument("--force", action="store_true", help="Overwrite existing scaffold files")
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Construct the Vanguard command-line argument parser.
 
@@ -244,38 +335,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_matrix.add_argument("--config", type=pathlib.Path, default=None)
     add_common(sub.add_parser("dag", help="Check module DAG and library isolation rules"))
 
-    p_hook = sub.add_parser("install-hooks", help="Install Git pre-commit and commit-msg hook templates")
-    p_hook.add_argument("source_root", type=pathlib.Path)
-
-    p_report = sub.add_parser("commit-report", help="Classify commits and validate scientific engineering reports")
-    p_report.add_argument("source_root", type=pathlib.Path)
-    p_report.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
-    p_report.add_argument("--config", type=pathlib.Path, default=None)
-    p_report.add_argument("--staged", action="store_true", help="Analyse staged Git index changes")
-    p_report.add_argument("--rev", default=None, help="Git revision to inspect (default: HEAD)")
-    p_report.add_argument("--range", default=None, help="Git revision range (base..head) to verify")
-    p_report.add_argument("--commit-msg-file", type=pathlib.Path, default=None, help="Path to commit message file")
-    p_report.add_argument("--commit-msg", default=None, help="Inline commit message text")
-    p_report.add_argument("--report-file", type=pathlib.Path, default=None, help="Validate one report file directly")
-    p_report.add_argument("--init", action="store_true", help="Generate a Markdown report and SVG chart scaffold")
-    p_report.add_argument("--slug", default=None, help="Filename slug for --init scaffolds")
-    p_report.add_argument("--force", action="store_true", help="Overwrite existing scaffold files")
-    p_report.add_argument("--json-out", type=pathlib.Path, default=None, help="Write JSON verdict report to path")
-
-    p_std = sub.add_parser("code-standards", help="Enforce Clean Code metrics and MISRA C++:2023 rules")
-    p_std.add_argument("source_root", type=pathlib.Path)
-    p_std.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
-    p_std.add_argument("--config", type=pathlib.Path, default=None)
-    p_std.add_argument("--json-out", type=pathlib.Path, default=None, help="Write JSON findings report to path")
-
-    p_init = sub.add_parser("init-project", help="Bootstrap a new repository with Vanguard standards")
-    p_init.add_argument("target_dir", type=pathlib.Path)
-    p_init.add_argument("--name", default=None, help="Human-readable project name")
-    p_init.add_argument("--profile", choices=("cpp23", "python"), default="cpp23", help="Starter project profile")
-    p_init.add_argument("--vanguard-rel", default="tools/vanguard", help="Relative path to Vanguard submodule")
-    p_init.add_argument("--install-hooks", action="store_true", help="Install Git pre-commit and commit-msg hooks")
-    p_init.add_argument("--force", action="store_true", help="Overwrite existing scaffold files")
-
+    _register_report_and_init_parsers(sub)
     return parser
 
 
@@ -284,52 +344,32 @@ def main(argv: list[str] | None = None) -> int:
 
     @satisfies REQ-VG-006-01
     """
-
     args = build_parser().parse_args(argv)
-    if args.command == "sysml-verify":
-        return _cmd_sysml_verify(args)
-    if args.command == "install-hooks":
-        return install_pre_commit_hook(args.source_root)
-    if args.command == "commit-report":
-        return _cmd_commit_report(args)
-    if args.command == "code-standards":
-        return _cmd_code_standards(args)
-    if args.command == "init-project":
-        return _cmd_init_project(args)
+    direct_handlers = {
+        "sysml-verify": _cmd_sysml_verify,
+        "install-hooks": lambda a: install_pre_commit_hook(a.source_root),
+        "commit-report": _cmd_commit_report,
+        "code-standards": _cmd_code_standards,
+        "init-project": _cmd_init_project,
+    }
+    direct = direct_handlers.get(args.command)
+    if direct is not None:
+        return direct(args)
 
     config = load_config(args.source_root, args.config)
-    if args.command == "gtest-trace":
-        profile = config.section("gtest")
-        try:
-            model = (config.source_root / profile["model"]).read_text(encoding="utf-8")
-            listing = "\n".join(
-                subprocess.check_output([exe.resolve(), "--gtest_list_tests"], text=True)
-                for exe in args.executables
-            )
-            print(
-                *trace_gtest(
-                    model,
-                    listing,
-                    single_host=profile.get("single_host", True),
-                    isolated=args.isolated,
-                    contracts=profile.get("contracts", ()),
-                ),
-                sep="\n",
-            )
-        except (KeyError, ValueError, OSError, subprocess.CalledProcessError) as exc:
-            print(f"gtest-trace failed: {exc}", file=sys.stderr)
-            return 1
-        return 0
-    if args.command == "format":
-        return run_format_check(config, args.file_list, args.formatter)
-    if args.command == "doxygen":
-        return run_doxygen_check(config, args.build_dir)
-    if args.command == "ste100":
-        return run_ste100_check(config, args.build_dir, args.doxygen_xml)
-    if args.command == "coverage":
-        return run_coverage_check(config, args.build_dir)
-    if args.command in ("sanitisers", "sanitizers"):  # uk-compat
-        return run_sanitisers_check(config, args.build_dir)
+    config_handlers = {
+        "gtest-trace": _cmd_gtest_trace,
+        "format": lambda c, a: run_format_check(c, a.file_list, a.formatter),
+        "doxygen": lambda c, a: run_doxygen_check(c, a.build_dir),
+        "ste100": lambda c, a: run_ste100_check(c, a.build_dir, a.doxygen_xml),
+        "coverage": lambda c, a: run_coverage_check(c, a.build_dir),
+        "sanitisers": lambda c, a: run_sanitisers_check(c, a.build_dir),
+        "sanitizers": lambda c, a: run_sanitisers_check(c, a.build_dir),  # uk-compat
+        "dag": lambda c, _a: run_dag_check(c),
+    }
+    handler = config_handlers.get(args.command)
+    if handler is not None:
+        return handler(config, args)
     if args.command == "test-matrix":
         try:
             bdir = args.build_dir.resolve() if args.build_dir else None
@@ -338,6 +378,4 @@ def main(argv: list[str] | None = None) -> int:
         except RuntimeError as exc:
             print(f"test-matrix FAILED: {exc}", file=sys.stderr)
             return 1
-    if args.command == "dag":
-        return run_dag_check(config)
     return 2

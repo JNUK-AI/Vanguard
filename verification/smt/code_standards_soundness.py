@@ -25,18 +25,23 @@ def main() -> int:
     )
     clean_pass = z3.Or(within_clean_caps, clean_suppressed)
 
-    # MISRA C++:2023 and C++23 exemption inputs.
+    # MISRA C++:2023, header coverage, and C++23 exemption inputs.
     misra_violation = z3.Bool("misra_violation")
+    header_violation = z3.Bool("header_violation")
+    header_included = z3.Bool("header_included")
+    header_standalone_checked = z3.Bool("header_standalone_checked")
     has_exemption = z3.Bool("has_exemption")
     feature_registered = z3.Bool("feature_registered")
     rationale_ok = z3.Bool("rationale_ok")
     external_ok = z3.Bool("external_ok")
 
+    header_covered = z3.Or(header_included, header_standalone_checked)
     exemption_invalid = z3.And(has_exemption, z3.Not(z3.And(feature_registered, rationale_ok)))
     exemption_valid = z3.And(has_exemption, feature_registered, rationale_ok)
     misra_pass = z3.And(
         z3.Not(exemption_invalid),
         z3.Implies(misra_violation, exemption_valid),
+        z3.Implies(header_violation, z3.And(header_covered, exemption_valid)),
         external_ok,
     )
 
@@ -46,6 +51,11 @@ def main() -> int:
     s1 = z3.Solver()
     s1.add(bounds, misra_violation, z3.Not(exemption_valid), gate_pass)
     assert s1.check() == z3.unsat, "Soundness failed: unexempted MISRA violation passed"
+
+    # 1b. Soundness: unexempted header AST violation cannot pass (included or standalone).
+    s1b = z3.Solver()
+    s1b.add(bounds, header_violation, z3.Not(exemption_valid), gate_pass)
+    assert s1b.check() == z3.unsat, "Soundness failed: unexempted header violation passed"
 
     # 2. Soundness: unregistered C++23 feature key cannot exempt a rule.
     s2 = z3.Solver()
@@ -72,6 +82,7 @@ def main() -> int:
         fn_complexity == 4,
         hygiene_ok,
         z3.Not(misra_violation),
+        z3.Not(header_violation),
         z3.Not(has_exemption),
         external_ok,
         gate_pass,
@@ -84,6 +95,8 @@ def main() -> int:
         bounds,
         within_clean_caps,
         misra_violation,
+        header_violation,
+        header_standalone_checked,
         has_exemption,
         feature_registered,
         rationale_ok,
@@ -108,6 +121,26 @@ def main() -> int:
         relaxed_misra,
     )
     assert mut.check() == z3.sat, "Mutation check failed: relaxed exemption guard admitted no defect"
+
+    # 8. Mutant check: omitting standalone headers admits an unexempted header violation.
+    relaxed_headers = z3.And(
+        z3.Not(exemption_invalid),
+        z3.Implies(misra_violation, exemption_valid),
+        z3.Implies(z3.And(header_violation, header_included), exemption_valid),
+        external_ok,
+    )
+    mut_hdr = z3.Solver()
+    mut_hdr.add(
+        bounds,
+        within_clean_caps,
+        z3.Not(misra_violation),
+        header_violation,
+        z3.Not(header_included),
+        z3.Not(has_exemption),
+        external_ok,
+        relaxed_headers,
+    )
+    assert mut_hdr.check() == z3.sat, "Mutation check failed: omitted standalone header admitted no defect"
 
     print("PASS: code_standards_soundness (unsat soundness, sat models, sat mutant)")
     return 0

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 import io
 import json
 import pathlib
 import re
 import sys
 import tokenize
+from typing import Any
 import xml.etree.ElementTree as ET
 
 from .config import VANGUARD_ROOT, VanguardConfig
@@ -230,6 +232,32 @@ _UNSPACED_SECONDS_RE = re.compile(r"(?<![A-Za-z0-9_.%])(\d+(?:\.\d+)?)s\b")  # s
 _FSTRING_UNSPACED_S_RE = re.compile(r"\}s\b")  # si-compat
 
 
+_SI_REGEX_RULES: tuple[tuple[re.Pattern[str], str, str], ...] = (
+    (_NUMERIC_IMPERIAL_RE, "non-metric-unit", ""),
+    (_NUMERIC_NON_SI_RE, "non-si-unit", ""),
+    (_NUMERIC_INFORMAL_SI_RE, "si-unit-symbol", " -> use SI symbols 's', 'min', 'h', 'm/s'"),
+    (_BAD_KILO_PREFIX_RE, "si-prefix-case", " -> use lowercase 'k' prefix"),
+    (_UNSPACED_SI_RE, "si-unit-spacing", " -> insert space before SI unit"),
+)
+_XML_PROSE_TAGS = frozenset({"briefdescription", "detaileddescription", "parameterdescription"})
+
+
+@dataclass(frozen=True)
+class _StyleOptions:
+    """Configuration options shared across repository style file scanners.
+
+    @satisfies REQ-VG-008-03
+    """
+
+    root: pathlib.Path
+    allowlist: set[str] = field(default_factory=set)
+    project_ids: set[str] = field(default_factory=set)
+    enforce_uk: bool = True
+    uk_exempt: set[str] = field(default_factory=set)
+    enforce_si: bool = True
+    si_exempt: set[str] = field(default_factory=set)
+
+
 def _load_allowlist_file(path: pathlib.Path) -> set[str]:
     """Load acronym tokens from a JSON allowlist file.
 
@@ -313,25 +341,24 @@ def _strip_code_and_symbols_for_acronyms(line: str) -> str:
 
 
 def _check_line_acronyms(
-    file_rel: str,
-    line_no: int,
+    location: tuple[str, int],
     raw_line: str,
-    allowlist: set[str],
+    options: _StyleOptions,
     defined: set[str],
-    project_ids: set[str],
     violations: list[str],
 ) -> None:
     """Check one prose line for unexpanded uppercase acronyms.
 
     @satisfies REQ-VG-008-01
     """
+    file_rel, line_no = location
     _register_line_definitions(raw_line, defined)
     prose = _strip_code_and_symbols_for_acronyms(raw_line)
     for match in ACRONYM_TOKEN.finditer(prose):
         token = match.group(1)
         if re.fullmatch(r"[0-9]+[A-Z]+", token):
             continue
-        if token in project_ids or token in allowlist or token in defined:
+        if token in options.project_ids or token in options.allowlist or token in defined:
             continue
         violations.append(f"{file_rel}:{line_no}: unexpanded-acronym ({token}): {raw_line.strip()}")
 
@@ -370,6 +397,249 @@ def _check_sentence(
         violations.append(f"{file_rel}:{line_no}: trailing-if-condition: {raw_sentence}")
 
 
+def _scrub_si_text(text: str) -> str:
+    """Strip URLs, ANSI escapes, hex literals, and Markdown link targets before SI scanning.
+
+    @satisfies REQ-VG-008-04
+    """
+    scrubbed = _URL_RE.sub(" ", text)
+    scrubbed = _ANSI_ESC_RE.sub(" ", scrubbed)
+    scrubbed = _HEX_LITERAL_RE.sub(" ", scrubbed)
+    return re.sub(r"\[[^\]]+\]\([^)]+\)", lambda m: m.group(0).split("](")[0][1:], scrubbed)
+
+
+def _classify_si_word(word_low: str) -> tuple[str, str] | None:
+    """Return the SI violation kind and replacement for a lowercase non-metric or non-SI word.
+
+    @satisfies REQ-VG-008-04
+    """
+    if word_low in NON_METRIC_TO_SI:
+        return ("non-metric-unit", NON_METRIC_TO_SI[word_low])
+    if word_low in NON_SI_TO_SI:
+        return ("non-si-unit", NON_SI_TO_SI[word_low])
+    return None
+
+
+def _check_si_word_token(
+    location: tuple[str, int],
+    raw_tok: str,
+    exempt: set[str],
+    snippet: str,
+    violations: list[str],
+) -> int:
+    """Check one word token and its identifier subwords against non-metric and non-SI tables.
+
+    @satisfies REQ-VG-008-04
+    """
+    file_rel, line_no = location
+    raw_low = raw_tok.lower()
+    if raw_low in exempt:
+        return 0
+    whole_hit = _classify_si_word(raw_low)
+    if whole_hit is not None:
+        violations.append(f"{file_rel}:{line_no}: {whole_hit[0]} ('{raw_tok}' -> '{whole_hit[1]}'): {snippet}")
+        return 1
+    checked = 0
+    for part in (p for p in raw_tok.split("_") if p):
+        part_low = part.lower()
+        if part_low in exempt:
+            continue
+        part_hit = _classify_si_word(part_low)
+        if part_hit is not None:
+            checked += 1
+            violations.append(f"{file_rel}:{line_no}: {part_hit[0]} ('{part}' -> '{part_hit[1]}'): {snippet}")
+            continue
+        for sub in _CAMEL_BOUNDARY_RE.split(part):
+            low = sub.lower()
+            if not low or low in exempt:
+                continue
+            checked += 1
+            sub_hit = _classify_si_word(low)
+            if sub_hit is not None:
+                violations.append(f"{file_rel}:{line_no}: {sub_hit[0]} ('{sub}' -> '{sub_hit[1]}'): {snippet}")
+    return checked
+
+
+def _check_si_regex_rules(
+    location: tuple[str, int],
+    scrubbed: str,
+    exempt: set[str],
+    snippet: str,
+    violations: list[str],
+) -> int:
+    """Run regular-expression metric and SI formatting checks on scrubbed text.
+
+    @satisfies REQ-VG-008-04
+    """
+    file_rel, line_no = location
+    checked = 0
+    for match in _ID_INFORMAL_TIME_RE.finditer(scrubbed):
+        tok = match.group(0)
+        if tok.lower() in exempt:
+            continue
+        checked += 1
+        violations.append(
+            f"{file_rel}:{line_no}: si-unit-symbol ('{tok}' -> use '_s', '_h', or '_min'): {snippet}"  # si-compat
+        )
+    for pattern, kind, suffix in _SI_REGEX_RULES:
+        for match in pattern.finditer(scrubbed):
+            checked += 1
+            violations.append(f"{file_rel}:{line_no}: {kind} ('{match.group(0)}'{suffix}): {snippet}")
+    for match in _UNSPACED_SECONDS_RE.finditer(scrubbed):
+        num = match.group(1)
+        if re.fullmatch(r"(?:1[89]|20)\d{2}|[01]", num):
+            continue
+        checked += 1
+        violations.append(f"{file_rel}:{line_no}: si-unit-spacing ('{match.group(0)}' -> '{num} s'): {snippet}")
+    return checked
+
+
+def _iter_token_lines(
+    tok: tokenize.TokenInfo,
+    raw_lines: list[str],
+    marker: str,
+) -> list[tuple[int, int, str]]:
+    """Return non-exempt line parts of a multiline Python token as (offset, line_no, text).
+
+    @satisfies REQ-VG-008-04
+    """
+    line_no = tok.start[0]
+    parts: list[tuple[int, int, str]] = []
+    for offset, part in enumerate(tok.string.splitlines()):
+        part_line = line_no + offset
+        if part_line - 1 < len(raw_lines) and marker in raw_lines[part_line - 1]:
+            continue
+        parts.append((offset, part_line, part))
+    return parts
+
+
+def _iter_markdown_prose_lines(text: str, marker: str) -> list[tuple[int, str]]:
+    """Extract non-fenced, non-exempt Markdown prose lines with inline code stripped.
+
+    @satisfies REQ-VG-008-02
+    """
+    results: list[tuple[int, str]] = []
+    in_fence = False
+    for idx, line in enumerate(text.splitlines(), start=1):
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence or marker in line:
+            continue
+        results.append((idx, _INLINE_CODE_RE.sub(" ", line)))
+    return results
+
+
+def _is_tokeniser_module_ref(
+    tok: tokenize.TokenInfo,
+    next_tok: tokenize.TokenInfo | None,
+    raw_line: str,
+) -> bool:
+    """Return True when a Python identifier token references the standard library tokeniser module.
+
+    @satisfies REQ-VG-008-04
+    """
+    if tok.string.lower() != "tokenize":  # uk-compat
+        return False
+    if tok.start[1] == 0 or "import" in raw_line:
+        return True
+    return next_tok is not None and next_tok.string == "."
+
+
+def _check_british_english_python(
+    file_rel: str,
+    text: str,
+    exempt_tokens: set[str] | None,
+    violations: list[str],
+) -> None:
+    """Check Python identifiers, comments, and strings for British English spelling.
+
+    @satisfies REQ-VG-008-04
+    """
+    raw_lines = text.splitlines()
+    tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
+    for idx, tok in enumerate(tokens):
+        line_no = tok.start[0]
+        if line_no - 1 < len(raw_lines) and UK_COMPAT_MARKER in raw_lines[line_no - 1]:
+            continue
+        if tok.type == tokenize.NAME:
+            next_tok = tokens[idx + 1] if idx + 1 < len(tokens) else None
+            if _is_tokeniser_module_ref(tok, next_tok, raw_lines[line_no - 1]):
+                continue
+            _check_british_english_text(file_rel, line_no, tok.string, violations, exempt_tokens=exempt_tokens)
+        elif tok.type in (tokenize.COMMENT, tokenize.STRING):
+            for _, part_line, part in _iter_token_lines(tok, raw_lines, UK_COMPAT_MARKER):
+                _check_british_english_text(file_rel, part_line, part, violations, exempt_tokens=exempt_tokens)
+
+
+def _check_si_string_token(
+    file_rel: str,
+    tok: tokenize.TokenInfo,
+    raw_lines: list[str],
+    exempt_tokens: set[str] | None,
+    violations: list[str],
+) -> None:
+    """Check one Python comment or string token for metric SI unit compliance.
+
+    @satisfies REQ-VG-008-04
+    """
+    fstr_prefixes = ("f'", 'f"', "rf'", 'rf"', "fr'", 'fr"')
+    is_fstr = tok.type == tokenize.STRING and tok.string.lstrip().lower().startswith(fstr_prefixes)
+    for _, part_line, part in _iter_token_lines(tok, raw_lines, SI_COMPAT_MARKER):
+        _check_metric_si_text(file_rel, part_line, part, violations, exempt_tokens=exempt_tokens)
+        if is_fstr and SI_COMPAT_MARKER not in part and _FSTRING_UNSPACED_S_RE.search(_scrub_si_text(part)):
+            violations.append(
+                f"{file_rel}:{part_line}: si-unit-spacing ('}}s' -> '}} s'): {part.strip()[:120]}"  # si-compat
+            )
+
+
+def _check_si_fstring_token(
+    file_rel: str,
+    tokens: list[tokenize.TokenInfo],
+    idx: int,
+    raw_lines: list[str],
+    exempt_tokens: set[str] | None,
+) -> list[str]:
+    """Check one Python f-string middle token for metric SI spacing and unit compliance.
+
+    @satisfies REQ-VG-008-04
+    """
+    violations: list[str] = []
+    prev_is_brace = idx > 0 and tokens[idx - 1].string == "}"
+    for offset, part_line, part in _iter_token_lines(tokens[idx], raw_lines, SI_COMPAT_MARKER):
+        if offset == 0 and prev_is_brace and re.match(r"s\b", part):
+            violations.append(
+                f"{file_rel}:{part_line}: si-unit-spacing ('}}s' -> '}} s'): {part.strip()[:120]}"  # si-compat
+            )
+        _check_metric_si_text(file_rel, part_line, part, violations, exempt_tokens=exempt_tokens)
+    return violations
+
+
+def _check_metric_si_python(
+    file_rel: str,
+    text: str,
+    exempt_tokens: set[str] | None,
+    violations: list[str],
+) -> None:
+    """Check Python identifiers, comments, strings, and f-strings for metric SI unit compliance.
+
+    @satisfies REQ-VG-008-04
+    """
+    raw_lines = text.splitlines()
+    tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
+    fstring_middle = getattr(tokenize, "FSTRING_MIDDLE", None)  # uk-compat
+    for idx, tok in enumerate(tokens):
+        line_no = tok.start[0]
+        if line_no - 1 < len(raw_lines) and SI_COMPAT_MARKER in raw_lines[line_no - 1]:
+            continue
+        if tok.type == tokenize.NAME:
+            _check_metric_si_text(file_rel, line_no, tok.string, violations, exempt_tokens=exempt_tokens)
+        elif tok.type in (tokenize.COMMENT, tokenize.STRING):
+            _check_si_string_token(file_rel, tok, raw_lines, exempt_tokens, violations)
+        elif fstring_middle is not None and tok.type == fstring_middle:
+            violations.extend(_check_si_fstring_token(file_rel, tokens, idx, raw_lines, exempt_tokens))
+
+
 def _check_british_english_text(
     file_rel: str,
     line_no: int,
@@ -377,7 +647,6 @@ def _check_british_english_text(
     violations: list[str],
     *,
     exempt_tokens: set[str] | None = None,
-    split_identifiers: bool = True,
 ) -> int:
     """Check one text fragment for American English spellings outside exempt tokens.
 
@@ -394,23 +663,17 @@ def _check_british_english_text(
         raw_tok = match.group(0)
         if raw_tok.lower() in exempt:
             continue
-        if split_identifiers:
-            parts = [p for p in raw_tok.split("_") if p]
-            subwords: list[str] = []
-            for part in parts:
-                subwords.extend(_CAMEL_BOUNDARY_RE.split(part))
-        else:
-            subwords = [raw_tok]
-        for sub in subwords:
-            low = sub.lower()
-            if not low or low in exempt:
-                continue
-            checked += 1
-            expected = US_TO_UK_SPELLING.get(low)
-            if expected is not None:
-                violations.append(
-                    f"{file_rel}:{line_no}: british-english ('{sub}' -> '{expected}'): {text.strip()[:120]}"
-                )
+        for part in (p for p in raw_tok.split("_") if p):
+            for sub in _CAMEL_BOUNDARY_RE.split(part):
+                low = sub.lower()
+                if not low or low in exempt:
+                    continue
+                checked += 1
+                expected = US_TO_UK_SPELLING.get(low)
+                if expected is not None:
+                    violations.append(
+                        f"{file_rel}:{line_no}: british-english ('{sub}' -> '{expected}'): {text.strip()[:120]}"
+                    )
     return checked
 
 
@@ -427,75 +690,18 @@ def check_british_english(
     """
     violations: list[str] = []
     if kind == "python":
-        raw_lines = text.splitlines()
-        tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
-        for idx, tok in enumerate(tokens):
-            line_no = tok.start[0]
-            if line_no - 1 < len(raw_lines) and UK_COMPAT_MARKER in raw_lines[line_no - 1]:
-                continue
-            if tok.type == tokenize.NAME:
-                next_tok = tokens[idx + 1] if idx + 1 < len(tokens) else None
-                if tok.string.lower() == "tokenize" and (  # uk-compat
-                    tok.start[1] == 0
-                    or "import" in raw_lines[line_no - 1]
-                    or (next_tok is not None and next_tok.string == ".")
-                ):
-                    continue
-                _check_british_english_text(
-                    file_rel,
-                    line_no,
-                    tok.string,
-                    violations,
-                    exempt_tokens=exempt_tokens,
-                    split_identifiers=True,
-                )
-            elif tok.type in (tokenize.COMMENT, tokenize.STRING):
-                for offset, part in enumerate(tok.string.splitlines()):
-                    part_line = line_no + offset
-                    if part_line - 1 < len(raw_lines) and UK_COMPAT_MARKER in raw_lines[part_line - 1]:
-                        continue
-                    _check_british_english_text(
-                        file_rel,
-                        part_line,
-                        part,
-                        violations,
-                        exempt_tokens=exempt_tokens,
-                        split_identifiers=True,
-                    )
+        _check_british_english_python(file_rel, text, exempt_tokens, violations)
         return violations
-
     if kind == "markdown":
-        in_fence = False
-        for idx, line in enumerate(text.splitlines(), start=1):
-            stripped = line.strip()
-            if stripped.startswith("```"):
-                in_fence = not in_fence
-                continue
-            if in_fence or UK_COMPAT_MARKER in line:
-                continue
-            prose_line = _INLINE_CODE_RE.sub(" ", line)
-            _check_british_english_text(
-                file_rel, idx, prose_line, violations, exempt_tokens=exempt_tokens, split_identifiers=True
-            )
+        for idx, prose_line in _iter_markdown_prose_lines(text, UK_COMPAT_MARKER):
+            _check_british_english_text(file_rel, idx, prose_line, violations, exempt_tokens=exempt_tokens)
         return violations
-
-    if kind == "sysml":
-        sysml_exempt = (exempt_tokens or set()) | {"specializes"}  # uk-compat
-        for idx, line in enumerate(text.splitlines(), start=1):
-            if UK_COMPAT_MARKER in line:
-                continue
-            scrubbed = _URL_RE.sub(" ", line)
-            _check_british_english_text(
-                file_rel, idx, scrubbed, violations, exempt_tokens=sysml_exempt, split_identifiers=True
-            )
-        return violations
-
+    effective_exempt = (exempt_tokens or set()) | {"specializes"} if kind == "sysml" else exempt_tokens  # uk-compat
     for idx, line in enumerate(text.splitlines(), start=1):
         if UK_COMPAT_MARKER in line:
             continue
-        _check_british_english_text(
-            file_rel, idx, line, violations, exempt_tokens=exempt_tokens, split_identifiers=True
-        )
+        candidate = _URL_RE.sub(" ", line) if kind == "sysml" else line
+        _check_british_english_text(file_rel, idx, candidate, violations, exempt_tokens=effective_exempt)
     return violations
 
 
@@ -506,7 +712,6 @@ def _check_metric_si_text(
     violations: list[str],
     *,
     exempt_tokens: set[str] | None = None,
-    check_fstring_braces: bool = False,
 ) -> int:
     """Check one text fragment for non-metric, non-SI, and malformed SI unit expressions.
 
@@ -515,116 +720,13 @@ def _check_metric_si_text(
     if SI_COMPAT_MARKER in text:
         return 0
     exempt = set() if exempt_tokens is None else {t.lower() for t in exempt_tokens}
-    scrubbed = _URL_RE.sub(" ", text)
-    scrubbed = _ANSI_ESC_RE.sub(" ", scrubbed)
-    scrubbed = _HEX_LITERAL_RE.sub(" ", scrubbed)
-    scrubbed = re.sub(r"\[[^\]]+\]\([^)]+\)", lambda m: m.group(0).split("](")[0][1:], scrubbed)
+    scrubbed = _scrub_si_text(text)
     snippet = text.strip()[:120]
+    location = (file_rel, line_no)
     checked = 0
-
     for match in _WORD_RE.finditer(scrubbed):
-        raw_tok = match.group(0)
-        raw_low = raw_tok.lower()
-        if raw_low in exempt:
-            continue
-        if raw_low in NON_METRIC_TO_SI:
-            checked += 1
-            violations.append(
-                f"{file_rel}:{line_no}: non-metric-unit ('{raw_tok}' -> '{NON_METRIC_TO_SI[raw_low]}'): {snippet}"
-            )
-            continue
-        if raw_low in NON_SI_TO_SI:
-            checked += 1
-            violations.append(
-                f"{file_rel}:{line_no}: non-si-unit ('{raw_tok}' -> '{NON_SI_TO_SI[raw_low]}'): {snippet}"
-            )
-            continue
-        parts = [p for p in raw_tok.split("_") if p]
-        for part in parts:
-            part_low = part.lower()
-            if part_low in exempt:
-                continue
-            if part_low in NON_METRIC_TO_SI:
-                checked += 1
-                violations.append(
-                    f"{file_rel}:{line_no}: non-metric-unit ('{part}' -> '{NON_METRIC_TO_SI[part_low]}'): {snippet}"
-                )
-                continue
-            if part_low in NON_SI_TO_SI:
-                checked += 1
-                violations.append(
-                    f"{file_rel}:{line_no}: non-si-unit ('{part}' -> '{NON_SI_TO_SI[part_low]}'): {snippet}"
-                )
-                continue
-            for sub in _CAMEL_BOUNDARY_RE.split(part):
-                low = sub.lower()
-                if not low or low in exempt:
-                    continue
-                checked += 1
-                if low in NON_METRIC_TO_SI:
-                    violations.append(
-                        f"{file_rel}:{line_no}: non-metric-unit ('{sub}' -> '{NON_METRIC_TO_SI[low]}'): {snippet}"
-                    )
-                elif low in NON_SI_TO_SI:
-                    violations.append(
-                        f"{file_rel}:{line_no}: non-si-unit ('{sub}' -> '{NON_SI_TO_SI[low]}'): {snippet}"
-                    )
-
-    for match in _ID_INFORMAL_TIME_RE.finditer(scrubbed):
-        tok = match.group(0)
-        if tok.lower() in exempt:
-            continue
-        checked += 1
-        violations.append(
-            f"{file_rel}:{line_no}: si-unit-symbol ('{tok}' -> use '_s', '_h', or '_min'): {snippet}"  # si-compat
-        )
-
-    for match in _NUMERIC_IMPERIAL_RE.finditer(scrubbed):
-        tok = match.group(0)
-        checked += 1
-        violations.append(f"{file_rel}:{line_no}: non-metric-unit ('{tok}'): {snippet}")
-
-    for match in _NUMERIC_NON_SI_RE.finditer(scrubbed):
-        tok = match.group(0)
-        checked += 1
-        violations.append(f"{file_rel}:{line_no}: non-si-unit ('{tok}'): {snippet}")
-
-    for match in _NUMERIC_INFORMAL_SI_RE.finditer(scrubbed):
-        tok = match.group(0)
-        checked += 1
-        violations.append(
-            f"{file_rel}:{line_no}: si-unit-symbol ('{tok}' -> use SI symbols 's', 'min', 'h', 'm/s'): {snippet}"
-        )
-
-    for match in _BAD_KILO_PREFIX_RE.finditer(scrubbed):
-        tok = match.group(0)
-        checked += 1
-        violations.append(
-            f"{file_rel}:{line_no}: si-prefix-case ('{tok}' -> use lowercase 'k' prefix): {snippet}"
-        )
-
-    for match in _UNSPACED_SI_RE.finditer(scrubbed):
-        tok = match.group(0)
-        checked += 1
-        violations.append(
-            f"{file_rel}:{line_no}: si-unit-spacing ('{tok}' -> insert space before SI unit): {snippet}"
-        )
-
-    for match in _UNSPACED_SECONDS_RE.finditer(scrubbed):
-        num = match.group(1)
-        if re.fullmatch(r"(?:1[89]|20)\d{2}|[01]", num):
-            continue
-        tok = match.group(0)
-        checked += 1
-        violations.append(
-            f"{file_rel}:{line_no}: si-unit-spacing ('{tok}' -> '{num} s'): {snippet}"
-        )
-
-    if check_fstring_braces and _FSTRING_UNSPACED_S_RE.search(scrubbed):
-        checked += 1
-        violations.append(
-            f"{file_rel}:{line_no}: si-unit-spacing ('}}s' -> '}} s'): {snippet}"  # si-compat
-        )
+        checked += _check_si_word_token(location, match.group(0), exempt, snippet, violations)
+    checked += _check_si_regex_rules(location, scrubbed, exempt, snippet, violations)
     return checked
 
 
@@ -641,61 +743,12 @@ def check_metric_si_units(
     """
     violations: list[str] = []
     if kind == "python":
-        raw_lines = text.splitlines()
-        tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
-        fstring_middle = getattr(tokenize, "FSTRING_MIDDLE", None)  # uk-compat
-        for idx, tok in enumerate(tokens):
-            line_no = tok.start[0]
-            if line_no - 1 < len(raw_lines) and SI_COMPAT_MARKER in raw_lines[line_no - 1]:
-                continue
-            if tok.type == tokenize.NAME:
-                _check_metric_si_text(
-                    file_rel, line_no, tok.string, violations, exempt_tokens=exempt_tokens
-                )
-            elif tok.type in (tokenize.COMMENT, tokenize.STRING):
-                is_fstr = tok.type == tokenize.STRING and tok.string.lstrip().lower().startswith(("f'", 'f"', "rf'", 'rf"', "fr'", 'fr"'))
-                for offset, part in enumerate(tok.string.splitlines()):
-                    part_line = line_no + offset
-                    if part_line - 1 < len(raw_lines) and SI_COMPAT_MARKER in raw_lines[part_line - 1]:
-                        continue
-                    _check_metric_si_text(
-                        file_rel,
-                        part_line,
-                        part,
-                        violations,
-                        exempt_tokens=exempt_tokens,
-                        check_fstring_braces=is_fstr,
-                    )
-            elif fstring_middle is not None and tok.type == fstring_middle:
-                prev_tok = tokens[idx - 1] if idx > 0 else None
-                for offset, part in enumerate(tok.string.splitlines()):
-                    part_line = line_no + offset
-                    if part_line - 1 < len(raw_lines) and SI_COMPAT_MARKER in raw_lines[part_line - 1]:
-                        continue
-                    if offset == 0 and prev_tok is not None and prev_tok.string == "}" and re.match(r"s\b", part):
-                        violations.append(
-                            f"{file_rel}:{part_line}: si-unit-spacing ('}}s' -> '}} s'): {part.strip()[:120]}"  # si-compat
-                        )
-                    _check_metric_si_text(
-                        file_rel, part_line, part, violations, exempt_tokens=exempt_tokens
-                    )
+        _check_metric_si_python(file_rel, text, exempt_tokens, violations)
         return violations
-
     if kind == "markdown":
-        in_fence = False
-        for idx, line in enumerate(text.splitlines(), start=1):
-            stripped = line.strip()
-            if stripped.startswith("```"):
-                in_fence = not in_fence
-                continue
-            if in_fence or SI_COMPAT_MARKER in line:
-                continue
-            prose_line = _INLINE_CODE_RE.sub(" ", line)
-            _check_metric_si_text(
-                file_rel, idx, prose_line, violations, exempt_tokens=exempt_tokens
-            )
+        for idx, prose_line in _iter_markdown_prose_lines(text, SI_COMPAT_MARKER):
+            _check_metric_si_text(file_rel, idx, prose_line, violations, exempt_tokens=exempt_tokens)
         return violations
-
     for idx, line in enumerate(text.splitlines(), start=1):
         if SI_COMPAT_MARKER in line:
             continue
@@ -703,98 +756,93 @@ def check_metric_si_units(
     return violations
 
 
+def _is_markdown_break_line(stripped: str) -> bool:
+    """Return True when a stripped Markdown line terminates a prose paragraph.
+
+    @satisfies REQ-VG-008-03
+    """
+    if not stripped:
+        return True
+    prefixes = ("#", "|", "![", "**Date:**", "**Status:**", "**Target:**")
+    return stripped.startswith(prefixes)
+
+
+def _flush_markdown_paragraph(
+    rel: str,
+    paragraph_lines: list[tuple[int, str, bool]],
+    violations: list[str],
+) -> int:
+    """Validate accumulated Markdown paragraph lines and clear the buffer.
+
+    @satisfies REQ-VG-008-03
+    """
+    if not paragraph_lines:
+        return 0
+    start_line = paragraph_lines[0][0]
+    is_proc = paragraph_lines[0][2]
+    sents = _split_sentences(" ".join(item[1] for item in paragraph_lines))
+    if len(sents) > 6:
+        violations.append(f"{rel}:{start_line}: paragraph-length ({len(sents)}>6 sentences)")
+    for sentence in sents:
+        _check_sentence(rel, start_line, sentence, is_proc, violations)
+    paragraph_lines.clear()
+    return len(sents)
+
+
 def _check_markdown_file(
     path: pathlib.Path,
-    root: pathlib.Path,
-    allowlist: set[str],
-    project_ids: set[str],
+    options: _StyleOptions,
     violations: list[str],
-    *,
-    enforce_uk: bool = True,
-    uk_exempt: set[str] | None = None,
-    enforce_si: bool = True,
-    si_exempt: set[str] | None = None,
 ) -> int:
     """Validate one Markdown file against ASD-STE100, British English, and metric SI rules.
 
     @satisfies REQ-VG-008-03
     """
-    rel = str(path.relative_to(root))
+    rel = str(path.relative_to(options.root))
     raw_text = path.read_text(encoding="utf-8")
-    lines = raw_text.splitlines()
     in_fence = False
     paragraph_lines: list[tuple[int, str, bool]] = []
     defined: set[str] = set()
     sentences_checked = 0
-
-    def flush() -> None:
-        nonlocal sentences_checked
-        if not paragraph_lines:
-            return
-        start_line = paragraph_lines[0][0]
-        is_proc = paragraph_lines[0][2]
-        sents = _split_sentences(" ".join(item[1] for item in paragraph_lines))
-        if len(sents) > 6:
-            violations.append(f"{rel}:{start_line}: paragraph-length ({len(sents)}>6 sentences)")
-        for s in sents:
-            sentences_checked += 1
-            _check_sentence(rel, start_line, s, is_proc, violations)
-        paragraph_lines.clear()
-
-    for idx, line in enumerate(lines, start=1):
+    for idx, line in enumerate(raw_text.splitlines(), start=1):
         stripped = line.strip()
         if stripped.startswith("```"):
-            flush()
+            sentences_checked += _flush_markdown_paragraph(rel, paragraph_lines, violations)
             in_fence = not in_fence
             continue
         if in_fence:
             continue
         if not stripped.startswith("!["):
-            _check_line_acronyms(rel, idx, stripped, allowlist, defined, project_ids, violations)
-        if (
-            not stripped
-            or stripped.startswith("#")
-            or stripped.startswith("|")
-            or stripped.startswith("![")
-            or stripped.startswith("**Date:**")
-            or stripped.startswith("**Status:**")
-            or stripped.startswith("**Target:**")
-        ):
-            flush()
+            _check_line_acronyms((rel, idx), stripped, options, defined, violations)
+        if _is_markdown_break_line(stripped):
+            sentences_checked += _flush_markdown_paragraph(rel, paragraph_lines, violations)
             continue
         is_bullet = bool(re.match(r"^[-*]\s+", stripped))
         is_numbered = bool(re.match(r"^\d+\.\s+", stripped))
         if is_bullet or is_numbered:
-            flush()
+            sentences_checked += _flush_markdown_paragraph(rel, paragraph_lines, violations)
             paragraph_lines.append((idx, stripped, is_numbered))
-            flush()
+            sentences_checked += _flush_markdown_paragraph(rel, paragraph_lines, violations)
             continue
         paragraph_lines.append((idx, stripped, False))
-    flush()
-    if enforce_uk:
-        violations.extend(check_british_english(rel, raw_text, kind="markdown", exempt_tokens=uk_exempt))
-    if enforce_si:
-        violations.extend(check_metric_si_units(rel, raw_text, kind="markdown", exempt_tokens=si_exempt))
+    sentences_checked += _flush_markdown_paragraph(rel, paragraph_lines, violations)
+    if options.enforce_uk:
+        violations.extend(check_british_english(rel, raw_text, kind="markdown", exempt_tokens=options.uk_exempt))
+    if options.enforce_si:
+        violations.extend(check_metric_si_units(rel, raw_text, kind="markdown", exempt_tokens=options.si_exempt))
     return sentences_checked
 
 
 def _check_cpp_file(
     path: pathlib.Path,
-    root: pathlib.Path,
-    allowlist: set[str],
-    project_ids: set[str],
+    options: _StyleOptions,
     violations: list[str],
-    *,
-    enforce_uk: bool = True,
-    uk_exempt: set[str] | None = None,
-    enforce_si: bool = True,
-    si_exempt: set[str] | None = None,
 ) -> int:
     """Validate C++ triple-slash comments against ASD-STE100, British English, and metric SI rules.
 
     @satisfies REQ-VG-008-03
     """
-    rel = str(path.relative_to(root))
+    rel = str(path.relative_to(options.root))
     lines = path.read_text(encoding="utf-8").splitlines()
     defined: set[str] = set()
     sentences_checked = 0
@@ -809,21 +857,21 @@ def _check_cpp_file(
         text = re.sub(r"^@(?:param|tparam)\s+\S+\s*", "", text)
         if not text:
             continue
-        _check_line_acronyms(rel, idx, text, allowlist, defined, project_ids, violations)
+        _check_line_acronyms((rel, idx), text, options, defined, violations)
         for s in _split_sentences(text):
             sentences_checked += 1
             _check_sentence(rel, idx, s, False, violations)
-        if enforce_uk:
-            _check_british_english_text(rel, idx, text, violations, exempt_tokens=uk_exempt)
-        if enforce_si:
-            _check_metric_si_text(rel, idx, text, violations, exempt_tokens=si_exempt)
+        if options.enforce_uk:
+            _check_british_english_text(rel, idx, text, violations, exempt_tokens=options.uk_exempt)
+        if options.enforce_si:
+            _check_metric_si_text(rel, idx, text, violations, exempt_tokens=options.si_exempt)
     return sentences_checked
 
 
 def _extract_xml_prose(elem: ET.Element) -> str:
     """Extract readable prose text from a Doxygen XML element.
 
-    @satisfies REQ-VG-008-03
+    @satisfies REQ-VG-008-05
     """
     parts: list[str] = []
     if elem.tag in CODE_TAGS:
@@ -840,7 +888,7 @@ def _extract_xml_prose(elem: ET.Element) -> str:
 def _split_issue9_sentences(text: str) -> list[str]:
     """Split Doxygen XML or diagnostic prose into Issue 9 sentences.
 
-    @satisfies REQ-VG-008-03
+    @satisfies REQ-VG-008-05
     """
     cleaned = re.sub(r"\[[^\]]+\]", "", text)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
@@ -852,7 +900,7 @@ def _split_issue9_sentences(text: str) -> list[str]:
 def _check_issue9_sentence(origin: str, sentence: str, violations: list[str]) -> None:
     """Validate one sentence against ASD-STE100 Issue 9 rules.
 
-    @satisfies REQ-VG-008-03
+    @satisfies REQ-VG-008-05
     """
     lower = sentence.lower()
     for pattern in ISSUE9_BANNED_PHRASES:
@@ -874,36 +922,53 @@ def _check_issue9_sentence(origin: str, sentence: str, violations: list[str]) ->
         violations.append(f"{origin}: {kind} sentence has {len(words)} words (max {limit}): '{sentence}'")
 
 
-def _run_doxygen_xml_ste100(
+def _resolve_doxygen_xml_dir(
     config: VanguardConfig,
     build_dir: pathlib.Path | None,
     doxygen_xml_dir: pathlib.Path | None,
-) -> int:
-    """Run ASD-STE100 Issue 9 and optional British English checks over Doxygen XML and diagnostics.
+) -> pathlib.Path | None:
+    """Resolve the Doxygen XML directory from explicit path, config, or build directory.
 
-    @satisfies REQ-VG-008-03
+    @satisfies REQ-VG-008-05
     """
-    root = config.source_root
-    ste_cfg = config.ste100
-    enforce_uk = bool(ste_cfg.get("enforce_british_english", True))
-    uk_exempt = {str(x).lower() for x in ste_cfg.get("british_english_allowlist", [])}
-    enforce_si = bool(ste_cfg.get("enforce_metric_si_units", True))
-    si_exempt = {str(x).lower() for x in ste_cfg.get("si_units_allowlist", [])}
-    xml_dir = doxygen_xml_dir
-    if xml_dir is None:
-        cfg_xml = ste_cfg.get("doxygen_xml_dir")
-        if cfg_xml:
-            xml_dir = root / str(cfg_xml)
-        elif build_dir is not None:
-            xml_dir = build_dir / "docs" / "doxygen" / "xml"
-    if xml_dir is None or not xml_dir.is_dir():
-        print(f"Doxygen XML directory not found: {xml_dir}", file=sys.stderr)
-        return 2
+    if doxygen_xml_dir is not None:
+        return doxygen_xml_dir
+    cfg_xml = config.ste100.get("doxygen_xml_dir")
+    if cfg_xml:
+        return config.source_root / str(cfg_xml)
+    if build_dir is not None:
+        return build_dir / "docs" / "doxygen" / "xml"
+    return None
 
-    violations: list[str] = []
-    xml_files = sorted(xml_dir.glob("*.xml"))
+
+def _check_issue9_prose_block(
+    origin: str,
+    text: str,
+    options: _StyleOptions,
+    violations: list[str],
+) -> None:
+    """Run Issue 9, British English, and metric SI checks over one prose block.
+
+    @satisfies REQ-VG-008-05
+    """
+    for sentence in _split_issue9_sentences(text):
+        _check_issue9_sentence(origin, sentence, violations)
+        if options.enforce_uk:
+            _check_british_english_text(origin, 0, sentence, violations, exempt_tokens=options.uk_exempt)
+        if options.enforce_si:
+            _check_metric_si_text(origin, 0, sentence, violations, exempt_tokens=options.si_exempt)
+
+
+def _scan_doxygen_xml_issue9(
+    xml_files: list[pathlib.Path],
+    options: _StyleOptions,
+    violations: list[str],
+) -> int:
+    """Scan Doxygen XML files for Issue 9 description violations and return description count.
+
+    @satisfies REQ-VG-008-05
+    """
     desc_count = 0
-    tags = {"briefdescription", "detaileddescription", "parameterdescription"}
     for xf in xml_files:
         try:
             xml_root = ET.parse(xf).getroot()
@@ -911,39 +976,63 @@ def _run_doxygen_xml_ste100(
             violations.append(f"{xf}: XML parse error: {exc}")
             continue
         for elem in xml_root.iter():
-            if elem.tag not in tags:
+            if elem.tag not in _XML_PROSE_TAGS:
                 continue
             prose = _extract_xml_prose(elem).strip()
             if not prose:
                 continue
             desc_count += 1
-            for s in _split_issue9_sentences(prose):
-                _check_issue9_sentence(xf.name, s, violations)
-                if enforce_uk:
-                    _check_british_english_text(xf.name, 0, s, violations, exempt_tokens=uk_exempt)
-                if enforce_si:
-                    _check_metric_si_text(xf.name, 0, s, violations, exempt_tokens=si_exempt)
+            _check_issue9_prose_block(xf.name, prose, options, violations)
+    return desc_count
 
+
+def _scan_diagnostics_issue9(
+    ste_cfg: dict[str, Any],
+    options: _StyleOptions,
+    violations: list[str],
+) -> int:
+    """Scan configured C++ diagnostic files for Issue 9 message violations.
+
+    @satisfies REQ-VG-008-05
+    """
     diag_count = 0
     for diag_rel in ste_cfg.get("diagnostics_files", []):
-        diag_path = root / str(diag_rel)
+        diag_path = options.root / str(diag_rel)
         if not diag_path.exists():
             violations.append(f"Diagnostics file not found: {diag_path}")
             continue
         strings = re.findall(r'return\s+"([^"]+)";', diag_path.read_text(encoding="utf-8"))
         for msg in strings:
-            for s in _split_issue9_sentences(msg):
-                _check_issue9_sentence(f"{diag_path.name} diagnostic", s, violations)
-                if enforce_uk:
-                    _check_british_english_text(
-                        f"{diag_path.name} diagnostic", 0, s, violations, exempt_tokens=uk_exempt
-                    )
-                if enforce_si:
-                    _check_metric_si_text(
-                        f"{diag_path.name} diagnostic", 0, s, violations, exempt_tokens=si_exempt
-                    )
+            _check_issue9_prose_block(f"{diag_path.name} diagnostic", msg, options, violations)
         diag_count += len(strings)
+    return diag_count
 
+
+def _run_doxygen_xml_ste100(
+    config: VanguardConfig,
+    build_dir: pathlib.Path | None,
+    doxygen_xml_dir: pathlib.Path | None,
+) -> int:
+    """Run ASD-STE100 Issue 9 and optional British English checks over Doxygen XML and diagnostics.
+
+    @satisfies REQ-VG-008-05
+    """
+    ste_cfg = config.ste100
+    xml_dir = _resolve_doxygen_xml_dir(config, build_dir, doxygen_xml_dir)
+    if xml_dir is None or not xml_dir.is_dir():
+        print(f"Doxygen XML directory not found: {xml_dir}", file=sys.stderr)
+        return 2
+    options = _StyleOptions(
+        root=config.source_root,
+        enforce_uk=bool(ste_cfg.get("enforce_british_english", True)),
+        uk_exempt={str(x).lower() for x in ste_cfg.get("british_english_allowlist", [])},
+        enforce_si=bool(ste_cfg.get("enforce_metric_si_units", True)),
+        si_exempt={str(x).lower() for x in ste_cfg.get("si_units_allowlist", [])},
+    )
+    violations: list[str] = []
+    xml_files = sorted(xml_dir.glob("*.xml"))
+    desc_count = _scan_doxygen_xml_issue9(xml_files, options, violations)
+    diag_count = _scan_diagnostics_issue9(ste_cfg, options, violations)
     print(
         f"STE100 lint summary: xml_files={len(xml_files)}, "
         f"descriptions={desc_count}, diagnostics={diag_count}, "
@@ -952,6 +1041,47 @@ def _run_doxygen_xml_ste100(
     for item in violations:
         print(f"  [STE100 VIOLATION] {item}", file=sys.stderr)
     return 1 if violations else 0
+
+
+def _scan_build_doxygen_xml(
+    build_dir: pathlib.Path,
+    options: _StyleOptions,
+    violations: list[str],
+) -> int:
+    """Validate Doxygen XML prose generated in a build directory and return sentence count.
+
+    @satisfies REQ-VG-008-05
+    """
+    xml_dir = build_dir / "docs" / "doxygen" / "xml"
+    if not xml_dir.is_dir():
+        return 0
+    sentences_checked = 0
+    for xf in sorted(xml_dir.glob("*.xml")):
+        xml_root = ET.parse(xf).getroot()
+        for elem in xml_root.iter():
+            if elem.tag not in _XML_PROSE_TAGS:
+                continue
+            prose = _extract_xml_prose(elem).strip()
+            if not prose:
+                continue
+            for sentence in _split_sentences(prose):
+                sentences_checked += 1
+                _check_sentence(xf.name, 0, sentence, False, violations)
+                if options.enforce_uk:
+                    _check_british_english_text(xf.name, 0, sentence, violations, exempt_tokens=options.uk_exempt)
+                if options.enforce_si:
+                    _check_metric_si_text(xf.name, 0, sentence, violations, exempt_tokens=options.si_exempt)
+    return sentences_checked
+
+
+def _matches_target(candidate: pathlib.Path, suffixes: set[str], seen: set[pathlib.Path]) -> bool:
+    """Return True when candidate is an unseen file matching the requested suffixes.
+
+    @satisfies REQ-VG-008-02
+    """
+    if candidate in seen or not candidate.is_file():
+        return False
+    return not suffixes or candidate.suffix in suffixes
 
 
 def _iter_uk_targets(root: pathlib.Path, entries: list[str], suffixes: set[str]) -> list[pathlib.Path]:
@@ -966,19 +1096,115 @@ def _iter_uk_targets(root: pathlib.Path, entries: list[str], suffixes: set[str])
         if not base.exists():
             continue
         if base.is_file():
-            if (not suffixes or base.suffix in suffixes) and base not in seen:
+            if _matches_target(base, suffixes, seen):
                 seen.add(base)
                 files.append(base)
             continue
         for candidate in sorted(base.rglob("*")):
-            if not candidate.is_file():
-                continue
             if "__pycache__" in candidate.parts:
                 continue
-            if (not suffixes or candidate.suffix in suffixes) and candidate not in seen:
+            if _matches_target(candidate, suffixes, seen):
                 seen.add(candidate)
                 files.append(candidate)
     return files
+
+
+def _build_style_options(config: VanguardConfig) -> _StyleOptions:
+    """Build shared style scanner options from repository configuration.
+
+    @satisfies REQ-VG-008-03
+    """
+    ste_cfg = config.ste100
+    return _StyleOptions(
+        root=config.source_root,
+        allowlist=load_allowlist(config),
+        project_ids={str(x) for x in ste_cfg.get("project_identifiers", [])},
+        enforce_uk=bool(ste_cfg.get("enforce_british_english", True)),
+        uk_exempt={str(x).lower() for x in ste_cfg.get("british_english_allowlist", [])},
+        enforce_si=bool(ste_cfg.get("enforce_metric_si_units", True)),
+        si_exempt={str(x).lower() for x in ste_cfg.get("si_units_allowlist", [])},
+    )
+
+
+def _scan_markdown_and_cpp_targets(
+    ste_cfg: dict[str, Any],
+    options: _StyleOptions,
+    violations: list[str],
+) -> tuple[int, int]:
+    """Scan configured Markdown files, Markdown directories, and C++ comment targets.
+
+    @satisfies REQ-VG-008-03
+    """
+    files_checked = 0
+    sentences_checked = 0
+    for doc_rel in ste_cfg.get("markdown_files", []):
+        doc_path = options.root / doc_rel
+        if doc_path.exists():
+            files_checked += 1
+            sentences_checked += _check_markdown_file(doc_path, options, violations)
+    for dir_rel in ste_cfg.get("markdown_dirs", []):
+        base = options.root / dir_rel
+        if base.exists():
+            for md in sorted(base.rglob("*.md")):
+                files_checked += 1
+                sentences_checked += _check_markdown_file(md, options, violations)
+    for entry in ste_cfg.get("comment_targets", []):
+        base = options.root / entry["dir"]
+        if not base.exists():
+            continue
+        for ext in entry.get("extensions", [".hpp", ".cpp"]):
+            glob_pat = f"*{ext}" if ext.startswith(".") else ext
+            for cpp in sorted(base.rglob(glob_pat)):
+                files_checked += 1
+                sentences_checked += _check_cpp_file(cpp, options, violations)
+    return files_checked, sentences_checked
+
+
+def _scan_single_style_file(
+    path: pathlib.Path,
+    kind: str,
+    options: _StyleOptions,
+    violations: list[str],
+) -> None:
+    """Run British English and metric SI checks on one SysML, Python, or plain text file.
+
+    @satisfies REQ-VG-008-03
+    """
+    rel = path.relative_to(options.root).as_posix()
+    content = path.read_text(encoding="utf-8")
+    if options.enforce_uk:
+        violations.extend(check_british_english(rel, content, kind=kind, exempt_tokens=options.uk_exempt))
+    if options.enforce_si:
+        violations.extend(check_metric_si_units(rel, content, kind=kind, exempt_tokens=options.si_exempt))
+
+
+def _scan_style_text_targets(
+    ste_cfg: dict[str, Any],
+    options: _StyleOptions,
+    violations: list[str],
+) -> int:
+    """Scan SysML, Python, and extra text targets for British English and metric SI rules.
+
+    @satisfies REQ-VG-008-03
+    """
+    files_checked = 0
+    target_groups = (
+        ("sysml_doc_roots", {".sysml"}, "sysml"),
+        ("python_roots", {".py"}, "python"),
+        ("extra_text_files", set(), "prose"),
+    )
+    for cfg_key, suffixes, kind in target_groups:
+        for path in _iter_uk_targets(options.root, list(ste_cfg.get(cfg_key, [])), suffixes):
+            files_checked += 1
+            if kind != "python":
+                _scan_single_style_file(path, kind, options, violations)
+                continue
+            try:
+                _scan_single_style_file(path, kind, options, violations)
+            except (OSError, tokenize.TokenError) as exc:
+                rel = path.relative_to(options.root).as_posix()
+                violations.append(f"{rel}:1: style-scan-error: {exc}")
+    return files_checked
 
 
 def run_ste100_check(
@@ -993,136 +1219,17 @@ def run_ste100_check(
     ste_cfg = config.ste100
     if str(ste_cfg.get("mode", "markdown_comments")) == "doxygen_xml":
         return _run_doxygen_xml_ste100(config, build_dir, doxygen_xml_dir)
-
-    root = config.source_root
-    allowlist = load_allowlist(config)
-    project_ids = set(str(x) for x in ste_cfg.get("project_identifiers", []))
-    enforce_uk = bool(ste_cfg.get("enforce_british_english", True))
-    uk_exempt = {str(x).lower() for x in ste_cfg.get("british_english_allowlist", [])}
-    enforce_si = bool(ste_cfg.get("enforce_metric_si_units", True))
-    si_exempt = {str(x).lower() for x in ste_cfg.get("si_units_allowlist", [])}
+    options = _build_style_options(config)
     violations: list[str] = []
-    files_checked = 0
-    sentences_checked = 0
-
-    for doc_rel in ste_cfg.get("markdown_files", []):
-        doc_path = root / doc_rel
-        if doc_path.exists():
-            files_checked += 1
-            sentences_checked += _check_markdown_file(
-                doc_path,
-                root,
-                allowlist,
-                project_ids,
-                violations,
-                enforce_uk=enforce_uk,
-                uk_exempt=uk_exempt,
-                enforce_si=enforce_si,
-                si_exempt=si_exempt,
-            )
-
-    for dir_rel in ste_cfg.get("markdown_dirs", []):
-        base = root / dir_rel
-        if base.exists():
-            for md in sorted(base.rglob("*.md")):
-                files_checked += 1
-                sentences_checked += _check_markdown_file(
-                    md,
-                    root,
-                    allowlist,
-                    project_ids,
-                    violations,
-                    enforce_uk=enforce_uk,
-                    uk_exempt=uk_exempt,
-                    enforce_si=enforce_si,
-                    si_exempt=si_exempt,
-                )
-
-    for entry in ste_cfg.get("comment_targets", []):
-        base = root / entry["dir"]
-        if not base.exists():
-            continue
-        for ext in entry.get("extensions", [".hpp", ".cpp"]):
-            glob_pat = f"*{ext}" if ext.startswith(".") else ext
-            for cpp in sorted(base.rglob(glob_pat)):
-                files_checked += 1
-                sentences_checked += _check_cpp_file(
-                    cpp,
-                    root,
-                    allowlist,
-                    project_ids,
-                    violations,
-                    enforce_uk=enforce_uk,
-                    uk_exempt=uk_exempt,
-                    enforce_si=enforce_si,
-                    si_exempt=si_exempt,
-                )
-
-    if enforce_uk or enforce_si:
-        for sysml_path in _iter_uk_targets(root, list(ste_cfg.get("sysml_doc_roots", [])), {".sysml"}):
-            rel = sysml_path.relative_to(root).as_posix()
-            files_checked += 1
-            content = sysml_path.read_text(encoding="utf-8")
-            if enforce_uk:
-                violations.extend(
-                    check_british_english(rel, content, kind="sysml", exempt_tokens=uk_exempt)
-                )
-            if enforce_si:
-                violations.extend(
-                    check_metric_si_units(rel, content, kind="sysml", exempt_tokens=si_exempt)
-                )
-        for py_path in _iter_uk_targets(root, list(ste_cfg.get("python_roots", [])), {".py"}):
-            rel = py_path.relative_to(root).as_posix()
-            files_checked += 1
-            try:
-                content = py_path.read_text(encoding="utf-8")
-                if enforce_uk:
-                    violations.extend(
-                        check_british_english(rel, content, kind="python", exempt_tokens=uk_exempt)
-                    )
-                if enforce_si:
-                    violations.extend(
-                        check_metric_si_units(rel, content, kind="python", exempt_tokens=si_exempt)
-                    )
-            except (OSError, tokenize.TokenError) as exc:
-                violations.append(f"{rel}:1: style-scan-error: {exc}")
-        for extra_path in _iter_uk_targets(root, list(ste_cfg.get("extra_text_files", [])), set()):
-            rel = extra_path.relative_to(root).as_posix()
-            files_checked += 1
-            content = extra_path.read_text(encoding="utf-8")
-            if enforce_uk:
-                violations.extend(
-                    check_british_english(rel, content, kind="prose", exempt_tokens=uk_exempt)
-                )
-            if enforce_si:
-                violations.extend(
-                    check_metric_si_units(rel, content, kind="prose", exempt_tokens=si_exempt)
-                )
-
+    files_checked, sentences_checked = _scan_markdown_and_cpp_targets(ste_cfg, options, violations)
+    if options.enforce_uk or options.enforce_si:
+        files_checked += _scan_style_text_targets(ste_cfg, options, violations)
     if ste_cfg.get("check_doxygen_xml", False) and build_dir is not None:
-        xml_dir = build_dir / "docs" / "doxygen" / "xml"
-        if xml_dir.is_dir():
-            for xf in sorted(xml_dir.glob("*.xml")):
-                xml_root = ET.parse(xf).getroot()
-                for elem in xml_root.iter():
-                    if elem.tag not in {"briefdescription", "detaileddescription", "parameterdescription"}:
-                        continue
-                    prose = _extract_xml_prose(elem).strip()
-                    if not prose:
-                        continue
-                    for s in _split_sentences(prose):
-                        sentences_checked += 1
-                        _check_sentence(xf.name, 0, s, False, violations)
-                        if enforce_uk:
-                            _check_british_english_text(xf.name, 0, s, violations, exempt_tokens=uk_exempt)
-                        if enforce_si:
-                            _check_metric_si_text(xf.name, 0, s, violations, exempt_tokens=si_exempt)
-
+        sentences_checked += _scan_build_doxygen_xml(build_dir, options, violations)
     if violations:
         print("ASD-STE100 / British English / SI unit violations found:", file=sys.stderr)
         for v in violations:
             print(f"  - {v}", file=sys.stderr)
         return 1
-
     print(f"ASD-STE100 check passed ({files_checked} files, {sentences_checked} sentences checked).")
     return 0

@@ -13,24 +13,26 @@ Install system packages before running Vanguard quality gates or provisioning fo
 **Fedora (`dnf`):**
 
 ```bash
-sudo dnf install -y python3 python3-pip java-21-openjdk-headless clang clang-tools-extra gcc-c++ cmake ninja-build doxygen gtest-devel git curl
+sudo dnf install -y python3 python3-pip java-21-openjdk-headless clang clang-tools-extra gcc-c++ cmake ninja-build doxygen gtest-devel cargo rust git curl
 ```
 
-**Debian and Ubuntu (`apt`):**
+**Debian Trixie and Ubuntu (`apt`):**
 
 ```bash
-sudo apt-get update && sudo apt-get install -y python3 python3-venv python3-pip openjdk-21-jre-headless clang clang-format g++ cmake ninja-build doxygen libgtest-dev git curl
+sudo apt-get update && sudo apt-get install -y python3 python3-venv python3-pip openjdk-21-jre-headless clang clang-format g++ cmake ninja-build doxygen libgtest-dev cargo rustc git curl
 ```
 
 **Formal verification tools:**
 
-- Install `syster` (or `syside`) on `PATH` for `SysML` v2 validation.
-- For bounded model checking (`BMC`) harnesses, install `esbmc` on `PATH`.
-- Provision `Z3` and `TLA+`/`TLC` into `${VANGUARD_TOOLS_DIR}` (default `.cache/verify-tools`) and write `verification/toolchain.lock`:
+Install the pinned `syster` `SysML` v2 validator with `--locked` (required on Debian Trixie `rustc 1.85`) and add Cargo binaries to `PATH`. Then provision `Z3` and `TLA+`/`TLC` (`v1.7.4`) into `${VANGUARD_TOOLS_DIR}` (default `.cache/verify-tools`):
 
 ```bash
+cargo install --locked syster-cli --version 0.5.1-alpha
+export PATH="$HOME/.cargo/bin:$PATH"
 python3 scripts/provision_tools.py --write-lock
 ```
+
+Add `export PATH="$HOME/.cargo/bin:$PATH"` to your shell profile (`~/.bashrc` or `~/.zshrc`) so `syster` stays available in new shells. For bounded model checking (`BMC`) harnesses, install `esbmc` on `PATH`.
 
 ## Consumption via Git Submodule
 
@@ -136,8 +138,10 @@ Vanguard verifies its own models, traceability bijection, Python AST symbols, `Z
 
 ```bash
 python3 scripts/provision_tools.py --write-lock
+python3 vanguard.py install-hooks .
 python3 -m unittest discover -s tests -v
 python3 vanguard.py ste100 .
+python3 vanguard.py code-standards .
 python3 vanguard.py test-matrix . build
 python3 vanguard.py sysml-verify . build
 ```

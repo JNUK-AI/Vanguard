@@ -5,6 +5,7 @@ from __future__ import annotations
 import pathlib
 import re
 import sys
+from typing import Any
 
 from .config import VanguardConfig
 
@@ -59,6 +60,57 @@ def check_library_isolation(
     return violations
 
 
+def _check_file_dependencies(
+    path: pathlib.Path,
+    rel_str: str,
+    src_mod: str,
+    allowed: dict[str, set[str]],
+    inc_re: re.Pattern[str],
+) -> list[str]:
+    """Check #include directives in a single source file against allowed module edges.
+
+    @satisfies REQ-VG-007
+    """
+    violations: list[str] = []
+    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        im = inc_re.match(line)
+        if not im:
+            continue
+        dst_mod = im.group(1)
+        if dst_mod != src_mod and dst_mod not in allowed[src_mod]:
+            violations.append(f"{rel_str}:{lineno}: disallowed dependency '{src_mod}' -> '{dst_mod}'")
+    return violations
+
+
+def _check_module_dag(root: pathlib.Path, dag_cfg: dict[str, Any]) -> list[str]:
+    """Scan configured source roots for module include DAG violations.
+
+    @satisfies REQ-VG-007
+    """
+    spec_name = str(dag_cfg.get("spec_name", "ModuleDagSpec"))
+    allowed = load_allowed_edges(root / str(dag_cfg["sysml_file"]), spec_name)
+    inc_re = re.compile(str(dag_cfg.get("include_regex", r'^\s*#\s*include\s+"([^/]+)/[^"]+"')))
+    mod_re = re.compile(str(dag_cfg.get("module_path_regex", r"(?:^|/)(?:include|src)/([a-z0-9_]+)/")))
+    violations: list[str] = []
+    for scan_root in dag_cfg.get("scan_roots", ["include", "src"]):
+        base = root / scan_root
+        if not base.exists():
+            continue
+        for path in sorted(base.rglob("*")):
+            if path.suffix not in {".hpp", ".cpp"}:
+                continue
+            rel_str = str(path.relative_to(root)).replace("\\", "/")
+            mm = mod_re.search(rel_str)
+            if not mm:
+                continue
+            src_mod = mm.group(1)
+            if src_mod not in allowed:
+                violations.append(f"Unknown module '{src_mod}' in {rel_str}")
+                continue
+            violations.extend(_check_file_dependencies(path, rel_str, src_mod, allowed, inc_re))
+    return violations
+
+
 def run_dag_check(config: VanguardConfig) -> int:
     """Run configured module DAG and reusable-library isolation checks.
 
@@ -69,32 +121,7 @@ def run_dag_check(config: VanguardConfig) -> int:
     violations: list[str] = []
 
     if dag_cfg.get("sysml_file"):
-        spec_name = str(dag_cfg.get("spec_name", "ModuleDagSpec"))
-        allowed = load_allowed_edges(root / str(dag_cfg["sysml_file"]), spec_name)
-        inc_re = re.compile(str(dag_cfg.get("include_regex", r'^\s*#\s*include\s+"([^/]+)/[^"]+"')))
-        mod_re = re.compile(str(dag_cfg.get("module_path_regex", r"(?:^|/)(?:include|src)/([a-z0-9_]+)/")))
-        for scan_root in dag_cfg.get("scan_roots", ["include", "src"]):
-            base = root / scan_root
-            if not base.exists():
-                continue
-            for path in sorted(base.rglob("*")):
-                if path.suffix not in {".hpp", ".cpp"}:
-                    continue
-                rel_str = str(path.relative_to(root)).replace("\\", "/")
-                mm = mod_re.search(rel_str)
-                if not mm:
-                    continue
-                src_mod = mm.group(1)
-                if src_mod not in allowed:
-                    violations.append(f"Unknown module '{src_mod}' in {rel_str}")
-                    continue
-                for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-                    im = inc_re.match(line)
-                    if not im:
-                        continue
-                    dst_mod = im.group(1)
-                    if dst_mod != src_mod and dst_mod not in allowed[src_mod]:
-                        violations.append(f"{rel_str}:{lineno}: disallowed dependency '{src_mod}' -> '{dst_mod}'")
+        violations.extend(_check_module_dag(root, dag_cfg))
 
     iso_cfg = dag_cfg.get("library_isolation")
     if isinstance(iso_cfg, dict):

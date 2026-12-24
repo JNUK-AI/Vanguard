@@ -17,17 +17,17 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | Parent / Standalone | Leaf IDs | Owning Files | Status |
 | :--- | :--- | :--- | :--- |
 | `REQ-VG-001` | `REQ-VG-001-01`, `REQ-VG-001-02` | `vanguard/toolchain.py`, `scripts/provision_tools.py` | `verified` / `audited_tcb` |
-| `REQ-VG-002` | `REQ-VG-002-01`, `REQ-VG-002-02` | `vanguard/sysml.py` | `verified` |
-| `REQ-VG-003` | `REQ-VG-003-01`..`REQ-VG-003-04` | `vanguard/traceability.py` | `verified` |
+| `REQ-VG-002` | `REQ-VG-002-01`..`REQ-VG-002-03` | `vanguard/sysml.py` | `verified` |
+| `REQ-VG-003` | `REQ-VG-003-01`..`REQ-VG-003-05` | `vanguard/traceability.py` | `verified` |
 | `REQ-VG-004` | standalone leaf | `vanguard/abi.py` | `verified` |
-| `REQ-VG-005` | `REQ-VG-005-01`, `REQ-VG-005-02` | `vanguard/proofs.py`, `verification/check_obligation.py` | `verified` |
+| `REQ-VG-005` | `REQ-VG-005-01`..`REQ-VG-005-03` | `vanguard/proofs.py`, `verification/check_obligation.py` | `verified` |
 | `REQ-VG-006` | `REQ-VG-006-01`..`REQ-VG-006-04` | `vanguard/cli.py`, `vanguard.py`, `vanguard/config.py` | `verified` |
 | `REQ-VG-007` | standalone leaf | `vanguard/dag_check.py` | `verified` |
-| `REQ-VG-008` | `REQ-VG-008-01`..`REQ-VG-008-03` | `vanguard/ste100_check.py` | `audited_tcb` |
+| `REQ-VG-008` | `REQ-VG-008-01`..`REQ-VG-008-05` | `vanguard/ste100_check.py` | `audited_tcb` |
 | `REQ-VG-009` | `REQ-VG-009-01`..`REQ-VG-009-04` | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py` | `audited_tcb` |
 | `REQ-VG-010` | `REQ-VG-010-01`, `REQ-VG-010-02` | `vanguard/hooks.py`, `vanguard/__init__.py` | `audited_tcb` |
-| `REQ-VG-011` | `REQ-VG-011-01`..`REQ-VG-011-03` | `vanguard/test_matrix.py` | `verified` |
-| `REQ-VG-012` | `REQ-VG-012-01`..`REQ-VG-012-03` | `vanguard/commit_report.py` | `verified` |
+| `REQ-VG-011` | `REQ-VG-011-01`..`REQ-VG-011-04` | `vanguard/test_matrix.py` | `verified` |
+| `REQ-VG-012` | `REQ-VG-012-01`..`REQ-VG-012-05` | `vanguard/commit_report.py` | `verified` |
 | `REQ-VG-013` | `REQ-VG-013-01`..`REQ-VG-013-04` | `vanguard/code_standards.py` | `verified` |
 | `REQ-VG-014` | `REQ-VG-014-01`, `REQ-VG-014-02` | `vanguard/project_init.py` | `runtime` |
 

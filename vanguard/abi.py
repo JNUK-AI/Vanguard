@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import pathlib
 import re
 import sys
+from typing import Any
 
 from .config import VanguardConfig
 from .sysml import extract_block
@@ -121,22 +123,39 @@ def compare_maps(label: str, model: dict[str, int], code: dict[str, int], errors
     return len(code)
 
 
-def verify_abi_refinement(config: VanguardConfig) -> dict[str, int]:
-    """Verify all declarative enum and constant ABI refinements in [abi].
+def _build_cpp_constant_map(cpp_text: str, spec: dict[str, Any]) -> dict[str, int]:
+    """Extract constexpr, sizeof, offsetof, and derived integer constants from C++ source.
 
     @satisfies REQ-VG-004
     """
-    abi_cfg = config.abi
-    enum_specs = abi_cfg.get("enums", [])
-    const_specs = abi_cfg.get("constants", [])
-    if not enum_specs and not const_specs:
-        return {"enums": 0, "layout_constants": 0}
+    code_map: dict[str, int] = {}
+    for name in spec.get("constexpr", []):
+        code_map[name] = parse_cpp_constexpr_int(cpp_text, name)
+    for name, struct_name in spec.get("sizeof", {}).items():
+        code_map[name] = parse_cpp_sizeof_assert(cpp_text, struct_name)
+    for name, pair in spec.get("offsetof", {}).items():
+        code_map[name] = parse_cpp_offsetof_assert(cpp_text, pair[0], pair[1])
+    for name, expr in spec.get("derived", {}).items():
+        lhs = code_map[expr["lhs"]]
+        rhs = code_map[expr["rhs"]]
+        op = expr.get("op", "sub")
+        if op == "sub":
+            code_map[name] = lhs - rhs
+        elif op == "add":
+            code_map[name] = lhs + rhs
+        else:
+            raise RuntimeError(f"Unsupported derived ABI op '{op}' for '{name}'")
+    return code_map
 
-    source_root = config.source_root
-    errors: list[str] = []
+
+def _verify_enum_specs(
+    source_root: pathlib.Path, enum_specs: list[dict[str, Any]], errors: list[str]
+) -> dict[str, int]:
+    """Verify configured SysML-to-C++ enum specifications and return counts per group.
+
+    @satisfies REQ-VG-004
+    """
     enum_counts: dict[str, int] = {}
-    const_count = 0
-
     for spec in enum_specs:
         sysml_text = (source_root / spec["sysml_file"]).read_text(encoding="utf-8")
         cpp_text = (source_root / spec["cpp_file"]).read_text(encoding="utf-8")
@@ -150,28 +169,30 @@ def verify_abi_refinement(config: VanguardConfig) -> dict[str, int]:
             errors,
         )
         enum_counts[group] = enum_counts.get(group, 0) + count
+    return enum_counts
+
+
+def verify_abi_refinement(config: VanguardConfig) -> dict[str, int]:
+    """Verify all declarative enum and constant ABI refinements in [abi].
+
+    @satisfies REQ-VG-004
+    """
+    abi_cfg = config.abi
+    enum_specs = abi_cfg.get("enums", [])
+    const_specs = abi_cfg.get("constants", [])
+    if not enum_specs and not const_specs:
+        return {"enums": 0, "layout_constants": 0}
+
+    source_root = config.source_root
+    errors: list[str] = []
+    enum_counts = _verify_enum_specs(source_root, enum_specs, errors)
+    const_count = 0
 
     for spec in const_specs:
         sysml_text = (source_root / spec["sysml_file"]).read_text(encoding="utf-8")
         cpp_text = (source_root / spec["cpp_file"]).read_text(encoding="utf-8")
         label = str(spec.get("label", spec["sysml_part"]))
-        code_map: dict[str, int] = {}
-        for name in spec.get("constexpr", []):
-            code_map[name] = parse_cpp_constexpr_int(cpp_text, name)
-        for name, struct_name in spec.get("sizeof", {}).items():
-            code_map[name] = parse_cpp_sizeof_assert(cpp_text, struct_name)
-        for name, pair in spec.get("offsetof", {}).items():
-            code_map[name] = parse_cpp_offsetof_assert(cpp_text, pair[0], pair[1])
-        for name, expr in spec.get("derived", {}).items():
-            lhs = code_map[expr["lhs"]]
-            rhs = code_map[expr["rhs"]]
-            op = expr.get("op", "sub")
-            if op == "sub":
-                code_map[name] = lhs - rhs
-            elif op == "add":
-                code_map[name] = lhs + rhs
-            else:
-                raise RuntimeError(f"Unsupported derived ABI op '{op}' for '{name}'")
+        code_map = _build_cpp_constant_map(cpp_text, spec)
         const_count += compare_maps(
             label,
             parse_sysml_int_part(sysml_text, spec["sysml_part"]),
