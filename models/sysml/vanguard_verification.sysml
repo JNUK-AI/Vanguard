@@ -1357,6 +1357,24 @@ package VanguardVerification {
         }
     }
 
+    verification def VerifyLibclangConstMethodAnalysis {
+        doc /* Traces explicit and implicit member mutation detection on native Clang cursors to SMT and C++23 tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-20";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/libclang_rules.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
     verification def VerifyProjectOnboardingScaffolding {
         doc /* Parent trace for uniform new-project bootstrapping across C++23 and Python repositories. */
         @VerificationTrace {

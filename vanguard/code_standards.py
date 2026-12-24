@@ -578,6 +578,125 @@ def _track_static_method_line(raw_line: bytes, prev_line: bytes, state: dict[str
         state["ft_static"] = any((state.get("ft_static"), indent == state.get("ft_child")))
 
 
+def _is_mutating_qual_type(qtype: str) -> bool:
+    """Return True when qtype is a non-const object pointer or lvalue reference.
+
+    @satisfies REQ-VG-013-10
+    """
+    if re.match(r"^\s*const\b", qtype) or "(*)" in qtype or ("&&" in qtype and "*" not in qtype):
+        return False
+    return "*" in qtype or "&" in qtype
+
+
+def _json_expr_touches_this(node: dict[str, Any], aliases: set[str]) -> bool:
+    """Return True when a JSON AST subtree references CXXThisExpr or a mutable alias.
+
+    @satisfies REQ-VG-013-10
+    """
+    for item in (node, *_ast_descendants(node)):
+        kind = item.get("kind")
+        if kind == "CXXThisExpr":
+            return True
+        if kind == "DeclRefExpr" and item.get("referencedDecl", {}).get("name", "") in aliases:
+            return True
+    return False
+
+
+def _collect_json_this_aliases(descs: list[dict[str, Any]]) -> set[str]:
+    """Collect local mutable reference or pointer variables initialised from this members.
+
+    @satisfies REQ-VG-013-10
+    """
+    aliases: set[str] = set()
+    changed = True
+    while changed:
+        changed = False
+        for desc in descs:
+            if desc.get("kind") != "VarDecl":
+                continue
+            name = str(desc.get("name", ""))
+            if not name or name in aliases or not _is_mutating_qual_type(str(desc.get("type", {}).get("qualType", ""))):
+                continue
+            inits = [c for c in desc.get("inner", ()) if isinstance(c, dict)]
+            if inits and _json_expr_touches_this(inits[-1], aliases):
+                aliases.add(name)
+                changed = True
+    return aliases
+
+
+def _json_args_mutate_this(args: list[dict[str, Any]], aliases: set[str]) -> bool:
+    """Return True when a JSON AST call passes a member or alias by non-const pointer or ref.
+
+    @satisfies REQ-VG-013-10
+    """
+    for arg in args:
+        if not _json_expr_touches_this(arg, aliases):
+            continue
+        qt = str(arg.get("type", {}).get("qualType", ""))
+        is_non_const = not re.match(r"^\s*const\b", qt)
+        if is_non_const and (("*" in qt and "(*)" not in qt) or arg.get("valueCategory") == "lvalue"):
+            return True
+    return False
+
+
+def _unwrap_json_callee(node: dict[str, Any]) -> dict[str, Any]:
+    """Unwrap ImplicitCastExpr wrappers around a CXXOperatorCallExpr callee node.
+
+    @satisfies REQ-VG-013-10
+    """
+    callee = node
+    while callee.get("kind") == "ImplicitCastExpr" and callee.get("inner"):
+        nxt = callee["inner"][0]
+        if not isinstance(nxt, dict):
+            break
+        callee = nxt
+    return callee
+
+
+def _json_call_mutates_this(desc: dict[str, Any], aliases: set[str]) -> bool:
+    """Return True when a JSON AST call invokes a non-const method or mutating argument on this.
+
+    @satisfies REQ-VG-013-10
+    """
+    dkind = desc.get("kind", "")
+    inner = [c for c in desc.get("inner", ()) if isinstance(c, dict)]
+    if all((dkind in ("CXXMemberCallExpr", "CallExpr"), bool(inner), inner[0].get("kind") in ("MemberExpr", "CXXDependentScopeMemberExpr") if inner else False)):
+        base = next((c for c in inner[0].get("inner", ()) if isinstance(c, dict)), None)
+        base_qt = str(base.get("type", {}).get("qualType", "")) if base is not None else "const"
+        if all((base is not None, not re.match(r"^\s*const\b", base_qt), _json_expr_touches_this(base, aliases) if base is not None else False)):
+            return True
+        return _json_args_mutate_this(inner[1:], aliases)
+    if all((dkind == "CXXOperatorCallExpr", len(inner) >= 2)):
+        rd = _unwrap_json_callee(inner[0]).get("referencedDecl", {})
+        is_non_const_method = all((rd.get("kind") == "CXXMethodDecl", ") const" not in str(rd.get("type", {}).get("qualType", ""))))
+        if all((is_non_const_method, _json_expr_touches_this(inner[1], aliases))):
+            return True
+        return _json_args_mutate_this(inner[1:], aliases)
+    args = inner if dkind == "CXXConstructExpr" else inner[1:]
+    return _json_args_mutate_this(args, aliases)
+
+
+def _json_stmt_mutates_this(desc: dict[str, Any], aliases: set[str]) -> bool:
+    """Return True when one JSON AST descendant node mutates this or a mutable alias.
+
+    @satisfies REQ-VG-013-10
+    """
+    dkind = desc.get("kind", "")
+    is_assign = all((dkind in ("BinaryOperator", "CompoundAssignOperator"), desc.get("opcode") in _ASSIGN_OPCODES))
+    is_inc = all((dkind == "UnaryOperator", desc.get("opcode") in _INC_OPCODES))
+    if is_assign or is_inc:
+        return _json_expr_touches_this((desc.get("inner") or [{}])[0], aliases)
+    if dkind in ("CallExpr", "CXXMemberCallExpr", "CXXOperatorCallExpr", "CXXConstructExpr"):
+        return _json_call_mutates_this(desc, aliases)
+    if dkind != "ReturnStmt":
+        return False
+    ret_in = [c for c in desc.get("inner", ()) if isinstance(c, dict)]
+    if not ret_in:
+        return False
+    ret_qt = str(ret_in[0].get("type", {}).get("qualType", ""))
+    return all(("*" in ret_qt, "(*)" not in ret_qt, not re.match(r"^\s*const\b", ret_qt), _json_expr_touches_this(ret_in[0], aliases)))
+
+
 def _check_const_method(
     node: dict[str, Any],
     static_ids: set[str] | frozenset[str] = frozenset(),
@@ -606,16 +725,10 @@ def _check_const_method(
     body = next((c for c in children if c.get("kind") == "CompoundStmt"), None)
     if body is None or any(c.get("kind") == "OverrideAttr" for c in children):
         return []
-    for desc in _ast_descendants(body):
-        dkind = desc.get("kind", "")
-        is_assign = all((dkind == "BinaryOperator", desc.get("opcode") in _ASSIGN_OPCODES))
-        is_inc = all((dkind == "UnaryOperator", desc.get("opcode") in _INC_OPCODES))
-        if any((is_assign, is_inc)):
-            lhs_nodes = _ast_descendants((desc.get("inner") or [{}])[0])
-            if any(n.get("kind") in ("MemberExpr", "CXXThisExpr") for n in lhs_nodes):
-                return []
-        if dkind == "CXXMemberCallExpr" and any(n.get("kind") == "CXXThisExpr" for n in _ast_descendants(desc)):
-            return []
+    descs = _ast_descendants(body)
+    aliases = _collect_json_this_aliases(descs)
+    if any(_json_stmt_mutates_this(desc, aliases) for desc in descs):
+        return []
     return [(0, "MISRA-M23-019", f"Non-mutating member function '{name}' must be marked const.")]
 
 
@@ -698,7 +811,7 @@ def _check_implicit_cast_rule(node: dict[str, Any], ctx: dict[str, Any]) -> list
 
     @satisfies REQ-VG-013-04
     """
-    if any((node.get("kind") != "ImplicitCastExpr", _is_external_macro_spelling(node, ctx))):
+    if any((node.get("kind") != "ImplicitCastExpr", bool(node.get("isPartOfExplicitCast")), _is_external_macro_spelling(node, ctx))):
         return []
     cast_kind = str(node.get("castKind", ""))
     inner_list = node.get("inner", ())
@@ -712,7 +825,9 @@ def _check_implicit_cast_rule(node: dict[str, Any], ctx: dict[str, Any]) -> list
     if all((cast_kind == "IntegralCast", inner.get("kind") != "IntegerLiteral")):
         src_bits, src_sig = _INT_TYPE_INFO.get(src, (0, False))
         dst_bits, dst_sig = _INT_TYPE_INFO.get(dst, (1024, src_sig))
-        if all((src_bits > 0, any((dst_bits < src_bits, dst_sig != src_sig)))):
+        src_min, src_max = (-(1 << (src_bits - 1)), (1 << (src_bits - 1)) - 1) if src_sig else (0, (1 << src_bits) - 1)
+        dst_min, dst_max = (-(1 << (dst_bits - 1)), (1 << (dst_bits - 1)) - 1) if dst_sig else (0, (1 << dst_bits) - 1)
+        if all((src_bits > 0, any((src_min < dst_min, src_max > dst_max)))):
             return [(0, "MISRA-M23-023", f"Disallow implicit narrowing or sign-changing integral conversion from '{src}' to '{dst}'; use explicit static_cast.")]
     return []
 

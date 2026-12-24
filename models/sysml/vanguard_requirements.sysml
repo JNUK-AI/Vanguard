@@ -838,6 +838,17 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-013-20'> LibclangConstMethodAnalysis :> CodeStandardsEnforcement {
+        doc /* Vanguard shall detect explicit and implicit member mutations on native Clang cursors before flagging missing const qualifiers. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Native Const Method Analysis";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
     requirement def <'REQ-VG-014'> ProjectOnboardingScaffolding {
         doc /* Vanguard shall bootstrap new C++23 and Python repositories with uniform development standards and verification gates. */
         @NormativeRef {

@@ -337,6 +337,120 @@ def main() -> int:
     )
     assert s_mut_prov.check() == z3.sat, "Mutation check failed: expansion-only guard did not trigger false positive"
 
+    # 12. MISRA-M23-023 explicit-cast and value-preserving promotion checks, plus M23-019 implicit-this checks.
+    in_explicit_cast = z3.Bool("in_explicit_cast")
+    src_min = z3.Int("src_min")
+    src_max = z3.Int("src_max")
+    dst_min = z3.Int("dst_min")
+    dst_max = z3.Int("dst_max")
+    src_signed = z3.Bool("src_signed")
+    dst_signed = z3.Bool("dst_signed")
+
+    range_loss = z3.Or(src_min < dst_min, src_max > dst_max)
+    m023_flag = z3.And(z3.Not(in_explicit_cast), range_loss)
+
+    # Soundness: explicit static_cast wrapper must never emit MISRA-M23-023.
+    s_exp_cast = z3.Solver()
+    s_exp_cast.add(in_explicit_cast, m023_flag)
+    assert s_exp_cast.check() == z3.unsat, "Soundness failed: explicit cast emitted MISRA-M23-023"
+
+    # Soundness: value-preserving uint16_t -> int promotion must not emit MISRA-M23-023.
+    s_u16_prom = z3.Solver()
+    s_u16_prom.add(
+        z3.Not(in_explicit_cast),
+        src_min == 0,
+        src_max == 65535,
+        dst_min == -2147483648,
+        dst_max == 2147483647,
+        m023_flag,
+    )
+    assert s_u16_prom.check() == z3.unsat, "Soundness failed: uint16_t -> int promotion emitted MISRA-M23-023"
+
+    # Soundness: unsafe uint32_t -> int32_t, int16_t -> uint32_t, and int64_t -> int32_t must emit MISRA-M23-023.
+    for label, smin, smax, dmin, dmax in (
+        ("uint32_to_int32", 0, 4294967295, -2147483648, 2147483647),
+        ("int16_to_uint32", -32768, 32767, 0, 4294967295),
+        ("int64_to_int32", -(1 << 63), (1 << 63) - 1, -2147483648, 2147483647),
+    ):
+        s_bad = z3.Solver()
+        s_bad.add(
+            z3.Not(in_explicit_cast),
+            src_min == smin,
+            src_max == smax,
+            dst_min == dmin,
+            dst_max == dmax,
+            z3.Not(m023_flag),
+        )
+        assert s_bad.check() == z3.unsat, f"Soundness failed: {label} bypassed MISRA-M23-023"
+
+    # Valid model: explicit static_cast<uint8_t>(int) passes without MISRA-M23-023.
+    sat_exp = z3.Solver()
+    sat_exp.add(in_explicit_cast, src_min == -2147483648, src_max == 2147483647, dst_min == 0, dst_max == 255, z3.Not(m023_flag))
+    assert sat_exp.check() == z3.sat, "Vacuity check failed: explicit cast model unsatisfiable"
+
+    # Mutant checks: dropping in_explicit_cast or rejecting sign change falsely flags valid code.
+    mut_no_exp = z3.Solver()
+    mut_no_exp.add(in_explicit_cast, src_min == -2147483648, src_max == 2147483647, dst_min == 0, dst_max == 255, range_loss)
+    assert mut_no_exp.check() == z3.sat, "Mutation check failed: missing explicit-cast guard admitted no defect"
+
+    mut_sign_only = z3.Solver()
+    mut_sign_only.add(
+        z3.Not(in_explicit_cast),
+        z3.Not(src_signed),
+        dst_signed,
+        src_min == 0,
+        src_max == 65535,
+        dst_min == -2147483648,
+        dst_max == 2147483647,
+        z3.And(z3.Not(in_explicit_cast), src_signed != dst_signed),
+    )
+    assert mut_sign_only.check() == z3.sat, "Mutation check failed: sign-only guard did not flag uint16_t -> int"
+
+    # MISRA-M23-019 implicit member mutation soundness, valid-model, and relaxed-mutant checks.
+    has_explicit_this_mut = z3.Bool("has_explicit_this_mut")
+    has_implicit_member_mut = z3.Bool("has_implicit_member_mut")
+    has_alias_or_arg_mut = z3.Bool("has_alias_or_arg_mut")
+    is_method_mutating = z3.Or(has_explicit_this_mut, has_implicit_member_mut, has_alias_or_arg_mut)
+    m019_flag = z3.And(
+        method_is_member,
+        z3.Not(method_is_static),
+        z3.Not(is_method_mutating),
+        z3.Not(method_is_const),
+    )
+
+    s_imp_mut = z3.Solver()
+    s_imp_mut.add(has_implicit_member_mut, m019_flag)
+    assert s_imp_mut.check() == z3.unsat, "Soundness failed: implicit member mutation triggered MISRA-M23-019"
+
+    sat_imp_mut = z3.Solver()
+    sat_imp_mut.add(
+        method_is_member,
+        z3.Not(method_is_static),
+        z3.Not(has_explicit_this_mut),
+        has_implicit_member_mut,
+        z3.Not(has_alias_or_arg_mut),
+        z3.Not(method_is_const),
+        z3.Not(m019_flag),
+    )
+    assert sat_imp_mut.check() == z3.sat, "Vacuity check failed: implicit member mutation model unsatisfiable"
+
+    mut_explicit_only = z3.And(
+        method_is_member,
+        z3.Not(method_is_static),
+        z3.Not(has_explicit_this_mut),
+        z3.Not(method_is_const),
+    )
+    s_mut_m019 = z3.Solver()
+    s_mut_m019.add(
+        method_is_member,
+        z3.Not(method_is_static),
+        z3.Not(has_explicit_this_mut),
+        has_implicit_member_mut,
+        z3.Not(method_is_const),
+        mut_explicit_only,
+    )
+    assert s_mut_m019.check() == z3.sat, "Mutation check failed: explicit-only guard did not flag implicit member mutation"
+
     print("PASS: code_standards_soundness (unsat soundness, sat models, sat mutant)")
     return 0
 

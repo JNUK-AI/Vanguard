@@ -25,6 +25,9 @@ CXCursor_Namespace = 22
 CXCursor_LinkageSpec = 23
 CXCursor_TranslationUnit = 350
 
+_CX_UNEXPOSED_EXPR = 100
+_EXPLICIT_CAST_CURSORS = frozenset({117, 124, 125, 126, 127, 128})
+
 _PRUNABLE_SCOPES = frozenset({
     CXCursor_TranslationUnit,
     CXCursor_Namespace,
@@ -242,6 +245,8 @@ class LibClangApi:
         self.get_type_spelling = _bind_symbol(lib, "clang_getTypeSpelling", [CXType], CXString)
         self.get_result_type = _bind_symbol(lib, "clang_getCursorResultType", [CXCursor], CXType)
         self.get_pointee_type = _bind_symbol(lib, "clang_getPointeeType", [CXType], CXType)
+        self.get_num_arg_types = _bind_symbol(lib, "clang_getNumArgTypes", [CXType], c_i)
+        self.get_arg_type = _bind_symbol(lib, "clang_getArgType", [CXType, c_u], CXType)
         self.is_const_type = _bind_symbol(lib, "clang_isConstQualifiedType", [CXType], c_u)
         self.get_semantic_parent = _bind_symbol(lib, "clang_getCursorSemanticParent", [CXCursor], CXCursor)
         self.get_referenced = _bind_symbol(lib, "clang_getCursorReferenced", [CXCursor], CXCursor)
@@ -416,13 +421,15 @@ def _walk_project_cursors(
 
     @satisfies REQ-VG-013-14
     """
-    stack: list[tuple[CXCursor, bool]] = [(c, True) for c in reversed(api.children(tu_cursor))]
+    stack: list[tuple[CXCursor, bool, bool]] = [(c, True, False) for c in reversed(api.children(tu_cursor))]
     while stack:
-        cursor, in_ns_scope = stack.pop()
+        cursor, in_ns_scope, in_explicit_cast = stack.pop()
+        ctx["in_explicit_cast"] = in_explicit_cast
         if not _visit_project_node(api, cursor, ctx, in_ns_scope, evaluator):
             continue
         next_ns = in_ns_scope and cursor.kind in _PRUNABLE_SCOPES
-        stack.extend((c, next_ns) for c in reversed(api.children(cursor)))
+        next_explicit = (cursor.kind in _EXPLICIT_CAST_CURSORS) or (in_explicit_cast and cursor.kind == _CX_UNEXPOSED_EXPR)
+        stack.extend((c, next_ns, next_explicit) for c in reversed(api.children(cursor)))
 
 
 def analyse_tu_with_libclang(job: dict[str, Any]) -> dict[str, Any]:

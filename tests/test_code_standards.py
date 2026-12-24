@@ -1208,6 +1208,192 @@ class CodeStandardsTests(unittest.TestCase):
                 report["findings"],
             )
 
+    def test_misra_m23_023_allows_explicit_casts_and_value_preserving_promotions(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            src = root / "src"
+            src.mkdir()
+            (src / "repro.cpp").write_text(
+                "#include <stdint.h>\n"
+                "uint8_t f(int value) { return static_cast<uint8_t>(value); }\n"
+                "bool g(uint16_t a, uint16_t b) { return a == b; }\n",
+                encoding="utf-8",
+            )
+            (src / "casts_parity.cpp").write_text(
+                "#include <stdint.h>\n"
+                "int take_int(int x) { return x; }\n"
+                "uint8_t ok_static(int v) { return static_cast<uint8_t>(v); }\n"
+                "int ok_f2i(double d) { return static_cast<int>(d); }\n"
+                "float ok_narrow_f(double d) { return static_cast<float>(d); }\n"
+                "bool ok_bool_int(int v) { return static_cast<bool>(v); }\n"
+                "bool ok_bool_ptr(const void* p) { return static_cast<bool>(p); }\n"
+                "bool ok_bool_dbl(double d) { return static_cast<bool>(d); }\n"
+                "uint8_t ok_func_cast(int v) { return uint8_t(v); }\n"
+                "bool ok_eq_u8(uint8_t a, uint8_t b) { return a == b; }\n"
+                "bool ok_eq_u16(uint16_t a, uint16_t b) { return a == b; }\n"
+                "bool ok_eq_bool(bool a, bool b) { return a == b; }\n"
+                "uint16_t ok_sum(uint8_t a, uint8_t b) { return static_cast<uint16_t>(a + b); }\n"
+                "int ok_widen_u8(uint8_t a) { return a; }\n"
+                "int ok_widen_u16(uint16_t a) { return a; }\n"
+                "int64_t ok_widen_u32_i64(uint32_t a) { return a; }\n"
+                "uint8_t bad_nested(double d) { return static_cast<uint8_t>(take_int(d)); }\n"
+                "int32_t bad_u32_i32(uint32_t a) { return a; }\n"
+                "int16_t bad_u16_i16(uint16_t a) { return a; }\n"
+                "uint32_t bad_i16_u32(int16_t a) { return a; }\n"
+                "uint64_t bad_i32_u64(int32_t a) { return a; }\n"
+                "int32_t bad_i64_i32(int64_t a) { return a; }\n"
+                "uint16_t bad_u32_u16(uint32_t a) { return a; }\n",
+                encoding="utf-8",
+            )
+            results: dict[str, list[tuple[str, int]]] = {}
+            for backend in ("libclang", "json"):
+                (root / "vanguard.toml").write_text(
+                    "[code_standards]\n"
+                    'cpp_roots = ["src"]\n'
+                    f'clang_ast_backend = "{backend}"\n'
+                    "enforce_namespace_matches_directory = false\n",
+                    encoding="utf-8",
+                )
+                cfg = resolve_code_standards_config(load_config(root))
+                repro_hits = analyse_cpp_misra_clang_ast([src / "repro.cpp"], root, cfg, {})
+                self.assertEqual(repro_hits, [], f"backend={backend}, repro={repro_hits}")
+                parity_hits = analyse_cpp_misra_clang_ast([src / "casts_parity.cpp"], root, cfg, {})
+                m023 = sorted((h.file, h.line) for h in parity_hits if h.rule_id == "MISRA-M23-023")
+                results[backend] = m023
+            self.assertEqual(results["libclang"], results["json"])
+            expected = [("src/casts_parity.cpp", ln) for ln in range(17, 24)]
+            self.assertEqual(results["libclang"], expected)
+
+    def test_misra_m23_019_implicit_this_mutations_parity(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            src = root / "src"
+            src.mkdir()
+            target = src / "m019_parity.cpp"
+            target.write_text(
+                "#include <stddef.h>\n"
+                "struct Cap {\n"
+                "    int id = 0;\n"
+                "    Cap() = default;\n"
+                "    Cap(const Cap&) = default;\n"
+                "    Cap& operator=(const Cap& o) { id = o.id; return *this; }\n"
+                "    Cap& operator++() { ++id; return *this; }\n"
+                "    bool operator==(const Cap& o) const { return id == o.id; }\n"
+                "    void clear() { id = 0; }\n"
+                "    int get() const { return id; }\n"
+                "};\n"
+                "struct Vec {\n"
+                "    Cap data[4];\n"
+                "    Cap& operator[](size_t i) { return data[i]; }\n"
+                "    const Cap& operator[](size_t i) const { return data[i]; }\n"
+                "};\n"
+                "struct Lock { int held = 0; };\n"
+                "struct Guard { Lock& ref; explicit Guard(Lock& l) : ref(l) { ref.held = 1; } };\n"
+                "struct Reader { explicit Reader(const Lock& l) { (void)l; } };\n"
+                "struct Base {\n"
+                "    int bx = 0;\n"
+                "    void baseHelper() { bx = 1; }\n"
+                "    template <typename T> void tmplHelper(T v) { bx = static_cast<int>(v); }\n"
+                "};\n"
+                "void mutate_ref(int& r) { r = 1; }\n"
+                "void mutate_ptr(int* p) { *p = 1; }\n"
+                "void copy_buf(void* dst, const void* src, size_t n) { (void)dst; (void)src; (void)n; }\n"
+                "void read_val(int r) { (void)r; }\n"
+                "void read_cref(const int& r) { (void)r; }\n"
+                "void read_cptr(const int* p) { (void)p; }\n"
+                "void read_cap_val(Cap c) { (void)c; }\n"
+                "struct Service : Base {\n"
+                "    int count = 0;\n"
+                "    char buf[16] = {};\n"
+                "    int* raw_ptr = nullptr;\n"
+                "    Cap item;\n"
+                "    Cap slots[4];\n"
+                "    Cap* ptr = nullptr;\n"
+                "    Vec vec;\n"
+                "    Lock lock_;\n"
+                "    void helper() { count = 1; }\n"
+                "    void constHelper() const { (void)count; }\n"
+                "    static void staticHelper() {}\n"
+                "    Cap& getSlot(size_t i) { return slots[i]; }\n"
+                "    void m_implicit_call() { helper(); }\n"
+                "    void m_explicit_this_call() { this->helper(); }\n"
+                "    void m_base_call() { Base::baseHelper(); }\n"
+                "    void m_tmpl_call() { tmplHelper<int>(1); }\n"
+                "    void m_inner_call() { item.clear(); }\n"
+                "    void m_ptr_call() { ptr->clear(); }\n"
+                "    void m_slot_clear() { slots[0].clear(); }\n"
+                "    void m_get_slot_clear() { getSlot(0).clear(); }\n"
+                "    void m_compound_assign() { count += 1; }\n"
+                "    void m_op_assign() { Cap tmp; item = tmp; }\n"
+                "    void m_op_inc() { ++item; }\n"
+                "    void m_slot_assign(const Cap& c) { slots[0] = c; }\n"
+                "    void m_vec_assign(const Cap& c) { vec[0] = c; }\n"
+                "    void m_local_ref_alias() { Cap& s = slots[0]; s.id = 5; }\n"
+                "    void m_local_ptr_alias() { Cap* t = ptr; t->id = 1; }\n"
+                "    void m_pass_ref() { mutate_ref(count); }\n"
+                "    void m_pass_addr() { mutate_ptr(&count); }\n"
+                "    void m_pass_raw_ptr() { mutate_ptr(raw_ptr); }\n"
+                "    void m_pass_buf() { copy_buf(buf, buf, 4); }\n"
+                "    void m_guard() { Guard g(lock_); (void)g; }\n"
+                "    char* m_ret_arr() { return buf; }\n"
+                "    int* m_ret_addr() { return &count; }\n"
+                "    int nm_read_field() { return count; }\n"
+                "    void nm_call_const_helper() { constHelper(); }\n"
+                "    void nm_call_item_const() { (void)item.get(); }\n"
+                "    void nm_call_static() { staticHelper(); }\n"
+                "    void nm_read_val() { read_val(count); }\n"
+                "    void nm_read_cref() { read_cref(count); }\n"
+                "    void nm_read_cptr() { read_cptr(&count); }\n"
+                "    void nm_reader_guard() { Reader r(lock_); (void)r; }\n"
+                "    void nm_read_cap_val() { read_cap_val(item); }\n"
+                "    bool nm_const_eq(const Cap& o) { return item == o; }\n"
+                "    int nm_local_obj() { Cap loc; loc.id = 5; loc.clear(); return loc.get() + count; }\n"
+                "    int nm_param_mut(Cap& p) { p.clear(); return count; }\n"
+                "    int* nm_ret_null() { return nullptr; }\n"
+                "};\n"
+                "template <typename T>\n"
+                "struct TmplBox {\n"
+                "    T val{};\n"
+                "    void help() { val = T{}; }\n"
+                "    void callHelp() { help(); }\n"
+                "    T readVal() { return val; }\n"
+                "};\n",
+                encoding="utf-8",
+            )
+            results: dict[str, set[str]] = {}
+            for backend in ("libclang", "json"):
+                (root / "vanguard.toml").write_text(
+                    "[code_standards]\n"
+                    'cpp_roots = ["src"]\n'
+                    f'clang_ast_backend = "{backend}"\n'
+                    "enforce_namespace_matches_directory = false\n",
+                    encoding="utf-8",
+                )
+                cfg = resolve_code_standards_config(load_config(root))
+                hits = analyse_cpp_misra_clang_ast([target], root, cfg, {})
+                results[backend] = {h.message for h in hits if h.rule_id == "MISRA-M23-019"}
+            self.assertEqual(results["libclang"], results["json"])
+            expected_names = (
+                "nm_read_field",
+                "nm_call_const_helper",
+                "nm_call_item_const",
+                "nm_call_static",
+                "nm_read_val",
+                "nm_read_cref",
+                "nm_read_cptr",
+                "nm_reader_guard",
+                "nm_read_cap_val",
+                "nm_const_eq",
+                "nm_local_obj",
+                "nm_param_mut",
+                "nm_ret_null",
+                "readVal",
+            )
+            self.assertEqual(
+                results["libclang"],
+                {f"Non-mutating member function '{nm}' must be marked const." for nm in expected_names},
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

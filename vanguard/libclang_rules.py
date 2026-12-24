@@ -49,7 +49,14 @@ _CK_FINAL_ATTR = 404
 _CK_OVERRIDE_ATTR = 405
 _CK_TRANSLATION_UNIT = 350
 
+_CK_FIRST_EXPR = 100
+_CK_LAST_EXPR = 199
+
 _CK_TYPE_VOID = 2
+_CK_TYPE_POINTER = 101
+_CK_TYPE_LVAL_REF = 103
+_CK_TYPE_FUNC_NOPROTO = 110
+_CK_TYPE_FUNC_PROTO = 111
 _SC_EXTERN = 2
 _SC_STATIC = 3
 _EXC_NONE = 0
@@ -261,7 +268,7 @@ def _check_class_oop_rules(api: LibClangApi, cursor: CXCursor, prov: CursorProve
 def _is_non_const_method_candidate(api: LibClangApi, cursor: CXCursor, kids: list[CXCursor]) -> tuple[bool, str]:
     """Return (should_check, name) for MISRA-M23-019 on a method or method template.
 
-    @satisfies REQ-VG-013-15
+    @satisfies REQ-VG-013-20
     """
     name = api.to_str(api.get_cursor_spelling(cursor))
     is_tmpl_member = all((cursor.kind == _CK_FUNCTION_TEMPLATE, api.get_semantic_parent(cursor).kind in (_CK_CLASS, _CK_STRUCT)))
@@ -280,27 +287,127 @@ def _is_non_const_method_candidate(api: LibClangApi, cursor: CXCursor, kids: lis
     return not skip, name
 
 
+def _is_mutating_cx_type(api: LibClangApi, cx_type: Any) -> bool:
+    """Return True when cx_type is a non-const object pointer or lvalue reference.
+
+    @satisfies REQ-VG-013-20
+    """
+    canon = api.get_canonical_type(cx_type)
+    if canon.kind not in (_CK_TYPE_POINTER, _CK_TYPE_LVAL_REF):
+        return False
+    pointee = api.get_pointee_type(canon)
+    return not api.is_const_type(pointee) and pointee.kind not in (_CK_TYPE_FUNC_PROTO, _CK_TYPE_FUNC_NOPROTO)
+
+
+def _expr_touches_this(api: LibClangApi, cursor: CXCursor, aliases: set[str]) -> bool:
+    """Return True when cursor references explicit/implicit this or a mutable member alias.
+
+    @satisfies REQ-VG-013-20
+    """
+    for node in (cursor, *api.descendants(cursor)):
+        if node.kind == _CK_CXX_THIS_EXPR:
+            return True
+        if node.kind == _CK_MEMBER_REF_EXPR and not any(_CK_FIRST_EXPR <= c.kind <= _CK_LAST_EXPR for c in api.children(node)):
+            return True
+        if node.kind == _CK_DECL_REF_EXPR and api.to_str(api.get_cursor_spelling(node)) in aliases:
+            return True
+    return False
+
+
+def _collect_this_aliases(api: LibClangApi, descs: list[CXCursor]) -> set[str]:
+    """Collect local mutable reference or pointer variables initialised from this members.
+
+    @satisfies REQ-VG-013-20
+    """
+    aliases: set[str] = set()
+    for desc in descs:
+        if desc.kind != _CK_VAR_DECL or not _is_mutating_cx_type(api, api.get_cursor_type(desc)):
+            continue
+        exprs = [c for c in api.children(desc) if _CK_FIRST_EXPR <= c.kind <= _CK_LAST_EXPR]
+        if exprs and _expr_touches_this(api, exprs[-1], aliases):
+            name = api.to_str(api.get_cursor_spelling(desc))
+            if name:
+                aliases.add(name)
+    return aliases
+
+
+def _call_args_mutate_this(api: LibClangApi, ref: CXCursor, args: list[CXCursor], aliases: set[str]) -> bool:
+    """Return True when a call passes a member or alias by non-const pointer or reference.
+
+    @satisfies REQ-VG-013-20
+    """
+    fn_type = api.get_cursor_type(ref)
+    n_params = int(api.get_num_arg_types(fn_type)) if api.get_num_arg_types else -1
+    for idx, arg in enumerate(args):
+        if not _expr_touches_this(api, arg, aliases):
+            continue
+        if 0 <= idx < n_params and api.get_arg_type:
+            if _is_mutating_cx_type(api, api.get_arg_type(fn_type, idx)):
+                return True
+        else:
+            canon = api.get_canonical_type(api.get_cursor_type(arg))
+            if canon.kind == _CK_TYPE_POINTER and _is_mutating_cx_type(api, canon):
+                return True
+    return False
+
+
+def _call_mutates_this(api: LibClangApi, desc: CXCursor, aliases: set[str]) -> bool:
+    """Return True when a call expression invokes a non-const method or mutating argument on this.
+
+    @satisfies REQ-VG-013-20
+    """
+    dkids = api.children(desc)
+    if not dkids:
+        return False
+    ref = api.get_referenced(desc)
+    if dkids[0].kind == _CK_MEMBER_REF_EXPR:
+        mref = ref if ref.kind == _CK_CXX_METHOD else api.get_referenced(dkids[0])
+        is_const_call = mref.kind == _CK_CXX_METHOD and bool(api.is_const_method(mref))
+        if _expr_touches_this(api, dkids[0], aliases) and not is_const_call:
+            return True
+        return _call_args_mutate_this(api, mref, dkids[1:], aliases)
+    if ref.kind == _CK_CXX_METHOD and not api.is_static_method(ref):
+        if not api.is_const_method(ref) and _expr_touches_this(api, dkids[0], aliases):
+            return True
+        return _call_args_mutate_this(api, ref, dkids[2:], aliases)
+    args = [c for c in dkids if _CK_FIRST_EXPR <= c.kind <= _CK_LAST_EXPR] if ref.kind == _CK_CONSTRUCTOR else dkids[1:]
+    return _call_args_mutate_this(api, ref, args, aliases)
+
+
+def _stmt_mutates_this(api: LibClangApi, desc: CXCursor, aliases: set[str]) -> bool:
+    """Return True when one native libclang descendant cursor mutates this or a mutable alias.
+
+    @satisfies REQ-VG-013-20
+    """
+    is_mut = any((
+        all((desc.kind in (_CK_BINARY_OPERATOR, _CK_COMPOUND_ASSIGN), api.get_binop_kind(desc) in _ASSIGN_BINOPS)),
+        all((desc.kind == _CK_UNARY_OPERATOR, api.get_unop_kind(desc) in _INC_DEC_UNOPS)),
+    ))
+    if is_mut:
+        dkids = api.children(desc)
+        return bool(dkids) and _expr_touches_this(api, dkids[0], aliases)
+    if desc.kind == _CK_CALL_EXPR:
+        return _call_mutates_this(api, desc, aliases)
+    if desc.kind != _CK_RETURN_STMT:
+        return False
+    rkids = api.children(desc)
+    return bool(rkids) and _is_mutating_cx_type(api, api.get_cursor_type(rkids[0])) and _expr_touches_this(api, rkids[0], aliases)
+
+
 def _check_const_method(api: LibClangApi, cursor: CXCursor) -> list[tuple[int, str, str]]:
     """Check MISRA-M23-019 non-static member functions missing const qualification.
 
-    @satisfies REQ-VG-013-15
+    @satisfies REQ-VG-013-20
     """
     kids = api.children(cursor)
     body = next((k for k in kids if k.kind == _CK_COMPOUND_STMT), None)
     check, name = _is_non_const_method_candidate(api, cursor, kids)
     if body is None or not check:
         return []
-    for desc in api.descendants(body):
-        is_mut = any((
-            all((desc.kind in (_CK_BINARY_OPERATOR, _CK_COMPOUND_ASSIGN), api.get_binop_kind(desc) in _ASSIGN_BINOPS)),
-            all((desc.kind == _CK_UNARY_OPERATOR, api.get_unop_kind(desc) in _INC_DEC_UNOPS)),
-        ))
-        if is_mut:
-            dkids = api.children(desc)
-            if dkids and any(n.kind in (_CK_MEMBER_REF_EXPR, _CK_CXX_THIS_EXPR) for n in (dkids[0], *api.descendants(dkids[0]))):
-                return []
-        if desc.kind == _CK_CALL_EXPR and any(n.kind == _CK_CXX_THIS_EXPR for n in api.descendants(desc)):
-            return []
+    descs = api.descendants(body)
+    aliases = _collect_this_aliases(api, descs)
+    if any(_stmt_mutates_this(api, desc, aliases) for desc in descs):
+        return []
     return [(0, "MISRA-M23-019", f"Non-mutating member function '{name}' must be marked const.")]
 
 
@@ -401,6 +508,18 @@ def _classify_bool_cast(src: str) -> str | None:
     return "PointerToBoolean" if ("*" in src and "(" not in src) else None
 
 
+def _is_unsafe_int_conversion(src: str, dst: str) -> bool:
+    """Return True when converting canonical integer type src to dst can lose range or sign.
+
+    @satisfies REQ-VG-013-16
+    """
+    sb, ss = _INT_TYPE_INFO[src]
+    db, ds = _INT_TYPE_INFO[dst]
+    src_min, src_max = (-(1 << (sb - 1)), (1 << (sb - 1)) - 1) if ss else (0, (1 << sb) - 1)
+    dst_min, dst_max = (-(1 << (db - 1)), (1 << (db - 1)) - 1) if ds else (0, (1 << db) - 1)
+    return src_min < dst_min or src_max > dst_max
+
+
 def _classify_implicit_cast(src: str, dst: str, child_kind: int) -> tuple[str, str] | None:
     """Classify an implicit conversion from canonical src to dst type name.
 
@@ -414,19 +533,17 @@ def _classify_implicit_cast(src: str, dst: str, child_kind: int) -> tuple[str, s
     if src in _FLOAT_TYPE_BITS and _FLOAT_TYPE_BITS.get(dst, 1024) < _FLOAT_TYPE_BITS[src]:
         return ("FloatingCast", f"Disallow implicit narrowing float conversion from '{src}' to '{dst}'; use explicit static_cast.")
     if src in _INT_TYPE_INFO and dst in _INT_TYPE_INFO and child_kind != _CK_INTEGER_LITERAL:
-        sb, ss = _INT_TYPE_INFO[src]
-        db, ds = _INT_TYPE_INFO[dst]
-        if db < sb or ds != ss:
+        if _is_unsafe_int_conversion(src, dst):
             return ("IntegralCast", f"Disallow implicit narrowing or sign-changing integral conversion from '{src}' to '{dst}'; use explicit static_cast.")
     return None
 
 
-def _check_implicit_cast(api: LibClangApi, cursor: CXCursor) -> list[tuple[int, str, str]]:
+def _check_implicit_cast(api: LibClangApi, cursor: CXCursor, ctx: dict[str, Any]) -> list[tuple[int, str, str]]:
     """Check MISRA-M23-023 unsafe implicit scalar and pointer conversions.
 
     @satisfies REQ-VG-013-16
     """
-    if cursor.kind != _CK_UNEXPOSED_EXPR:
+    if cursor.kind != _CK_UNEXPOSED_EXPR or bool(ctx.get("in_explicit_cast")):
         return []
     kids = api.children(cursor)
     if len(kids) != 1:
@@ -605,7 +722,7 @@ def evaluate_cursor_rules(
     hits.extend(_check_const_method(api, cursor))
     hits.extend(_check_const_params(api, cursor, ctx))
     hits.extend(_check_obvious_auto(api, cursor, prov, ctx))
-    hits.extend(_check_implicit_cast(api, cursor))
+    hits.extend(_check_implicit_cast(api, cursor, ctx))
     hits.extend(_check_logical_parens(api, cursor))
     hits.extend(_check_explicit_conversion(api, cursor, prov, ctx))
     hits.extend(_check_uninit_local(api, cursor, in_ns_scope))
