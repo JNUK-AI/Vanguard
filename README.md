@@ -39,7 +39,7 @@ Add `export PATH="$HOME/.cargo/bin:$PATH"` to your shell profile (`~/.bashrc` or
 Add Vanguard to a project repository:
 
 ```bash
-git submodule add ../Vanguard tools/vanguard
+git submodule add https://github.com/JNUK-AI/Vanguard.git tools/vanguard
 ```
 
 Create a `vanguard.toml` manifest at the repository root and register CTest gates in `CMakeLists.txt`:
