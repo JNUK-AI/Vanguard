@@ -200,6 +200,17 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-005-04'> BmcVacuityProbeIdentity :> ProofClosureAndVacuity {
+        doc /* Vanguard shall require the named vacuity probe identifier in ESBMC failure output and reject crashes or timeouts. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "BMC Vacuity Probe Identity";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-006'> FailClosedCliAndConfig {
         doc /* Vanguard shall load TOML configuration deterministically and fail closed on verification errors. */
         @NormativeRef {
@@ -398,6 +409,17 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-009-05'> ExactCoverageThresholdChecks :> CppQualityGateWrappers {
+        doc /* Vanguard shall compare exact coverage counts against decimal thresholds without pre-rounding and report zero denominators explicitly. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Exact Coverage Thresholds";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-010'> HookAndEntryPointTcb {
         doc /* Vanguard shall isolate package markers and optional project hooks within the TCB. */
         @NormativeRef {
@@ -492,6 +514,39 @@ package VanguardRequirements {
             'standard' = "ISO/IEC/IEEE 29119";
             volume = "1";
             clause = "Security and UX Helpers";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-05'> IsolatedMemoryAndOutcomeAccounting :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall isolate per-gate peak memory measurements and count only passing tests during requirement closure. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "Isolated Budgets and Passing Counts";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-06'> CaseLevelJunitAndFiniteMetrics :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall validate case-level JUnit records, explicit summary policies, and finite numeric metric bounds. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "Case-Level JUnit and Finite Metrics";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-07'> ReportEvidenceProvenance :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall verify source, configuration, toolchain, run, and byte digests on imported test reports. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "Imported Evidence Provenance";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }

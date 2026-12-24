@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 try:
     import resource
 except ImportError:  # pragma: no cover - non-POSIX platforms
@@ -21,6 +22,20 @@ DEFAULT_SMT_MAX_MEM_MB = 4096
 DEFAULT_TLA_MAX_HEAP = "2g"  # si-compat
 DEFAULT_BMC_MAX_MEM_MB = 6144
 DEFAULT_PROOF_TIMEOUT_S = 120.0
+DEFAULT_VACUITY_PROBE_ID = "VANGUARD_VACUITY_PROBE"
+_ESBMC_INCONCLUSIVE_MARKERS: tuple[str, ...] = (
+    "Timed out",
+    "VERIFICATION UNKNOWN",
+    "VERIFICATION ERROR",
+    "INTERNAL ERROR",
+    "Out of memory",
+    "std::bad_alloc",
+    "PARSING ERROR",
+    "CONVERSION ERROR",
+    "ERROR: ",
+    "[ERROR]",
+    "Segmentation fault",
+)
 
 
 def _make_rlimit_as_preexec(max_mem_mb: int) -> Callable[[], None] | None:
@@ -214,6 +229,109 @@ def _build_bmc_base_cmd(
     return base_cmd, extra_sources
 
 
+def _parse_bmc_probe_id(harness: pathlib.Path, config: VanguardConfig) -> str:
+    """Resolve the expected vacuity probe identifier for one ESBMC harness.
+
+    @satisfies REQ-VG-005-04
+    """
+    head_lines = harness.read_text(encoding="utf-8").splitlines()[:8]
+    for line in head_lines:
+        if "@esbmc-vacuity-probe-id:" in line:
+            probe_id = line.split("@esbmc-vacuity-probe-id:", 1)[1].strip()
+            if not probe_id:
+                raise RuntimeError(f"Empty @esbmc-vacuity-probe-id directive in {harness}")
+            return probe_id
+    default_id = str(config.proofs.get("vacuity_probe_id", DEFAULT_VACUITY_PROBE_ID)).strip()
+    if not default_id:
+        raise RuntimeError(f"Empty vacuity_probe_id configured for {harness}")
+    return default_id
+
+
+def _has_esbmc_inconclusive_marker(output: str) -> bool:
+    """Return True when ESBMC output reports a solver error, crash, or timeout.
+
+    @satisfies REQ-VG-005-04
+    """
+    return any(marker in output for marker in _ESBMC_INCONCLUSIVE_MARKERS)
+
+
+def _extract_esbmc_violated_properties(output: str) -> list[str]:
+    """Extract every violated property block reported by ESBMC output.
+
+    @satisfies REQ-VG-005-04
+    """
+    lines = output.splitlines()
+    blocks: list[str] = []
+    idx = 0
+    stop_prefixes = ("VERIFICATION FAILED", "Counterexample:", "[Counterexample]", "** Results:", "Violated property:")
+    while idx < len(lines):
+        if lines[idx].strip().startswith("Violated property:"):
+            parts: list[str] = []
+            idx += 1
+            while idx < len(lines):
+                raw = lines[idx]
+                stripped = raw.strip()
+                if not stripped or any(stripped.startswith(prefix) for prefix in stop_prefixes):
+                    break
+                parts.append(stripped)
+                idx += 1
+            if parts:
+                blocks.append("\n".join(parts))
+            continue
+        idx += 1
+    return blocks
+
+
+def _extract_esbmc_counterexample(output: str) -> str:
+    """Extract the counterexample section from ESBMC failure output when present.
+
+    @satisfies REQ-VG-005-04
+    """
+    lines = output.splitlines()
+    captured: list[str] = []
+    active = False
+    for line in lines:
+        stripped = line.strip()
+        if not active:
+            if stripped.startswith("Counterexample:") or stripped.startswith("[Counterexample]"):
+                active = True
+                captured.append(line.rstrip())
+            continue
+        if stripped.startswith("Violated property:") or stripped.startswith("VERIFICATION FAILED"):
+            break
+        captured.append(line.rstrip())
+    return "\n".join(captured).strip()
+
+
+def _verify_bmc_vacuity_output(
+    vac_proc: subprocess.CompletedProcess[str],
+    vac_out: str,
+    probe_id: str,
+    rel: str,
+) -> tuple[str, str]:
+    """Validate that an ESBMC vacuity run failed on the expected probe identifier.
+
+    @satisfies REQ-VG-005-04
+    """
+    if vac_proc.returncode == 0 or "VERIFICATION SUCCESSFUL" in vac_out:
+        raise RuntimeError(f"BMC vacuity check FAILED (harness may be vacuous): {rel}")
+    if vac_proc.returncode < 0 or _has_esbmc_inconclusive_marker(vac_out):
+        raise RuntimeError(f"BMC vacuity probe inconclusive (solver error, crash, or timeout): {rel}")
+    if "VERIFICATION FAILED" not in vac_out:
+        raise RuntimeError(f"BMC vacuity probe inconclusive (missing VERIFICATION FAILED): {rel}")
+    props = _extract_esbmc_violated_properties(vac_out)
+    if len(props) != 1:
+        raise RuntimeError(
+            f"BMC vacuity probe inconclusive (expected 1 violated property, found {len(props)}): {rel}"
+        )
+    token_re = rf"(?<![A-Za-z0-9_]){re.escape(probe_id)}(?![A-Za-z0-9_])"
+    if not re.search(token_re, props[0]):
+        raise RuntimeError(
+            f"BMC vacuity probe violated wrong property (expected '{probe_id}'): {rel}"
+        )
+    return props[0], _extract_esbmc_counterexample(vac_out)
+
+
 def _run_single_bmc_harness(
     harness: pathlib.Path,
     esbmc_bin: pathlib.Path,
@@ -228,14 +346,11 @@ def _run_single_bmc_harness(
     rel = str(harness.relative_to(config.source_root))
     outer_timeout_s = bmc_timeout_s + 15.0 if bmc_timeout_s > 0 else 0.0
     vacuity_macro = str(config.proofs.get("vacuity_macro", "BMC_VACUITY_PROBE"))
+    probe_id = _parse_bmc_probe_id(harness, config)
     base_cmd, extra_sources = _build_bmc_base_cmd(esbmc_bin, harness, config, max_mem_mb, int(bmc_timeout_s))
-
     start = time.monotonic()
     normal_proc = _run_proof_cmd(
-        [*base_cmd, str(harness), *extra_sources],
-        f"BMC proof {rel}",
-        outer_timeout_s,
-        max_mem_mb=max_mem_mb,
+        [*base_cmd, str(harness), *extra_sources], f"BMC proof {rel}", outer_timeout_s, max_mem_mb=max_mem_mb
     )
     normal_out = normal_proc.stdout + "\n" + normal_proc.stderr
     if normal_proc.returncode != 0 or "VERIFICATION SUCCESSFUL" not in normal_out:
@@ -243,25 +358,24 @@ def _run_single_bmc_harness(
         if max_mem_mb > 0 and (
             "Out of memory" in normal_out or "std::bad_alloc" in normal_out or normal_proc.returncode < 0
         ):
-            raise RuntimeError(
-                f"BMC proof exceeded memory limit ({max_mem_mb} MB; check loop --unwind bounds): {rel}"
-            )
+            raise RuntimeError(f"BMC proof exceeded memory limit ({max_mem_mb} MB; check loop --unwind bounds): {rel}")
         raise RuntimeError(f"BMC proof failed: {rel}")
-
     vac_proc = _run_proof_cmd(
         [*base_cmd, f"-D{vacuity_macro}", str(harness), *extra_sources],
-        f"BMC vacuity probe {rel}",
-        outer_timeout_s,
-        max_mem_mb=max_mem_mb,
+        f"BMC vacuity probe {rel}", outer_timeout_s, max_mem_mb=max_mem_mb,
     )
     vac_out = vac_proc.stdout + "\n" + vac_proc.stderr
-    if vac_proc.returncode == 0 or "VERIFICATION FAILED" not in vac_out:
+    try:
+        violated_property, counterexample = _verify_bmc_vacuity_output(vac_proc, vac_out, probe_id, rel)
+    except RuntimeError:
         sys.stderr.write(vac_out)
-        raise RuntimeError(f"BMC vacuity check FAILED (harness may be vacuous): {rel}")
-
+        raise
     elapsed = round(time.monotonic() - start, 3)
-    print(f"[PASS] BMC {rel} + vacuity probe ({elapsed} s)")
-    return {"file": rel, "seconds": elapsed, "status": "PASS", "vacuity_probe": "FAILED_AS_EXPECTED"}
+    print(f"[PASS] BMC {rel} + vacuity probe '{probe_id}' ({elapsed} s)")
+    return {
+        "file": rel, "seconds": elapsed, "status": "PASS", "vacuity_probe": "FAILED_AS_EXPECTED",
+        "vacuity_probe_id": probe_id, "violated_property": violated_property, "counterexample": counterexample,
+    }
 
 
 def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[str, Any]]:

@@ -1299,10 +1299,13 @@ def _format_telemetry_lines(telemetry: dict[str, Any]) -> list[str]:
         )
     if "coverage" in telemetry:
         cov = telemetry["coverage"]
+        line_val = "n/a" if cov.get("line_pct") is None else f"{cov['line_pct']}%"
+        func_val = "n/a" if cov.get("function_pct") is None else f"{cov['function_pct']}%"
+        branch_val = "n/a" if cov.get("branch_pct") is None else f"{cov['branch_pct']}%"
         lines.append(
-            f"- Coverage: line `{cov.get('line_pct', 'n/a')}%`, "
-            f"function `{cov.get('function_pct', 'n/a')}%`, "
-            f"branch `{cov.get('branch_pct', 'n/a')}%`."
+            f"- Coverage: line `{line_val}`, "
+            f"function `{func_val}`, "
+            f"branch `{branch_val}`."
         )
     if "sysml_verify" in telemetry:
         sv = telemetry["sysml_verify"]

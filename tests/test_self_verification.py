@@ -358,10 +358,48 @@ class SelfVerificationMutationTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 run_bmc_proofs(cfg, {"esbmc": {"executable": str(mock2)}})
 
-            # Case 3: normal succeeds and vacuity probe fails with VERIFICATION FAILED -> passes.
+            # Case 3: generic VERIFICATION FAILED without matching probe ID -> must fail.
+            mock_wrong = write_mock(
+                "import sys\n"
+                "if '-DBMC_VACUITY_PROBE' in sys.argv:\n"
+                "    print('Violated property:\\n  assertion unrelated_check\\nVERIFICATION FAILED')\n"
+                "    sys.exit(6)\n"
+                "print('VERIFICATION SUCCESSFUL')\n"
+                "sys.exit(0)"
+            )
+            with self.assertRaisesRegex(RuntimeError, "wrong property"):
+                run_bmc_proofs(cfg, {"esbmc": {"executable": str(mock_wrong)}})
+
+            # Case 4: solver timeout / signal crash -> must fail as inconclusive.
+            mock_timeout = write_mock(
+                "import sys\n"
+                "if '-DBMC_VACUITY_PROBE' in sys.argv:\n"
+                "    print('Timed out\\nVERIFICATION FAILED')\n"
+                "    sys.exit(124)\n"
+                "print('VERIFICATION SUCCESSFUL')\n"
+                "sys.exit(0)"
+            )
+            with self.assertRaisesRegex(RuntimeError, "inconclusive"):
+                run_bmc_proofs(cfg, {"esbmc": {"executable": str(mock_timeout)}})
+
+            # Case 5: signal crash (-11) -> must fail as inconclusive.
+            mock_crash = write_mock(
+                "import os, signal, sys\n"
+                "if '-DBMC_VACUITY_PROBE' in sys.argv:\n"
+                "    print('VERIFICATION FAILED', flush=True)\n"
+                "    os.kill(os.getpid(), signal.SIGSEGV)\n"
+                "print('VERIFICATION SUCCESSFUL')\n"
+                "sys.exit(0)"
+            )
+            with self.assertRaisesRegex(RuntimeError, "inconclusive"):
+                run_bmc_proofs(cfg, {"esbmc": {"executable": str(mock_crash)}})
+
+            # Case 6: normal succeeds and vacuity probe fails with named probe ID -> passes and retains evidence.
             mock3 = write_mock(
                 "import sys\n"
                 "if '-DBMC_VACUITY_PROBE' in sys.argv:\n"
+                "    print('Counterexample:\\n  State 1: x = 0')\n"
+                "    print('Violated property:\\n  file h.cpp line 10 function main\\n  assertion VANGUARD_VACUITY_PROBE')\n"
                 "    print('VERIFICATION FAILED')\n"
                 "    sys.exit(6)\n"
                 "print('VERIFICATION SUCCESSFUL')\n"
@@ -370,6 +408,46 @@ class SelfVerificationMutationTests(unittest.TestCase):
             results = run_bmc_proofs(cfg, {"esbmc": {"executable": str(mock3)}})
             self.assertEqual(len(results), 1)
             self.assertEqual(results[0]["vacuity_probe"], "FAILED_AS_EXPECTED")
+            self.assertEqual(results[0]["vacuity_probe_id"], "VANGUARD_VACUITY_PROBE")
+            self.assertIn("VANGUARD_VACUITY_PROBE", results[0]["violated_property"])
+            self.assertIn("State 1: x = 0", results[0]["counterexample"])
+
+            # Case 7: custom @esbmc-vacuity-probe-id directive overrides default probe ID.
+            (bmc_dir / "h.cpp").write_text("// @esbmc-vacuity-probe-id: CUSTOM_PROBE\n", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "CUSTOM_PROBE"):
+                run_bmc_proofs(cfg, {"esbmc": {"executable": str(mock3)}})
+
+            # Case 8: recorded ESBMC 8.9.0 output with [Counterexample] and ** Results: parses cleanly.
+            (bmc_dir / "h.cpp").write_text("// harness\n", encoding="utf-8")
+            mock_v89 = write_mock(
+                "import sys\n"
+                "if '-DBMC_VACUITY_PROBE' in sys.argv:\n"
+                "    print('[Counterexample]')\n"
+                "    print('State 1 file h.cpp line 9 function main thread 0')\n"
+                "    print('----------------------------------------------------')\n"
+                "    print('Violated property:\\n  file h.cpp line 9 function main\\n  VANGUARD_VACUITY_PROBE\\n  0')\n"
+                "    print('\\n** Results:\\n  FAILED [main.assertion.2] line 9 VANGUARD_VACUITY_PROBE')\n"
+                "    print('VERIFICATION FAILED')\n"
+                "    sys.exit(1)\n"
+                "print('VERIFICATION SUCCESSFUL')\n"
+                "sys.exit(0)"
+            )
+            res_v89 = run_bmc_proofs(cfg, {"esbmc": {"executable": str(mock_v89)}})
+            self.assertIn("VANGUARD_VACUITY_PROBE", res_v89[0]["violated_property"])
+            self.assertIn("[Counterexample]", res_v89[0]["counterexample"])
+            self.assertIn("State 1 file h.cpp line 9", res_v89[0]["counterexample"])
+
+            # Case 9: ESBMC 8.9.0 [ERROR] marker fails as inconclusive even with VERIFICATION FAILED.
+            mock_err_bracket = write_mock(
+                "import sys\n"
+                "if '-DBMC_VACUITY_PROBE' in sys.argv:\n"
+                "    print('[ERROR] PARSING ERROR\\nVERIFICATION FAILED')\n"
+                "    sys.exit(6)\n"
+                "print('VERIFICATION SUCCESSFUL')\n"
+                "sys.exit(0)"
+            )
+            with self.assertRaisesRegex(RuntimeError, "inconclusive"):
+                run_bmc_proofs(cfg, {"esbmc": {"executable": str(mock_err_bracket)}})
 
     def test_hook_loader_and_cli_fail_closed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -527,7 +605,7 @@ class SelfVerificationMutationTests(unittest.TestCase):
             with contextlib.redirect_stderr(err_buf):
                 rc = run_coverage_check(load_config(root), build_dir)
             self.assertEqual(rc, 1)
-            self.assertIn("include/Weak.hpp: lines 50.0% (min 80.0%)", err_buf.getvalue())
+            self.assertIn("include/Weak.hpp: lines 1/2 (50.0%) (min 80.0%)", err_buf.getvalue())
 
             # Fails on min_file_branch_pct independently.
             (root / "vanguard.toml").write_text(base_cfg + "min_file_branch_pct = 60.0\n", encoding="utf-8")
@@ -535,7 +613,7 @@ class SelfVerificationMutationTests(unittest.TestCase):
             with contextlib.redirect_stderr(err_buf):
                 rc = run_coverage_check(load_config(root), build_dir)
             self.assertEqual(rc, 1)
-            self.assertIn("include/Weak.hpp: branches 50.0% (min 60.0%)", err_buf.getvalue())
+            self.assertIn("include/Weak.hpp: branches 1/2 (50.0%) (min 60.0%)", err_buf.getvalue())
 
             # Passes when per-file thresholds are satisfied.
             (root / "vanguard.toml").write_text(

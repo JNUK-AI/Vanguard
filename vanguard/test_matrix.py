@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
+import math
 import os
 import pathlib
 import re
-import resource
 import subprocess
 import sys
 import tempfile
@@ -16,9 +17,8 @@ import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from typing import Any
 
-from .config import VanguardConfig
-from .coverage_check import run_coverage_check
-from .sanitisers_check import run_sanitisers_check
+from .config import VANGUARD_ROOT, VanguardConfig
+from .coverage_check import meets_coverage_threshold
 from .ste100_check import check_british_english, check_metric_si_units
 
 CANONICAL_TEST_CATEGORIES: tuple[str, ...] = (
@@ -72,7 +72,9 @@ PROFILE_REQUIRED_CATEGORIES: dict[str, tuple[str, ...]] = {
     ),
 }
 
-_UNITTEST_RAN_RE = re.compile(r"\bRan\s+(\d+)\s+tests?\b")
+_COLLECTOR_SENTINEL = "VANGUARD_TEST_COLLECTOR_JSON:"
+_PROVENANCE_EXCLUDED_DIRS = frozenset({".git", "build", ".cache", "__pycache__"})
+_PROVENANCE_SUFFIX = ".provenance.json"
 _CTEST_TOTAL_RE = re.compile(r"\b(\d+)\s+tests?\s+failed\s+out\s+of\s+(\d+)\b|\b100%\s+tests\s+passed,\s+0\s+tests\s+failed\s+out\s+of\s+(\d+)\b")
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _BOX_DRAWING_RE = re.compile(r"[\u2500-\u257f]")
@@ -187,18 +189,42 @@ def tracer(frame, event, arg):
         return None
     return tracer
 
+class _CollectorResult(unittest.TestResult):
+    def __init__(self):
+        super().__init__()
+        self.passed = 0
+
+    def addSuccess(self, test):
+        super().addSuccess(test)
+        self.passed += 1
+
 sys.settrace(tracer)
 try:
     loader = unittest.TestLoader()
     suite = unittest.TestSuite()
     for target in targets:
         suite.addTests(loader.loadTestsFromName(target))
-    result = unittest.TextTestRunner(stream=sys.stderr, verbosity=0).run(suite)
+    result = _CollectorResult()
+    suite.run(result)
 finally:
     sys.settrace(None)
 
+for label, entries in (("ERROR", result.errors), ("FAIL", result.failures)):
+    for case, tb in entries:
+        sys.stderr.write(f"{label}: {case}\n{tb}\n")
+
 if not result.wasSuccessful():
-    print(json.dumps({"ok": False, "tests_run": result.testsRun, "failures": len(result.failures), "errors": len(result.errors)}))
+    print("VANGUARD_TEST_COLLECTOR_JSON:" + json.dumps({
+        "ok": False,
+        "passed": result.passed,
+        "skipped": len(result.skipped),
+        "failures": len(result.failures),
+        "errors": len(result.errors),
+        "expected_failures": len(result.expectedFailures),
+        "unexpected_successes": len(result.unexpectedSuccesses),
+        "total_run": result.testsRun,
+        "tests_run": result.passed,
+    }))
     sys.exit(1)
 
 lines_total = 0
@@ -234,29 +260,104 @@ for fname, info in sorted(scoped_files.items(), key=lambda kv: kv[1]["rel"]):
     per_file[info["rel"]] = {
         "lines_covered": fl_hit,
         "lines_total": fl_total,
-        "line_pct": 100.0 if fl_total == 0 else round(fl_hit * 100.0 / fl_total, 1),
+        "line_pct": None if fl_total == 0 else round(fl_hit * 100.0 / fl_total, 1),
         "functions_covered": ff_hit,
         "functions_total": ff_total,
-        "function_pct": 100.0 if ff_total == 0 else round(ff_hit * 100.0 / ff_total, 1),
+        "function_pct": None if ff_total == 0 else round(ff_hit * 100.0 / ff_total, 1),
         "branches_covered": fb_hit,
         "branches_total": fb_total,
-        "branch_pct": 100.0 if fb_total == 0 else round(fb_hit * 100.0 / fb_total, 1),
+        "branch_pct": None if fb_total == 0 else round(fb_hit * 100.0 / fb_total, 1),
     }
 
-print(json.dumps({
+print("VANGUARD_TEST_COLLECTOR_JSON:" + json.dumps({
     "ok": True,
-    "tests_run": result.testsRun,
+    "passed": result.passed,
+    "skipped": len(result.skipped),
+    "failures": len(result.failures),
+    "errors": len(result.errors),
+    "expected_failures": len(result.expectedFailures),
+    "unexpected_successes": len(result.unexpectedSuccesses),
+    "total_run": result.testsRun,
+    "tests_run": result.passed,
     "lines_covered": lines_hit,
     "lines_total": lines_total,
-    "line_pct": 100.0 if lines_total == 0 else round(lines_hit * 100.0 / lines_total, 1),
+    "line_pct": None if lines_total == 0 else round(lines_hit * 100.0 / lines_total, 1),
     "functions_covered": funcs_hit,
     "functions_total": funcs_total,
-    "function_pct": 100.0 if funcs_total == 0 else round(funcs_hit * 100.0 / funcs_total, 1),
+    "function_pct": None if funcs_total == 0 else round(funcs_hit * 100.0 / funcs_total, 1),
     "branches_covered": branches_hit,
     "branches_total": branches_total,
-    "branch_pct": 100.0 if branches_total == 0 else round(branches_hit * 100.0 / branches_total, 1),
+    "branch_pct": None if branches_total == 0 else round(branches_hit * 100.0 / branches_total, 1),
     "per_file": per_file,
 }))
+'''
+
+
+_PY_UNITTEST_HELPER = r'''
+import json, pathlib, sys, unittest
+
+root = pathlib.Path(sys.argv[1]).resolve()
+targets = json.loads(sys.argv[2])
+sys.path.insert(0, str(root))
+
+class _CollectorResult(unittest.TestResult):
+    def __init__(self):
+        super().__init__()
+        self.passed = 0
+
+    def addSuccess(self, test):
+        super().addSuccess(test)
+        self.passed += 1
+
+loader = unittest.TestLoader()
+suite = unittest.TestSuite()
+for target in targets:
+    suite.addTests(loader.loadTestsFromName(target))
+result = _CollectorResult()
+suite.run(result)
+for label, entries in (("ERROR", result.errors), ("FAIL", result.failures)):
+    for case, tb in entries:
+        sys.stderr.write(f"{label}: {case}\n{tb}\n")
+payload = {
+    "ok": result.wasSuccessful(),
+    "passed": result.passed,
+    "skipped": len(result.skipped),
+    "failures": len(result.failures),
+    "errors": len(result.errors),
+    "expected_failures": len(result.expectedFailures),
+    "unexpected_successes": len(result.unexpectedSuccesses),
+    "total_run": result.testsRun,
+}
+print("VANGUARD_TEST_COLLECTOR_JSON:" + json.dumps(payload))
+sys.exit(0 if payload["ok"] else 1)
+'''
+
+
+_GATE_SUPERVISOR_HELPER = r'''
+import json, pathlib, sys
+
+vanguard_root = pathlib.Path(sys.argv[1]).resolve()
+payload_path = pathlib.Path(sys.argv[2]).resolve()
+sys.path.insert(0, str(vanguard_root))
+
+from vanguard.config import VanguardConfig
+from vanguard.coverage_check import run_coverage_check
+from vanguard.sanitisers_check import run_sanitisers_check
+
+payload = json.loads(payload_path.read_text(encoding="utf-8"))
+cfg_path = pathlib.Path(payload["config_path"]) if payload.get("config_path") else None
+cfg = VanguardConfig(
+    source_root=pathlib.Path(payload["source_root"]),
+    config_path=cfg_path,
+    raw=payload["raw"],
+)
+build_dir = pathlib.Path(payload["build_dir"])
+func = payload["func"]
+if func == "coverage":
+    sys.exit(run_coverage_check(cfg, build_dir))
+if func == "sanitisers":
+    sys.exit(run_sanitisers_check(cfg, build_dir))
+raise SystemExit(f"Unsupported supervisor gate function: {func}")
 '''
 
 
@@ -284,6 +385,78 @@ def _rss_to_si_kb(raw_rss: int) -> int:
     return (rss_bytes + 999) // 1000
 
 
+_WAIT4_SUPERVISOR_HELPER = r'''
+import json, os, pathlib, subprocess, sys, threading
+
+spec = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+timed_out = threading.Event()
+with open(spec["stdout_path"], "wb") as out_f, open(spec["stderr_path"], "wb") as err_f:
+    proc = subprocess.Popen(spec["cmd"], cwd=spec["cwd"], stdout=out_f, stderr=err_f, env=spec["env"])
+
+    def _kill() -> None:
+        timed_out.set()
+        if proc.poll() is None:
+            proc.kill()
+
+    timer = threading.Timer(spec["timeout_s"], _kill)
+    timer.daemon = True
+    timer.start()
+    ru_maxrss = 0
+    try:
+        if hasattr(os, "wait4"):
+            _, status, rusage = os.wait4(proc.pid, 0)
+            rc = os.waitstatus_to_exitcode(status)
+            ru_maxrss = int(rusage.ru_maxrss)
+        else:
+            rc = proc.wait()
+    finally:
+        timer.cancel()
+print(json.dumps({"rc": int(rc), "ru_maxrss": ru_maxrss, "timed_out": timed_out.is_set()}))
+'''
+
+
+def _run_subprocess_wait4(
+    cmd: list[str],
+    cwd: pathlib.Path,
+    timeout_s: float,
+    env: dict[str, str] | None = None,
+) -> tuple[subprocess.CompletedProcess[str], int]:
+    """Run one subprocess inside a fresh supervisor and return isolated peak RSS in SI kB.
+
+    @satisfies REQ-VG-011-05
+    """
+    with tempfile.TemporaryDirectory(prefix="vanguard-wait4-") as tmpdir:
+        tmp = pathlib.Path(tmpdir)
+        out_path, err_path, spec_path = tmp / "stdout.bin", tmp / "stderr.bin", tmp / "spec.json"
+        spec = {
+            "cmd": cmd,
+            "cwd": str(cwd),
+            "timeout_s": timeout_s,
+            "env": dict(os.environ if env is None else env),
+            "stdout_path": str(out_path),
+            "stderr_path": str(err_path),
+        }
+        spec_path.write_text(json.dumps(spec), encoding="utf-8")
+        try:
+            sup = subprocess.run(
+                [sys.executable, "-c", _WAIT4_SUPERVISOR_HELPER, str(spec_path)],
+                capture_output=True,
+                text=True,
+                timeout=timeout_s + 5.0,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(f"Command timed out after {timeout_s} s: {cmd[0]}") from exc
+        if sup.returncode != 0 or not sup.stdout.strip():
+            raise RuntimeError(f"Supervisor failed for {cmd[0]}: {(sup.stderr or sup.stdout).strip()[:400]}")
+        meta = json.loads(sup.stdout.strip().splitlines()[-1])
+        stdout = out_path.read_text(encoding="utf-8", errors="replace") if out_path.is_file() else ""
+        stderr = err_path.read_text(encoding="utf-8", errors="replace") if err_path.is_file() else ""
+    if meta.get("timed_out"):
+        raise RuntimeError(f"Command timed out after {timeout_s} s: {cmd[0]}")
+    peak_rss = _rss_to_si_kb(int(meta.get("ru_maxrss", 0)))
+    return subprocess.CompletedProcess(cmd, int(meta.get("rc", 1)), stdout, stderr), peak_rss
+
+
 def _run_bounded(
     cmd: list[str],
     *,
@@ -295,23 +468,54 @@ def _run_bounded(
 
     @satisfies REQ-VG-011-01
     """
-    before_rss = _rss_to_si_kb(int(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss))
     start = time.monotonic()
-    try:
-        proc = subprocess.run(
-            cmd,
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            env=env,
-            timeout=timeout_s,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(f"Command timed out after {timeout_s} s: {cmd[0]}") from exc
+    proc, peak_rss = _run_subprocess_wait4(cmd, cwd, timeout_s, env=env)
     elapsed = round(time.monotonic() - start, 3)
-    after_rss = _rss_to_si_kb(int(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss))
-    peak_rss = max(after_rss, before_rss)
     return proc, elapsed, peak_rss
+
+
+def _run_gate_in_supervisor(
+    func_name: str,
+    config: VanguardConfig,
+    build_dir: pathlib.Path,
+    timeout_s: float,
+) -> tuple[int, float, int, str]:
+    """Execute a C++ gate in a fresh supervisor process for isolated RSS accounting.
+
+    @satisfies REQ-VG-011-05
+    """
+    with tempfile.TemporaryDirectory(prefix="vanguard-gate-") as tmpdir:
+        payload_path = pathlib.Path(tmpdir) / "gate_payload.json"
+        payload = {
+            "func": func_name,
+            "source_root": str(config.source_root),
+            "config_path": str(config.config_path) if config.config_path is not None else None,
+            "raw": config.raw,
+            "build_dir": str(build_dir),
+        }
+        payload_path.write_text(json.dumps(payload, default=str), encoding="utf-8")
+        cmd = [sys.executable, "-c", _GATE_SUPERVISOR_HELPER, str(VANGUARD_ROOT), str(payload_path)]
+        proc, elapsed, peak_rss = _run_bounded(cmd, cwd=config.source_root, timeout_s=timeout_s + 5.0)
+    tail = (proc.stderr or proc.stdout).strip()[-800:]
+    return proc.returncode, elapsed, peak_rss, tail
+
+
+def _parse_collector_json(stdout: str, sentinel: str, gid: str) -> dict[str, Any]:
+    """Parse structured unittest outcome JSON emitted after a sentinel prefix.
+
+    @satisfies REQ-VG-011-05
+    """
+    for line in reversed(stdout.splitlines()):
+        if line.startswith(sentinel):
+            raw_json = line[len(sentinel):]
+            try:
+                data = json.loads(raw_json)
+            except json.JSONDecodeError as exc:
+                raise RuntimeError(f"Gate '{gid}' emitted invalid test collector JSON") from exc
+            if isinstance(data, dict):
+                return data
+            raise RuntimeError(f"Gate '{gid}' test collector payload is not an object")
+    raise RuntimeError(f"Gate '{gid}' emitted no test collector summary")
 
 
 def _expand_cmd_args(
@@ -393,7 +597,7 @@ def _run_command_driver(
         "tests_run": tests_run,
         "seconds": elapsed,
         "max_rss_kb": peak_rss,
-        "details": {"exit_code": proc.returncode},
+        "details": {"exit_code": proc.returncode, "rss_scope": "child_process_tree"},
     }
 
 
@@ -477,14 +681,9 @@ def _run_cpp_coverage_driver(
     overrides = dict(gate)
     overrides["timeout_s"] = timeout_s
     overlaid = _overlay_config_section(config, "coverage", overrides)
-    before_rss = _rss_to_si_kb(int(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss))
-    start = time.monotonic()
-    rc = run_coverage_check(overlaid, target_build)
-    elapsed = round(time.monotonic() - start, 3)
-    after_rss = _rss_to_si_kb(int(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss))
-    peak_rss = max(after_rss, before_rss)
+    rc, elapsed, peak_rss, tail = _run_gate_in_supervisor("coverage", overlaid, target_build, timeout_s)
     if rc != 0:
-        raise RuntimeError(f"Gate '{gid}' (cpp_coverage) failed with exit code {rc}")
+        raise RuntimeError(f"Gate '{gid}' (cpp_coverage) failed with exit code {rc}:\n{tail}")
     summary_path = target_build / "coverage" / "coverage_summary.json"
     if not summary_path.is_file():
         raise RuntimeError(f"Gate '{gid}' (cpp_coverage) missing coverage_summary.json")
@@ -505,6 +704,7 @@ def _run_cpp_coverage_driver(
             "line_pct": summary["line_pct"],
             "function_pct": summary["function_pct"],
             "branch_pct": summary["branch_pct"],
+            "rss_scope": "child_process_tree",
         },
     }
 
@@ -534,14 +734,9 @@ def _run_cpp_sanitisers_driver(
     )
     if target_count < 1:
         raise RuntimeError(f"Gate '{gid}' (cpp_sanitisers) configured zero fuzz targets or test suites")
-    before_rss = _rss_to_si_kb(int(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss))
-    start = time.monotonic()
-    rc = run_sanitisers_check(overlaid, target_build)
-    elapsed = round(time.monotonic() - start, 3)
-    after_rss = _rss_to_si_kb(int(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss))
-    peak_rss = max(after_rss, before_rss)
+    rc, elapsed, peak_rss, tail = _run_gate_in_supervisor("sanitisers", overlaid, target_build, timeout_s)
     if rc != 0:
-        raise RuntimeError(f"Gate '{gid}' (cpp_sanitisers) failed with exit code {rc}")
+        raise RuntimeError(f"Gate '{gid}' (cpp_sanitisers) failed with exit code {rc}:\n{tail}")
     _validate_gate_budgets(gate, elapsed, peak_rss)
     return {
         "id": gid,
@@ -551,7 +746,7 @@ def _run_cpp_sanitisers_driver(
         "tests_run": target_count,
         "seconds": elapsed,
         "max_rss_kb": peak_rss,
-        "details": {"targets_run": target_count},
+        "details": {"targets_run": target_count, "rss_scope": "child_process_tree"},
     }
 
 
@@ -561,55 +756,73 @@ def _run_python_unittest_driver(
     build_dir: pathlib.Path | None = None,
     timeout_s: float = 60.0,
 ) -> dict[str, Any]:
-    """Run Python unittest targets with a minimum executed test count.
+    """Run Python unittest targets and count only passing test methods.
 
     @satisfies REQ-VG-011-02
     """
     del build_dir
+    gid = str(gate["id"])
     targets = [str(t) for t in gate.get("targets", [])]
     if not targets:
-        raise RuntimeError(f"Gate '{gate['id']}' (python_unittest) has empty 'targets'")
-    cmd = [sys.executable, "-m", "unittest", *targets, "-v"]
+        raise RuntimeError(f"Gate '{gid}' (python_unittest) has empty 'targets'")
+    cmd = [sys.executable, "-c", _PY_UNITTEST_HELPER, str(config.source_root), json.dumps(targets)]
     proc, elapsed, peak_rss = _run_bounded(cmd, cwd=config.source_root, timeout_s=timeout_s)
-    combined = proc.stdout + "\n" + proc.stderr
-    if proc.returncode != 0:
-        raise RuntimeError(f"Gate '{gate['id']}' (python_unittest) failed:\n{combined[-800:]}")
-    match = _UNITTEST_RAN_RE.search(combined)
-    ran = int(match.group(1)) if match else 0
+    payload = _parse_collector_json(proc.stdout, _COLLECTOR_SENTINEL, gid)
+    failures, errors = int(payload.get("failures", 0)), int(payload.get("errors", 0))
+    unexpected = int(payload.get("unexpected_successes", 0))
+    if proc.returncode != 0 or not payload.get("ok") or failures or errors or unexpected:
+        raise RuntimeError(f"Gate '{gid}' (python_unittest) failed:\n{(proc.stderr or proc.stdout)[-800:]}")
+    passed = int(payload.get("passed", 0))
+    skipped = int(payload.get("skipped", 0))
+    expected_failures = int(payload.get("expected_failures", 0))
     min_tests = int(gate.get("min_tests", 1))
-    if ran < min_tests:
-        raise RuntimeError(f"Gate '{gate['id']}' ran {ran} unit tests (min {min_tests})")
+    if passed < min_tests:
+        raise RuntimeError(
+            f"Gate '{gid}' passed {passed} unit tests (min {min_tests}; "
+            f"skipped={skipped}, expected_failures={expected_failures})"
+        )
     _validate_gate_budgets(gate, elapsed, peak_rss)
+    details = {
+        "targets": targets,
+        "passed": passed,
+        "skipped": skipped,
+        "failures": failures,
+        "errors": errors,
+        "expected_failures": expected_failures,
+        "unexpected_successes": unexpected,
+        "total_run": int(payload.get("total_run", passed)),
+        "rss_scope": "child_process_tree",
+    }
     return {
-        "id": str(gate["id"]),
-        "category": str(gate["category"]),
-        "driver": "python_unittest",
-        "status": "PASS",
-        "tests_run": ran,
-        "seconds": elapsed,
-        "max_rss_kb": peak_rss,
-        "details": {"targets": targets},
+        "id": gid, "category": str(gate["category"]), "driver": "python_unittest",
+        "status": "PASS", "tests_run": passed, "seconds": elapsed,
+        "max_rss_kb": peak_rss, "details": details,
     }
 
 
 def _check_python_coverage_thresholds(gid: str, gate: dict[str, Any], summary: dict[str, Any]) -> None:
-    """Verify measured Python line, function, and branch coverage meets thresholds.
+    """Verify measured Python line, function, and branch coverage meets exact thresholds.
 
     @satisfies REQ-VG-011-02
     """
-    min_line = float(gate.get("min_line_pct", 80.0))
-    min_func = float(gate.get("min_function_pct", 85.0))
-    min_branch = float(gate.get("min_branch_pct", 65.0))
-    if (
-        float(summary["line_pct"]) < min_line
-        or float(summary["function_pct"]) < min_func
-        or float(summary["branch_pct"]) < min_branch
-    ):
+    min_line = gate.get("min_line_pct", 80.0)
+    min_func = gate.get("min_function_pct", 85.0)
+    min_branch = gate.get("min_branch_pct", 65.0)
+    lc, lt = int(summary["lines_covered"]), int(summary["lines_total"])
+    fc, ft = int(summary["functions_covered"]), int(summary["functions_total"])
+    bc, bt = int(summary["branches_covered"]), int(summary["branches_total"])
+    lines_ok = meets_coverage_threshold(lc, lt, min_line, zero_total_passes=False)
+    funcs_ok = meets_coverage_threshold(fc, ft, min_func, zero_total_passes=False)
+    branches_ok = meets_coverage_threshold(bc, bt, min_branch, zero_total_passes=True)
+    if not (lines_ok and funcs_ok and branches_ok):
+        line_txt = "n/a" if summary.get("line_pct") is None else f"{summary['line_pct']}%"
+        func_txt = "n/a" if summary.get("function_pct") is None else f"{summary['function_pct']}%"
+        branch_txt = "n/a" if summary.get("branch_pct") is None else f"{summary['branch_pct']}%"
         raise RuntimeError(
             f"Gate '{gid}' coverage below threshold: "
-            f"lines {summary['line_pct']}% (min {min_line}%), "
-            f"functions {summary['function_pct']}% (min {min_func}%), "
-            f"branches {summary['branch_pct']}% (min {min_branch}%)"
+            f"lines {lc}/{lt} ({line_txt}, min {min_line}%), "
+            f"functions {fc}/{ft} ({func_txt}, min {min_func}%), "
+            f"branches {bc}/{bt} ({branch_txt}, min {min_branch}%)"
         )
 
 
@@ -632,12 +845,14 @@ def _run_python_coverage_driver(
     proc, elapsed, peak_rss = _run_bounded(cmd, cwd=config.source_root, timeout_s=timeout_s)
     if proc.returncode != 0:
         raise RuntimeError(f"Gate '{gid}' (python_coverage) tests failed:\n{(proc.stderr or proc.stdout)[-800:]}")
-    try:
-        summary = json.loads(proc.stdout.strip().splitlines()[-1])
-    except (IndexError, json.JSONDecodeError) as exc:
-        raise RuntimeError(f"Gate '{gid}' emitted invalid coverage JSON") from exc
-    if not summary.get("ok") or int(summary.get("tests_run", 0)) < 1:
-        raise RuntimeError(f"Gate '{gid}' executed zero coverage tests")
+    summary = _parse_collector_json(proc.stdout, _COLLECTOR_SENTINEL, gid)
+    passed = int(summary.get("passed", 0))
+    min_tests = int(gate.get("min_tests", 1))
+    if not summary.get("ok") or passed < min_tests:
+        raise RuntimeError(
+            f"Gate '{gid}' (python_coverage) passed {passed} tests (min {min_tests}; "
+            f"skipped={int(summary.get('skipped', 0))})"
+        )
     _check_python_coverage_thresholds(gid, gate, summary)
     if build_dir is not None:
         out_dir = build_dir / "verification"
@@ -649,13 +864,16 @@ def _run_python_coverage_driver(
         "category": str(gate["category"]),
         "driver": "python_coverage",
         "status": "PASS",
-        "tests_run": int(summary["tests_run"]),
+        "tests_run": passed,
         "seconds": elapsed,
         "max_rss_kb": peak_rss,
         "details": {
             "line_pct": summary["line_pct"],
             "function_pct": summary["function_pct"],
             "branch_pct": summary["branch_pct"],
+            "passed": passed,
+            "skipped": int(summary.get("skipped", 0)),
+            "rss_scope": "child_process_tree",
         },
     }
 
@@ -840,13 +1058,15 @@ def _run_static_security_driver(
         if not sarif_path.is_file():
             findings.append(f"Missing SARIF report: {sarif_rel}")
             continue
+        if bool(gate.get("require_provenance", False)):
+            _validate_report_provenance(config, gate, sarif_path)
         scanned += _check_sarif_file(sarif_path, disallowed, findings)
     if scanned < 1:
         raise RuntimeError(f"Gate '{gate['id']}' (static_security) scanned zero files")
     if findings:
         raise RuntimeError(f"Gate '{gate['id']}' (static_security) failed:\n" + "\n".join(findings[:20]))
     elapsed = round(time.monotonic() - start, 3)
-    rss = _rss_to_si_kb(int(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss))
+    rss = 0
     _validate_gate_budgets(gate, elapsed, rss)
     return {
         "id": str(gate["id"]),
@@ -856,52 +1076,466 @@ def _run_static_security_driver(
         "tests_run": scanned,
         "seconds": elapsed,
         "max_rss_kb": rss,
-        "details": {"files_scanned": scanned},
+        "details": {"files_scanned": scanned, "rss_scope": "in_process_none"},
     }
 
 
-def _validate_junit_xml_report(gid: str, path: pathlib.Path, gate: dict[str, Any]) -> int:
-    """Validate a JUnit XML report and return executed test count.
+def _is_junit_testcase_skipped(case: ET.Element) -> bool:
+    """Return True when a JUnit testcase element represents a skipped or disabled test.
+
+    @satisfies REQ-VG-011-06
+    """
+    if case.find("skipped") is not None:
+        return True
+    return case.attrib.get("status", "").strip().lower() in {"skipped", "disabled", "notrun"}
+
+
+def _parse_non_negative_junit_int(raw: str, label: str) -> int:
+    """Parse a non-negative integer attribute from a JUnit XML element.
+
+    @satisfies REQ-VG-011-06
+    """
+    try:
+        value = int(str(raw).strip())
+    except ValueError as exc:
+        raise RuntimeError(f"{label} is not a valid integer: {raw!r}") from exc
+    if value < 0:
+        raise RuntimeError(f"{label} must be non-negative, got {value}")
+    return value
+
+
+def _check_one_junit_suite_attrs(gid: str, elem: ET.Element) -> None:
+    """Verify aggregate JUnit attributes match direct or nested testcase counts.
+
+    @satisfies REQ-VG-011-06
+    """
+    has_child_suite = elem.find("testsuite") is not None
+    direct_cases = elem.findall("testcase")
+    sub_cases = list(elem.iter("testcase"))
+    name = elem.attrib.get("name", elem.tag)
+
+    def _allowed(direct_n: int, sub_n: int) -> set[int]:
+        return {direct_n, sub_n} if has_child_suite else {sub_n}
+
+    direct_fail = sum(1 for c in direct_cases if c.find("failure") is not None)
+    sub_fail = sum(1 for c in sub_cases if c.find("failure") is not None)
+    direct_err = sum(1 for c in direct_cases if c.find("error") is not None)
+    sub_err = sum(1 for c in sub_cases if c.find("error") is not None)
+    direct_skip = sum(1 for c in direct_cases if _is_junit_testcase_skipped(c))
+    sub_skip = sum(1 for c in sub_cases if _is_junit_testcase_skipped(c))
+
+    if "tests" in elem.attrib:
+        declared = _parse_non_negative_junit_int(elem.attrib["tests"], f"Gate '{gid}' suite '{name}' tests")
+        if declared not in _allowed(len(direct_cases), len(sub_cases)):
+            raise RuntimeError(f"Gate '{gid}' JUnit suite '{name}' tests={declared} mismatches testcase count")
+    if "failures" in elem.attrib:
+        declared_f = _parse_non_negative_junit_int(elem.attrib["failures"], f"Gate '{gid}' suite '{name}' failures")
+        if declared_f > 0 or declared_f not in _allowed(direct_fail, sub_fail):
+            raise RuntimeError(f"Gate '{gid}' JUnit suite '{name}' failures={declared_f} inconsistent or non-zero")
+    if "errors" in elem.attrib:
+        declared_e = _parse_non_negative_junit_int(elem.attrib["errors"], f"Gate '{gid}' suite '{name}' errors")
+        if declared_e > 0 or declared_e not in _allowed(direct_err, sub_err):
+            raise RuntimeError(f"Gate '{gid}' JUnit suite '{name}' errors={declared_e} inconsistent or non-zero")
+    if "skipped" in elem.attrib:
+        declared_s = _parse_non_negative_junit_int(elem.attrib["skipped"], f"Gate '{gid}' suite '{name}' skipped")
+        if declared_s not in _allowed(direct_skip, sub_skip):
+            raise RuntimeError(f"Gate '{gid}' JUnit suite '{name}' skipped={declared_s} mismatches testcase count")
+
+
+def _validate_junit_suite_consistency(gid: str, suites: list[ET.Element], xml_root: ET.Element) -> None:
+    """Validate aggregate count consistency on every JUnit suite and root element.
+
+    @satisfies REQ-VG-011-06
+    """
+    elements = [xml_root, *suites] if xml_root.tag == "testsuites" else suites
+    for elem in elements:
+        _check_one_junit_suite_attrs(gid, elem)
+
+
+def _validate_junit_summary_only(gid: str, suites: list[ET.Element], min_tests: int) -> tuple[int, dict[str, Any]]:
+    """Validate explicit summary-only JUnit XML using leaf suites without double-counting.
+
+    @satisfies REQ-VG-011-06
+    """
+    leaf_suites = [suite for suite in suites if suite.find("testsuite") is None]
+    total = 0
+    skipped = 0
+    failures = 0
+    errors = 0
+    for suite in leaf_suites:
+        s_tests = _parse_non_negative_junit_int(suite.attrib.get("tests", "0"), f"Gate '{gid}' tests")
+        s_fail = _parse_non_negative_junit_int(suite.attrib.get("failures", "0"), f"Gate '{gid}' failures")
+        s_err = _parse_non_negative_junit_int(suite.attrib.get("errors", "0"), f"Gate '{gid}' errors")
+        s_skip = _parse_non_negative_junit_int(suite.attrib.get("skipped", "0"), f"Gate '{gid}' skipped")
+        s_dis = _parse_non_negative_junit_int(suite.attrib.get("disabled", "0"), f"Gate '{gid}' disabled")
+        if s_skip + s_dis > s_tests:
+            raise RuntimeError(f"Gate '{gid}' JUnit summary has skipped+disabled > tests")
+        total += s_tests
+        skipped += s_skip + s_dis
+        failures += s_fail
+        errors += s_err
+    passed = total - skipped
+    if failures or errors or passed < min_tests:
+        raise RuntimeError(
+            f"Gate '{gid}' JUnit summary failed: passed={passed} (min {min_tests}), "
+            f"skipped={skipped}, failures={failures}, errors={errors}"
+        )
+    return passed, {
+        "evidence_level": "summary_only",
+        "passed": passed,
+        "skipped": skipped,
+        "failures": 0,
+        "errors": 0,
+    }
+
+
+def _validate_junit_xml_report(gid: str, path: pathlib.Path, gate: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """Validate a JUnit XML report at testcase level and return passed count and details.
 
     @satisfies REQ-VG-011-04
     """
     xml_root = ET.parse(path).getroot()
+    if xml_root.tag not in {"testsuite", "testsuites"}:
+        raise RuntimeError(f"Gate '{gid}' JUnit XML has invalid root tag: '{xml_root.tag}'")
     suites = [xml_root] if xml_root.tag == "testsuite" else list(xml_root.findall(".//testsuite"))
     if not suites:
         raise RuntimeError(f"Gate '{gid}' JUnit XML contains no testsuite entries")
-    tests_run = 0
-    failures = 0
-    errors = 0
-    for suite in suites:
-        tests_run += int(suite.attrib.get("tests", 0))
-        failures += int(suite.attrib.get("failures", 0))
-        errors += int(suite.attrib.get("errors", 0))
     min_tests = int(gate.get("min_tests", 1))
-    if failures or errors or tests_run < min_tests:
+    all_cases = list(xml_root.iter("testcase"))
+    if not all_cases:
+        if bool(gate.get("allow_summary_only", False)):
+            return _validate_junit_summary_only(gid, suites, min_tests)
         raise RuntimeError(
-            f"Gate '{gid}' JUnit XML failed: tests={tests_run} (min {min_tests}), failures={failures}, errors={errors}"
+            f"Gate '{gid}' JUnit XML contains no <testcase> records "
+            "(set allow_summary_only = true to permit summary-only evidence)"
         )
-    return tests_run
+    case_failures = sum(1 for c in all_cases if c.find("failure") is not None)
+    case_errors = sum(1 for c in all_cases if c.find("error") is not None)
+    case_skipped = sum(1 for c in all_cases if _is_junit_testcase_skipped(c))
+    case_passed = sum(
+        1
+        for c in all_cases
+        if c.find("failure") is None and c.find("error") is None and not _is_junit_testcase_skipped(c)
+    )
+    if case_failures or case_errors:
+        raise RuntimeError(
+            f"Gate '{gid}' JUnit XML failed: failures={case_failures}, errors={case_errors}, passed={case_passed}"
+        )
+    _validate_junit_suite_consistency(gid, suites, xml_root)
+    if case_passed < min_tests:
+        raise RuntimeError(
+            f"Gate '{gid}' JUnit XML passed {case_passed} cases (min {min_tests}; skipped={case_skipped})"
+        )
+    return case_passed, {
+        "evidence_level": "testcase",
+        "passed": case_passed,
+        "skipped": case_skipped,
+        "failures": 0,
+        "errors": 0,
+    }
+
+
+def _parse_finite_metric_number(raw: Any, label: str, *, allow_numeric_strings: bool = False) -> float:
+    """Validate and convert a metric value or limit to a finite floating-point number.
+
+    @satisfies REQ-VG-011-06
+    """
+    if raw is None or isinstance(raw, bool):
+        raise RuntimeError(f"{label} must be a finite number, got {raw!r}")
+    if isinstance(raw, (int, float)):
+        value = float(raw)
+    elif allow_numeric_strings and isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            raise RuntimeError(f"{label} must be a finite number, got empty string")
+        try:
+            value = float(text)
+        except ValueError as exc:
+            raise RuntimeError(f"{label} is not numeric: {raw!r}") from exc
+    else:
+        raise RuntimeError(f"{label} must be a finite number, got {type(raw).__name__} ({raw!r})")
+    if not math.isfinite(value):
+        raise RuntimeError(f"{label} must be finite, got {raw!r}")
+    return value
 
 
 def _validate_metrics_json_report(gid: str, path: pathlib.Path, gate: dict[str, Any]) -> int:
-    """Validate numeric upper and lower metric thresholds in a JSON report.
+    """Validate finite numeric upper and lower metric thresholds in a JSON report.
 
     @satisfies REQ-VG-011-04
     """
     data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise RuntimeError(f"Gate '{gid}' metrics_json report must be a JSON object")
+    allow_strings = bool(gate.get("allow_numeric_strings", False))
+    max_limits = {
+        key: _parse_finite_metric_number(lim, f"Gate '{gid}' max limit for '{key}'")
+        for key, lim in gate.get("max_metrics", {}).items()
+    }
+    min_limits = {
+        key: _parse_finite_metric_number(lim, f"Gate '{gid}' min limit for '{key}'")
+        for key, lim in gate.get("min_metrics", {}).items()
+    }
+    for key in set(min_limits) & set(max_limits):
+        if min_limits[key] > max_limits[key]:
+            raise RuntimeError(
+                f"Gate '{gid}' metric '{key}' has inverted bounds: min {min_limits[key]} > max {max_limits[key]}"
+            )
     checked = 0
-    for key, limit in gate.get("max_metrics", {}).items():
-        if key not in data or float(data[key]) > float(limit):
-            raise RuntimeError(f"Gate '{gid}' metric '{key}' breached max {limit}: got {data.get(key)}")
+    for key, limit in max_limits.items():
+        if key not in data:
+            raise RuntimeError(f"Gate '{gid}' metric '{key}' missing from report")
+        value = _parse_finite_metric_number(
+            data[key], f"Gate '{gid}' metric '{key}'", allow_numeric_strings=allow_strings
+        )
+        if value > limit:
+            raise RuntimeError(f"Gate '{gid}' metric '{key}' breached max {limit}: got {value}")
         checked += 1
-    for key, limit in gate.get("min_metrics", {}).items():
-        if key not in data or float(data[key]) < float(limit):
-            raise RuntimeError(f"Gate '{gid}' metric '{key}' below min {limit}: got {data.get(key)}")
+    for key, limit in min_limits.items():
+        if key not in data:
+            raise RuntimeError(f"Gate '{gid}' metric '{key}' missing from report")
+        value = _parse_finite_metric_number(
+            data[key], f"Gate '{gid}' metric '{key}'", allow_numeric_strings=allow_strings
+        )
+        if value < limit:
+            raise RuntimeError(f"Gate '{gid}' metric '{key}' below min {limit}: got {value}")
         checked += 1
     if checked < 1:
         raise RuntimeError(f"Gate '{gid}' metrics_json checked zero thresholds")
     return checked
+
+
+def compute_file_sha256(path: pathlib.Path) -> str:
+    """Compute the lowercase hexadecimal SHA-256 digest of a file's raw bytes.
+
+    @satisfies REQ-VG-011-07
+    """
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _collect_excluded_paths(config: VanguardConfig, extra: set[pathlib.Path] | None = None) -> set[pathlib.Path]:
+    """Collect report, provenance, and manifest paths excluded from source digests.
+
+    @satisfies REQ-VG-011-07
+    """
+    excluded: set[pathlib.Path] = {p.resolve() for p in (extra or set())}
+    if config.config_path is not None:
+        excluded.add(config.config_path.resolve())
+    excluded.add((config.source_root / "vanguard.toml").resolve())
+    for gate in config.testing.get("gates", []):
+        for key in ("report_file", "provenance_file"):
+            rel = str(gate.get(key, "")).strip()
+            if rel:
+                excluded.add((config.source_root / rel).resolve())
+        for sarif_rel in gate.get("sarif_files", []):
+            excluded.add((config.source_root / str(sarif_rel)).resolve())
+    return excluded
+
+
+def _hash_workspace_files(
+    source_root: pathlib.Path,
+    roots: list[str] | None,
+    exclude_paths: set[pathlib.Path],
+) -> str:
+    """Hash sorted workspace file paths and bytes excluding cache and report paths.
+
+    @satisfies REQ-VG-011-07
+    """
+    digest = hashlib.sha256()
+    scan_bases = [source_root / r for r in roots] if roots else [source_root]
+    candidates: list[pathlib.Path] = []
+    for base in scan_bases:
+        if not base.exists():
+            continue
+        items = [base] if base.is_file() else sorted(base.rglob("*"))
+        for item in items:
+            if not item.is_file():
+                continue
+            rel = item.relative_to(source_root)
+            if any(part in _PROVENANCE_EXCLUDED_DIRS for part in rel.parts):
+                continue
+            if item.name.endswith(_PROVENANCE_SUFFIX) or item.resolve() in exclude_paths:
+                continue
+            candidates.append(item)
+    for item in sorted(set(candidates)):
+        digest.update(item.relative_to(source_root).as_posix().encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(item.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def _parse_git_dirty_entries(
+    root: pathlib.Path,
+    status_stdout: str,
+    excluded: set[pathlib.Path],
+) -> list[str]:
+    """Extract sorted non-excluded dirty or untracked paths from git status output.
+
+    @satisfies REQ-VG-011-07
+    """
+    dirty: set[str] = set()
+    for raw_line in status_stdout.splitlines():
+        if len(raw_line) < 4:
+            continue
+        rel_str = raw_line[3:].split(" -> ")[-1].strip().strip('"')
+        rel_path = pathlib.PurePosixPath(rel_str)
+        if any(part in _PROVENANCE_EXCLUDED_DIRS for part in rel_path.parts):
+            continue
+        if rel_str.endswith(_PROVENANCE_SUFFIX) or (root / rel_str).resolve() in excluded:
+            continue
+        dirty.add(rel_str)
+    return sorted(dirty)
+
+
+def compute_source_digest(
+    source_root: pathlib.Path,
+    source_roots: list[str] | None = None,
+    exclude_paths: set[pathlib.Path] | None = None,
+) -> str:
+    """Compute a deterministic source-tree digest from Git state or workspace files.
+
+    @satisfies REQ-VG-011-07
+    """
+    root = source_root.resolve()
+    excluded = {p.resolve() for p in (exclude_paths or set())}
+    if source_roots or not (root / ".git").exists():
+        return _hash_workspace_files(root, source_roots, excluded)
+    head_proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True)
+    status_proc = subprocess.run(
+        ["git", "status", "--porcelain=v1", "-uall"], cwd=root, capture_output=True, text=True
+    )
+    if head_proc.returncode != 0 or status_proc.returncode != 0:
+        return _hash_workspace_files(root, None, excluded)
+    digest = hashlib.sha256()
+    digest.update(head_proc.stdout.strip().encode("utf-8"))
+    digest.update(b"\0")
+    for rel_str in _parse_git_dirty_entries(root, status_proc.stdout, excluded):
+        full = root / rel_str
+        digest.update(rel_str.encode("utf-8") + b"\0")
+        digest.update((full.read_bytes() if full.is_file() else b"<deleted>") + b"\0")
+    return digest.hexdigest()
+
+
+def compute_config_digest(config: VanguardConfig, gate: dict[str, Any] | None = None) -> str:
+    """Compute a deterministic SHA-256 digest of the manifest and optional gate config.
+
+    @satisfies REQ-VG-011-07
+    """
+    payload = json.dumps({"config_raw": config.raw, "gate": gate or {}}, sort_keys=True, default=str)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def compute_toolchain_identity(config: VanguardConfig) -> str:
+    """Compute a deterministic SHA-256 toolchain identity from lockfile and Python runtime.
+
+    @satisfies REQ-VG-011-07
+    """
+    digest = hashlib.sha256()
+    lock_rel = str(config.section("toolchain").get("lock_file", "verification/toolchain.lock"))
+    lock_path = config.source_root / lock_rel
+    if lock_path.is_file():
+        digest.update(lock_path.read_bytes())
+    digest.update(f"\0{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}\0{sys.platform}".encode("utf-8"))
+    return digest.hexdigest()
+
+
+def write_report_provenance(
+    config: VanguardConfig,
+    report_path: pathlib.Path,
+    run_id: str,
+    gate: dict[str, Any] | None = None,
+    provenance_path: pathlib.Path | None = None,
+) -> pathlib.Path:
+    """Write a signed-context provenance sidecar JSON file for an imported test report.
+
+    @satisfies REQ-VG-011-07
+    """
+    clean_run_id = str(run_id).strip()
+    if not clean_run_id:
+        raise RuntimeError("Provenance run_id must be non-empty")
+    resolved_report = report_path.resolve()
+    target_prov = provenance_path or resolved_report.with_name(resolved_report.name + _PROVENANCE_SUFFIX)
+    excluded = _collect_excluded_paths(config, {resolved_report, target_prov.resolve()})
+    source_roots = gate.get("source_roots") if isinstance(gate, dict) else None
+    manifest = {
+        "schema_version": 1,
+        "run_id": clean_run_id,
+        "source_digest": compute_source_digest(config.source_root, source_roots, excluded),
+        "config_digest": compute_config_digest(config, gate),
+        "toolchain_identity": compute_toolchain_identity(config),
+        "report_sha256": compute_file_sha256(resolved_report),
+    }
+    target_prov.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return target_prov
+
+
+def _load_provenance_manifest(
+    config: VanguardConfig,
+    gate: dict[str, Any],
+    report_path: pathlib.Path,
+) -> tuple[pathlib.Path, dict[str, Any]]:
+    """Load a report provenance sidecar JSON and verify all required fields exist.
+
+    @satisfies REQ-VG-011-07
+    """
+    gid = str(gate["id"])
+    prov_rel = str(gate.get("provenance_file", "")).strip()
+    prov_path = (config.source_root / prov_rel) if prov_rel else report_path.with_name(report_path.name + _PROVENANCE_SUFFIX)
+    if not prov_path.is_file():
+        raise RuntimeError(f"Gate '{gid}' missing report provenance file: {prov_path.name}")
+    try:
+        prov = json.loads(prov_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"Gate '{gid}' provenance file is invalid JSON: {prov_path.name}") from exc
+    if not isinstance(prov, dict):
+        raise RuntimeError(f"Gate '{gid}' provenance file must be a JSON object")
+    for field in ("source_digest", "config_digest", "toolchain_identity", "run_id", "report_sha256"):
+        if not str(prov.get(field, "")).strip():
+            raise RuntimeError(f"Gate '{gid}' provenance missing required field '{field}'")
+    return prov_path, prov
+
+
+def _validate_report_provenance(
+    config: VanguardConfig,
+    gate: dict[str, Any],
+    report_path: pathlib.Path,
+) -> dict[str, Any]:
+    """Verify report provenance digests and reuse policy against the active build context.
+
+    @satisfies REQ-VG-011-07
+    """
+    gid = str(gate["id"])
+    policy = str(gate.get("reuse_policy", config.testing.get("report_reuse_policy", "strict")))
+    if policy not in {"strict", "cached", "unverified"}:
+        raise RuntimeError(f"Gate '{gid}' unsupported reuse_policy: '{policy}'")
+    if policy == "unverified":
+        if not (bool(gate.get("allow_unverified_report", False)) and str(gate.get("unverified_rationale", "")).strip()):
+            raise RuntimeError(f"Gate '{gid}' unverified reuse requires allow_unverified_report and rationale")
+        return {"reuse_policy": "unverified", "verified": False}
+    prov_path, prov = _load_provenance_manifest(config, gate, report_path)
+    excluded = _collect_excluded_paths(config, {report_path.resolve(), prov_path.resolve()})
+    expected = {
+        "report_sha256": ("report digest", compute_file_sha256(report_path)),
+        "source_digest": ("source digest", compute_source_digest(config.source_root, gate.get("source_roots"), excluded)),
+        "config_digest": ("configuration digest", compute_config_digest(config, gate)),
+        "toolchain_identity": ("toolchain identity", compute_toolchain_identity(config)),
+    }
+    for field, (label, exp_val) in expected.items():
+        if str(prov[field]) != exp_val:
+            raise RuntimeError(f"Gate '{gid}' {label} mismatch: provenance={prov[field][:12]}, expected={exp_val[:12]}")
+    exp_run = str(gate.get("expected_run_id") or config.testing.get("run_id") or os.environ.get("VANGUARD_RUN_ID", "")).strip()
+    if policy == "strict" and exp_run and str(prov["run_id"]) != exp_run:
+        raise RuntimeError(f"Gate '{gid}' run identifier mismatch: provenance={prov['run_id']}, expected={exp_run}")
+    return {
+        "reuse_policy": policy, "verified": True, "run_id": str(prov["run_id"]),
+        "source_digest": str(prov["source_digest"]), "config_digest": str(prov["config_digest"]),
+        "toolchain_identity": str(prov["toolchain_identity"]), "report_sha256": str(prov["report_sha256"]),
+    }
 
 
 def _validate_audit_json_report(gid: str, path: pathlib.Path, gate: dict[str, Any]) -> int:
@@ -933,22 +1567,22 @@ def _run_structured_report_driver(
     build_dir: pathlib.Path | None = None,
     timeout_s: float = 60.0,
 ) -> dict[str, Any]:
-    """Validate structured JUnit XML, SARIF JSON, metrics JSON, or audit JSON reports.
+    """Validate provenance and content of JUnit XML, SARIF, metrics, or audit JSON reports.
 
     @satisfies REQ-VG-011-03
     """
     del build_dir, timeout_s
-    start = time.monotonic()
-    gid = str(gate["id"])
-    fmt = str(gate.get("format", ""))
+    start, gid, fmt = time.monotonic(), str(gate["id"]), str(gate.get("format", ""))
     report_rel = str(gate.get("report_file", ""))
     if not report_rel:
         raise RuntimeError(f"Gate '{gid}' (structured_report) requires 'report_file'")
     path = config.source_root / report_rel
     if not path.is_file():
         raise RuntimeError(f"Gate '{gid}' missing structured report: {report_rel}")
+    provenance = _validate_report_provenance(config, gate, path)
+    extra_details: dict[str, Any] = {}
     if fmt == "junit_xml":
-        tests_run = _validate_junit_xml_report(gid, path, gate)
+        tests_run, extra_details = _validate_junit_xml_report(gid, path, gate)
     elif fmt == "sarif_json":
         findings: list[str] = []
         disallowed = {str(lvl).lower() for lvl in gate.get("disallowed_levels", ["error"])}
@@ -961,17 +1595,11 @@ def _run_structured_report_driver(
         tests_run = _validate_audit_json_report(gid, path, gate)
     else:
         raise RuntimeError(f"Gate '{gid}' unsupported structured_report format: '{fmt}'")
-    elapsed = round(time.monotonic() - start, 3)
-    rss = _rss_to_si_kb(int(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss))
+    details = {"format": fmt, "report_file": report_rel, "provenance": provenance, "rss_scope": "in_process_none", **extra_details}
     return {
-        "id": gid,
-        "category": str(gate["category"]),
-        "driver": "structured_report",
-        "status": "PASS",
-        "tests_run": tests_run,
-        "seconds": elapsed,
-        "max_rss_kb": rss,
-        "details": {"format": fmt, "report_file": report_rel},
+        "id": gid, "category": str(gate["category"]), "driver": "structured_report",
+        "status": "PASS", "tests_run": tests_run, "seconds": round(time.monotonic() - start, 3),
+        "max_rss_kb": 0, "details": details,
     }
 
 
@@ -1196,9 +1824,15 @@ def run_test_matrix(config: VanguardConfig, build_dir: pathlib.Path | None = Non
         )
         results.append(res)
     categories_passed = sorted({r["category"] for r in results if r["status"] == "PASS" and r["tests_run"] > 0})
+    excluded = _collect_excluded_paths(config)
     report: dict[str, Any] = {
         "status": "PASS",
         "profile": profile,
+        "build_context": {
+            "source_digest": compute_source_digest(config.source_root, None, excluded),
+            "config_digest": compute_config_digest(config),
+            "toolchain_identity": compute_toolchain_identity(config),
+        },
         "categories_canonical": list(CANONICAL_TEST_CATEGORIES),
         "categories_passed": categories_passed,
         "waivers": waivers,
@@ -1260,7 +1894,9 @@ def verify_executed_test_closure(trace_rows: list[dict[str, Any]], matrix_report
     gates_by_id = {
         str(g["id"]): g
         for g in matrix_report.get("gates", [])
-        if g.get("status") == "PASS" and int(g.get("tests_run", 0)) > 0
+        if g.get("status") == "PASS"
+        and int(g.get("tests_run", 0)) > 0
+        and int(g.get("details", {}).get("passed", g.get("tests_run", 0))) > 0
     }
     cats_passed = {str(g["category"]) for g in gates_by_id.values()}
     errors: list[str] = []

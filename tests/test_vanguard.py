@@ -317,7 +317,14 @@ class VanguardTests(unittest.TestCase):
                 self.assertEqual(kwargs.get("timeout"), 60.0)
                 self.assertIsNotNone(kwargs.get("preexec_fn"))
                 if "-DBMC_VACUITY_PROBE" in cmd:
-                    return subprocess.CompletedProcess(cmd, 1, "VERIFICATION FAILED\n", "")
+                    return subprocess.CompletedProcess(
+                        cmd,
+                        1,
+                        "Counterexample:\n  State 1: ok = 0\n"
+                        "Violated property:\n  assertion VANGUARD_VACUITY_PROBE\n"
+                        "VERIFICATION FAILED\n",
+                        "",
+                    )
                 return subprocess.CompletedProcess(cmd, 0, "VERIFICATION SUCCESSFUL\n", "")
 
             with mock.patch("vanguard.proofs.subprocess.run", side_effect=fake_run):

@@ -1,4 +1,4 @@
-"""Z3 SMT proof: full-spectrum testing taxonomy, waivers, budgets, and executed-test closure."""
+"""Z3 SMT proof: full-spectrum testing taxonomy, passing counts, finite metrics, and provenance."""
 
 from __future__ import annotations
 
@@ -17,17 +17,21 @@ def main() -> int:
 
     gate_present = [z3.Bool(f"gate_present_{c}") for c in range(NUM_CATS)]
     gate_ran = [z3.Bool(f"gate_ran_{c}") for c in range(NUM_CATS)]
-    tests_gt_zero = [z3.Bool(f"tests_gt_zero_{c}") for c in range(NUM_CATS)]
+    passed_tests_gt_zero = [z3.Bool(f"passed_tests_gt_zero_{c}") for c in range(NUM_CATS)]
     gate_passed = [z3.Bool(f"gate_passed_{c}") for c in range(NUM_CATS)]
     within_budget = [z3.Bool(f"within_budget_{c}") for c in range(NUM_CATS)]
+    metrics_finite = [z3.Bool(f"metrics_finite_{c}") for c in range(NUM_CATS)]
+    provenance_valid = [z3.Bool(f"provenance_valid_{c}") for c in range(NUM_CATS)]
 
     cat_exec_ok = [
         z3.And(
             gate_present[c],
             gate_ran[c],
-            tests_gt_zero[c],
+            passed_tests_gt_zero[c],
             gate_passed[c],
             within_budget[c],
+            metrics_finite[c],
+            provenance_valid[c],
         )
         for c in range(NUM_CATS)
     ]
@@ -52,8 +56,7 @@ def main() -> int:
     )
     matrix_pass = z3.And(profile_covered, waivers_justified, req_closure)
 
-    # 1. Soundness: matrix_pass implies every required category is executed or justified-waived,
-    #    and every requirement-bound category actually executed with tests > 0 and within budget.
+    # 1. Soundness: matrix_pass implies passing non-skipped tests, finite metrics, and valid provenance.
     obligation = z3.And(
         *[z3.Implies(prof_req[c], z3.Or(cat_exec_ok[c], valid_waiver[c])) for c in range(NUM_CATS)],
         *[z3.Implies(has_waiver[c], has_rationale[c]) for c in range(NUM_CATS)],
@@ -66,10 +69,9 @@ def main() -> int:
     sound = z3.Solver()
     sound.add(matrix_pass)
     sound.add(z3.Not(obligation))
-    assert sound.check() == z3.unsat, "Soundness check failed: unwaived, vacuous, or unexecuted category passed"
+    assert sound.check() == z3.unsat, "Soundness check failed: unsound category passed closure"
 
-    # 2. Non-vacuity: valid passing model exists with active profile categories,
-    #    requirement bindings, executed gates, and one justified waiver on an unbound category.
+    # 2. Non-vacuity: valid passing model exists with active categories and one justified waiver.
     sat_ok = z3.Solver()
     sat_ok.add(matrix_pass)
     sat_ok.add(prof_req[0], prof_req[1], prof_req[10])
@@ -78,38 +80,68 @@ def main() -> int:
     sat_ok.add(z3.Not(z3.Or(*[req_needs_cat[r][10] for r in range(NUM_REQS)])))
     assert sat_ok.check() == z3.sat, "Vacuity check failed: valid test matrix model is unsatisfiable"
 
-    # 3. Mutant 1: relaxing tests_gt_zero admits a vacuous zero-test gate.
-    weak_cat_exec = [
-        z3.And(gate_present[c], gate_ran[c], gate_passed[c], within_budget[c])
+    # 3. Mutant 1: relaxing passed_tests_gt_zero admits an all-skipped suite.
+    weak_skip = [
+        z3.And(gate_present[c], gate_ran[c], gate_passed[c], within_budget[c], metrics_finite[c], provenance_valid[c])
         for c in range(NUM_CATS)
     ]
-    weak_vacuous_pass = z3.And(
-        *[z3.Implies(prof_req[c], z3.Or(weak_cat_exec[c], valid_waiver[c])) for c in range(NUM_CATS)],
+    mut_skip = z3.Solver()
+    mut_skip.add(
+        *[z3.Implies(prof_req[c], z3.Or(weak_skip[c], valid_waiver[c])) for c in range(NUM_CATS)],
         waivers_justified,
-        *[
-            z3.Implies(req_needs_cat[r][c], weak_cat_exec[c])
-            for r in range(NUM_REQS)
-            for c in range(NUM_CATS)
-        ],
+        *[z3.Implies(req_needs_cat[r][c], weak_skip[c]) for r in range(NUM_REQS) for c in range(NUM_CATS)],
+        prof_req[0],
+        z3.Not(valid_waiver[0]),
+        z3.Not(passed_tests_gt_zero[0]),
     )
-    mut_vacuous = z3.Solver()
-    mut_vacuous.add(weak_vacuous_pass, prof_req[0], z3.Not(valid_waiver[0]), z3.Not(tests_gt_zero[0]))
-    assert mut_vacuous.check() == z3.sat, "Mutation check failed: relaxing tests_gt_zero yielded no counterexample"
+    assert mut_skip.check() == z3.sat, "Mutation check failed: relaxing passed_tests_gt_zero yielded no counterexample"
 
-    # 4. Mutant 2: relaxing waiver rationale admits silent omission of a profile-required category.
+    # 4. Mutant 2: relaxing metrics_finite admits NaN or infinite measurements.
+    weak_finite = [
+        z3.And(gate_present[c], gate_ran[c], passed_tests_gt_zero[c], gate_passed[c], within_budget[c], provenance_valid[c])
+        for c in range(NUM_CATS)
+    ]
+    mut_finite = z3.Solver()
+    mut_finite.add(
+        *[z3.Implies(prof_req[c], z3.Or(weak_finite[c], valid_waiver[c])) for c in range(NUM_CATS)],
+        waivers_justified,
+        *[z3.Implies(req_needs_cat[r][c], weak_finite[c]) for r in range(NUM_REQS) for c in range(NUM_CATS)],
+        prof_req[1],
+        z3.Not(valid_waiver[1]),
+        z3.Not(metrics_finite[1]),
+    )
+    assert mut_finite.check() == z3.sat, "Mutation check failed: relaxing metrics_finite yielded no counterexample"
+
+    # 5. Mutant 3: relaxing provenance_valid admits stale imported reports.
+    weak_prov = [
+        z3.And(gate_present[c], gate_ran[c], passed_tests_gt_zero[c], gate_passed[c], within_budget[c], metrics_finite[c])
+        for c in range(NUM_CATS)
+    ]
+    mut_prov = z3.Solver()
+    mut_prov.add(
+        *[z3.Implies(prof_req[c], z3.Or(weak_prov[c], valid_waiver[c])) for c in range(NUM_CATS)],
+        waivers_justified,
+        *[z3.Implies(req_needs_cat[r][c], weak_prov[c]) for r in range(NUM_REQS) for c in range(NUM_CATS)],
+        prof_req[2],
+        z3.Not(valid_waiver[2]),
+        z3.Not(provenance_valid[2]),
+    )
+    assert mut_prov.check() == z3.sat, "Mutation check failed: relaxing provenance_valid yielded no counterexample"
+
+    # 6. Mutant 4: relaxing waiver rationale admits silent omission of a required category.
     unjustified_waiver = [has_waiver[c] for c in range(NUM_CATS)]
-    weak_waiver_pass = z3.And(
+    mut_waiver = z3.Solver()
+    mut_waiver.add(
         *[z3.Implies(prof_req[c], z3.Or(cat_exec_ok[c], unjustified_waiver[c])) for c in range(NUM_CATS)],
         req_closure,
+        z3.Not(waivers_justified),
+        prof_req[3],
     )
-    mut_waiver = z3.Solver()
-    mut_waiver.add(weak_waiver_pass, z3.Not(waivers_justified), prof_req[2])
     assert mut_waiver.check() == z3.sat, "Mutation check failed: relaxing waiver rationale yielded no counterexample"
 
-    # 5. Mutant 3: relaxing requirement closure lets a waived or unexecuted category satisfy a binding.
-    weak_closure_pass = z3.And(profile_covered, waivers_justified)
+    # 7. Mutant 5: relaxing requirement closure lets a waived category satisfy a binding.
     mut_closure = z3.Solver()
-    mut_closure.add(weak_closure_pass, req_needs_cat[0][3], valid_waiver[3], z3.Not(cat_exec_ok[3]))
+    mut_closure.add(profile_covered, waivers_justified, req_needs_cat[0][4], valid_waiver[4], z3.Not(cat_exec_ok[4]))
     assert mut_closure.check() == z3.sat, "Mutation check failed: relaxing requirement closure yielded no counterexample"
 
     print("PASS: test_taxonomy_soundness (unsat soundness, sat model, sat mutants)")

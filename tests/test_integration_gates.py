@@ -14,7 +14,13 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from vanguard.config import load_config
-from vanguard.coverage_check import run_coverage_check
+from vanguard.coverage_check import (
+    _build_coverage_summary,
+    _check_aggregate_thresholds,
+    _check_per_file_thresholds,
+    meets_coverage_threshold,
+    run_coverage_check,
+)
 from vanguard.proofs import run_smt_proofs
 from vanguard.sanitisers_check import run_sanitisers_check
 from vanguard.ste100_check import check_british_english, check_metric_si_units
@@ -22,9 +28,12 @@ from vanguard.sysml import check_strict_hygiene
 from vanguard.traceability import audit_requirements_and_traceability, audit_zero_orphan_code
 from vanguard.test_matrix import (
     CANONICAL_TEST_CATEGORIES,
+    _check_python_coverage_thresholds,
+    _run_gate_in_supervisor,
     resolve_test_matrix_plan,
     run_test_matrix,
     verify_executed_test_closure,
+    write_report_provenance,
 )
 
 
@@ -247,7 +256,11 @@ class TestMatrixIntegrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             (root / "junit.xml").write_text(
-                '<testsuite name="s" tests="2" failures="0" errors="0"></testsuite>', encoding="utf-8"
+                '<testsuite name="s" tests="2" failures="0" errors="0">'
+                '<testcase classname="s" name="t1"/>'
+                '<testcase classname="s" name="t2"/>'
+                '</testsuite>',
+                encoding="utf-8",
             )
             (root / "metrics.json").write_text(json.dumps({"latency_ms": 12.0, "throughput": 500.0}), encoding="utf-8")
             (root / "audit.json").write_text(
@@ -274,9 +287,13 @@ class TestMatrixIntegrationTests(unittest.TestCase):
                 '[[testing.gates]]\nid = "a"\ncategory = "accessibility"\ndriver = "structured_report"\n'
                 'format = "audit_json"\nreport_file = "audit.json"\nmin_checks = 4\n',
             )
+            for gate in cfg.testing["gates"]:
+                write_report_provenance(cfg, root / str(gate["report_file"]), "run-001", gate)
             report = run_test_matrix(cfg)
             self.assertEqual(report["status"], "PASS")
             self.assertEqual(len(report["gates"]), 4)
+            self.assertEqual(report["gates"][0]["details"]["evidence_level"], "testcase")
+            self.assertIn("build_context", report)
 
     def test_cli_ux_and_accessibility_driver(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -606,6 +623,294 @@ class TestMatrixIntegrationTests(unittest.TestCase):
         )
         with self.assertRaises(RuntimeError):
             run_case(base_model, a_src=too_many)
+
+
+class VerificationIntegrityRegressionTests(unittest.TestCase):
+    def _cfg(self, root: pathlib.Path, body: str):
+        (root / "vanguard.toml").write_text(body, encoding="utf-8")
+        return load_config(root)
+
+    def _waivers_except(self, *active: str) -> str:
+        return "\n".join(
+            f'[[testing.waivers]]\ncategory = "{c}"\nrationale = "Fixture."\n'
+            for c in CANONICAL_TEST_CATEGORIES
+            if c not in active
+        )
+
+    def test_python_unittest_and_coverage_reject_skipped_tests(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "pkg").mkdir()
+            (root / "pkg" / "__init__.py").write_text("", encoding="utf-8")
+            (root / "pkg" / "m.py").write_text("def add(x: int) -> int:\n    return x + 1\n", encoding="utf-8")
+            (root / "t_skip.py").write_text(
+                "import unittest\n"
+                "class T(unittest.TestCase):\n"
+                "    @unittest.skip('skipped')\n"
+                "    def test_only_skip(self):\n        pass\n",
+                encoding="utf-8",
+            )
+            (root / "t_mixed.py").write_text(
+                "import unittest\nfrom pkg.m import add\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_ok(self):\n        self.assertEqual(add(1), 2)\n"
+                "    @unittest.skip('skipped')\n"
+                "    def test_skip(self):\n        pass\n",
+                encoding="utf-8",
+            )
+            waivers = self._waivers_except("unit", "coverage")
+            cfg_skip = self._cfg(
+                root,
+                f'[testing]\n{waivers}\n'
+                '[[testing.gates]]\nid = "u"\ncategory = "unit"\ndriver = "python_unittest"\n'
+                'targets = ["t_skip"]\nmin_tests = 1\n'
+                '[[testing.gates]]\nid = "c"\ncategory = "coverage"\ndriver = "python_coverage"\n'
+                'scope_dirs = ["pkg"]\ntargets = ["t_skip"]\nmin_line_pct = 0.0\nmin_function_pct = 0.0\nmin_branch_pct = 0.0\n',
+            )
+            with self.assertRaisesRegex(RuntimeError, "passed 0 unit tests"):
+                run_test_matrix(cfg_skip)
+
+            cfg_cov_skip = self._cfg(
+                root,
+                f'[testing]\n{self._waivers_except("coverage")}\n'
+                '[[testing.gates]]\nid = "c"\ncategory = "coverage"\ndriver = "python_coverage"\n'
+                'scope_dirs = ["pkg"]\ntargets = ["t_skip"]\nmin_line_pct = 0.0\nmin_function_pct = 0.0\nmin_branch_pct = 0.0\n',
+            )
+            with self.assertRaisesRegex(RuntimeError, "passed 0 tests"):
+                run_test_matrix(cfg_cov_skip)
+
+            cfg_mixed_ok = self._cfg(
+                root,
+                f'[testing]\n{self._waivers_except("unit")}\n'
+                '[[testing.gates]]\nid = "u"\ncategory = "unit"\ndriver = "python_unittest"\n'
+                'targets = ["t_mixed"]\nmin_tests = 1\n',
+            )
+            rep = run_test_matrix(cfg_mixed_ok)
+            self.assertEqual(rep["gates"][0]["tests_run"], 1)
+            self.assertEqual(rep["gates"][0]["details"]["passed"], 1)
+            self.assertEqual(rep["gates"][0]["details"]["skipped"], 1)
+            verify_executed_test_closure([{"id": "R1", "test_categories": ["unit"], "test_targets": ["u"]}], rep)
+
+            cfg_mixed_fail = self._cfg(
+                root,
+                f'[testing]\n{self._waivers_except("unit")}\n'
+                '[[testing.gates]]\nid = "u"\ncategory = "unit"\ndriver = "python_unittest"\n'
+                'targets = ["t_mixed"]\nmin_tests = 2\n',
+            )
+            with self.assertRaisesRegex(RuntimeError, "passed 1 unit tests"):
+                run_test_matrix(cfg_mixed_fail)
+
+            all_skipped_report = {
+                "gates": [{"id": "u", "category": "unit", "status": "PASS", "tests_run": 1, "details": {"passed": 0}}]
+            }
+            with self.assertRaises(RuntimeError):
+                verify_executed_test_closure([{"id": "R1", "test_categories": ["unit"], "test_targets": ["u"]}], all_skipped_report)
+
+    def test_junit_xml_case_level_and_summary_policy(self) -> None:
+        def run_junit(xml: str, extra: str = "", min_tests: int = 1):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                (root / "j.xml").write_text(xml, encoding="utf-8")
+                cfg = self._cfg(
+                    root,
+                    f'[testing]\n{self._waivers_except("unit")}\n'
+                    '[[testing.gates]]\nid = "j"\ncategory = "unit"\ndriver = "structured_report"\n'
+                    f'format = "junit_xml"\nreport_file = "j.xml"\nmin_tests = {min_tests}\n{extra}',
+                )
+                write_report_provenance(cfg, root / "j.xml", "r1", cfg.testing["gates"][0])
+                return run_test_matrix(cfg)
+
+        # All-skipped testcase fails.
+        with self.assertRaises(RuntimeError):
+            run_junit('<testsuite name="s" tests="1" skipped="1" failures="0" errors="0"><testcase name="a"><skipped/></testcase></testsuite>')
+
+        # Failing testcase hidden behind zero suite failures fails.
+        with self.assertRaises(RuntimeError):
+            run_junit('<testsuite name="s" tests="1" failures="0" errors="0"><testcase name="a"><failure>boom</failure></testcase></testsuite>')
+
+        # Nested parent and child reporting the same single passing case earn 1 credit.
+        nested = (
+            '<testsuites tests="1" failures="0" errors="0">'
+            '<testsuite name="parent" tests="1" failures="0" errors="0">'
+            '<testsuite name="child" tests="1" failures="0" errors="0">'
+            '<testcase name="only"/>'
+            '</testsuite></testsuite></testsuites>'
+        )
+        rep = run_junit(nested, min_tests=1)
+        self.assertEqual(rep["gates"][0]["tests_run"], 1)
+        self.assertEqual(rep["gates"][0]["details"]["evidence_level"], "testcase")
+        with self.assertRaises(RuntimeError):
+            run_junit(nested, min_tests=2)
+
+        # Summary-only fails by default, passes only with explicit opt-in, and rejects all-skipped.
+        summary_xml = '<testsuite name="s" tests="2" failures="0" errors="0"/>'
+        with self.assertRaisesRegex(RuntimeError, "no <testcase> records"):
+            run_junit(summary_xml, min_tests=2)
+        rep_sum = run_junit(summary_xml, extra="allow_summary_only = true\n", min_tests=2)
+        self.assertEqual(rep_sum["gates"][0]["details"]["evidence_level"], "summary_only")
+        with self.assertRaises(RuntimeError):
+            run_junit('<testsuite name="s" tests="1" skipped="1" failures="0" errors="0"/>', extra="allow_summary_only = true\n")
+
+    def test_isolated_peak_memory_across_gate_orders(self) -> None:
+        big_cmd = '["{python}", "-c", "a = bytearray(64*1024*1024); a[0]=1; a[-1]=1"]'
+        small_cmd = '["{python}", "-c", "pass"]'
+        limit_kb = 35000
+        for order in (("big", "small"), ("small", "big")):
+            with self.subTest(order=order), tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                first_cmd = big_cmd if order[0] == "big" else small_cmd
+                second_cmd = big_cmd if order[1] == "big" else small_cmd
+                cfg = self._cfg(
+                    root,
+                    f'[testing]\n{self._waivers_except("performance", "smoke")}\n'
+                    f'[[testing.gates]]\nid = "{order[0]}"\ncategory = "performance"\ndriver = "command"\n'
+                    f'cmd = {first_cmd}\nmax_rss_kb = {limit_kb}\n'
+                    f'[[testing.gates]]\nid = "{order[1]}"\ncategory = "smoke"\ndriver = "command"\n'
+                    f'cmd = {second_cmd}\nmax_rss_kb = {limit_kb}\n',
+                )
+                with self.assertRaisesRegex(RuntimeError, "Gate 'big' exceeded RSS budget"):
+                    run_test_matrix(cfg)
+
+                # Verify the small gate passes cleanly immediately after a large allocation.
+                cfg_big_unlimited = self._cfg(
+                    root,
+                    f'[testing]\n{self._waivers_except("performance", "smoke")}\n'
+                    f'[[testing.gates]]\nid = "{order[0]}"\ncategory = "performance"\ndriver = "command"\n'
+                    f'cmd = {first_cmd}\n' + (f'max_rss_kb = {limit_kb}\n' if order[0] == "small" else '') +
+                    f'[[testing.gates]]\nid = "{order[1]}"\ncategory = "smoke"\ndriver = "command"\n'
+                    f'cmd = {second_cmd}\n' + (f'max_rss_kb = {limit_kb}\n' if order[1] == "small" else ''),
+                )
+                rep = run_test_matrix(cfg_big_unlimited)
+                by_id = {g["id"]: g for g in rep["gates"]}
+                self.assertGreater(by_id["big"]["max_rss_kb"], limit_kb)
+                self.assertLess(by_id["small"]["max_rss_kb"], limit_kb)
+
+        # Verify supervisor isolation for coverage/sanitisers gate wrapper.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cfg_sup = self._cfg(root, "[sanitisers]\nallow_empty = true\n")
+            rc, _elapsed, peak_rss, _tail = _run_gate_in_supervisor("sanitisers", cfg_sup, root / "build", 10.0)
+            self.assertEqual(rc, 0)
+            self.assertLess(peak_rss, 35000)
+
+    def test_exact_coverage_thresholds_and_zero_denominators(self) -> None:
+        self.assertFalse(meets_coverage_threshold(2000, 2001, 100.0))
+        self.assertTrue(meets_coverage_threshold(2001, 2001, 100.0))
+        self.assertTrue(meets_coverage_threshold(3, 8, 37.5))
+        self.assertFalse(meets_coverage_threshold(3, 8, 37.6))
+        self.assertFalse(meets_coverage_threshold(299, 800, 37.5))
+        self.assertTrue(meets_coverage_threshold(0, 0, 100.0, zero_total_passes=True))
+        self.assertFalse(meets_coverage_threshold(0, 0, 100.0, zero_total_passes=False))
+        with self.assertRaises(RuntimeError):
+            meets_coverage_threshold(1, 1, True)
+
+        # Zero-branch file reports branch_pct=None and passes branch floor.
+        summary = _build_coverage_summary("include", {("include/a.hpp", 1): 1}, {("include/a.hpp", "f"): 1}, {})
+        self.assertIsNone(summary["branch_pct"])
+        self.assertIsNone(summary["per_file"]["include/a.hpp"]["branch_pct"])  # type: ignore[index]
+        self.assertEqual(_check_per_file_thresholds(summary["per_file"], 100.0, 100.0), 0)  # type: ignore[arg-type]
+
+        # 2000/2001 fails both aggregate and per-file 100% gates despite 100.0% display rounding.
+        near_full = {
+            "lines_covered": 2000, "lines_total": 2001, "line_pct": 100.0,
+            "functions_covered": 10, "functions_total": 10, "function_pct": 100.0,
+            "branches_covered": 0, "branches_total": 0, "branch_pct": None,
+        }
+        self.assertEqual(_check_aggregate_thresholds(near_full, {"min_line_pct": 100.0, "min_function_pct": 100.0}), 1)
+        self.assertEqual(_check_per_file_thresholds({"include/a.hpp": near_full}, 100.0, 100.0), 1)
+        with self.assertRaises(RuntimeError):
+            _check_python_coverage_thresholds("cov", {"min_line_pct": 100.0, "min_function_pct": 100.0, "min_branch_pct": 0.0}, near_full)
+
+    def test_metrics_json_rejects_nan_infinity_booleans_and_inverted_bounds(self) -> None:
+        def run_metrics(payload: str, min_m: str = "", max_m: str = "", extra: str = ""):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                (root / "m.json").write_text(payload, encoding="utf-8")
+                toml = (
+                    f'[testing]\n{self._waivers_except("performance")}\n'
+                    '[[testing.gates]]\nid = "m"\ncategory = "performance"\ndriver = "structured_report"\n'
+                    f'format = "metrics_json"\nreport_file = "m.json"\n{extra}'
+                )
+                if min_m:
+                    toml += f"\n[testing.gates.min_metrics]\n{min_m}\n"
+                if max_m:
+                    toml += f"\n[testing.gates.max_metrics]\n{max_m}\n"
+                cfg = self._cfg(root, toml)
+                write_report_provenance(cfg, root / "m.json", "r1", cfg.testing["gates"][0])
+                return run_test_matrix(cfg)
+
+        # Valid inclusive interval [1, 5].
+        self.assertEqual(run_metrics('{"x": 1}', min_m="x = 1", max_m="x = 5")["gates"][0]["tests_run"], 2)
+        self.assertEqual(run_metrics('{"x": 5}', min_m="x = 1", max_m="x = 5")["gates"][0]["tests_run"], 2)
+        for bad in (
+            '{"x": 0.99}',
+            '{"x": 5.01}',
+            '{"x": "NaN"}',
+            '{"x": NaN}',
+            '{"x": Infinity}',
+            '{"x": -Infinity}',
+            '{"x": true}',
+            '{"x": null}',
+            '{}',
+        ):
+            with self.subTest(bad=bad), self.assertRaises(RuntimeError):
+                run_metrics(bad, min_m="x = 1", max_m="x = 5")
+        with self.assertRaisesRegex(RuntimeError, "inverted bounds"):
+            run_metrics('{"x": 3}', min_m="x = 5", max_m="x = 1")
+        with self.assertRaisesRegex(RuntimeError, "finite"):
+            run_metrics('{"x": 3}', max_m="x = inf")
+
+    def test_structured_report_provenance_enforcement(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "src.py").write_text("VALUE = 1\n", encoding="utf-8")
+            report_path = root / "audit.json"
+            report_path.write_text(
+                json.dumps({"protocol": "QA", "auditor": "bot", "checks_passed": 1, "failures": 0, "status": "PASS"}),
+                encoding="utf-8",
+            )
+            cfg_body = (
+                f'[testing]\n{self._waivers_except("accessibility")}\n'
+                '[[testing.gates]]\nid = "a"\ncategory = "accessibility"\ndriver = "structured_report"\n'
+                'format = "audit_json"\nreport_file = "audit.json"\nmin_checks = 1\n'
+            )
+            cfg = self._cfg(root, cfg_body)
+            # Missing provenance fails closed.
+            with self.assertRaisesRegex(RuntimeError, "missing report provenance"):
+                run_test_matrix(cfg)
+
+            write_report_provenance(cfg, report_path, "rev-a", cfg.testing["gates"][0])
+            self.assertEqual(run_test_matrix(cfg)["status"], "PASS")
+
+            # Strict run ID mismatch fails; cached policy allows reuse when digests match.
+            cfg_strict = self._cfg(root, cfg_body + 'expected_run_id = "rev-b"\n')
+            write_report_provenance(cfg_strict, report_path, "rev-a", cfg_strict.testing["gates"][0])
+            with self.assertRaisesRegex(RuntimeError, "run identifier mismatch"):
+                run_test_matrix(cfg_strict)
+            cfg_cached = self._cfg(root, cfg_body + 'reuse_policy = "cached"\nexpected_run_id = "rev-b"\n')
+            write_report_provenance(cfg_cached, report_path, "rev-a", cfg_cached.testing["gates"][0])
+            self.assertEqual(run_test_matrix(cfg_cached)["status"], "PASS")
+
+            # Altered report bytes fail with report digest mismatch.
+            report_path.write_text(report_path.read_text(encoding="utf-8") + " ", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "report digest mismatch"):
+                run_test_matrix(cfg_cached)
+
+            # Restore report bytes and modify source file -> source digest mismatch.
+            report_path.write_text(
+                json.dumps({"protocol": "QA", "auditor": "bot", "checks_passed": 1, "failures": 0, "status": "PASS"}),
+                encoding="utf-8",
+            )
+            write_report_provenance(cfg, report_path, "rev-a", cfg.testing["gates"][0])
+            (root / "src.py").write_text("VALUE = 2\n", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "source digest mismatch"):
+                run_test_matrix(cfg)
+
+            # Re-stamp, then change config -> configuration digest mismatch.
+            write_report_provenance(cfg, report_path, "rev-a", cfg.testing["gates"][0])
+            cfg_changed = self._cfg(root, cfg_body.replace("min_checks = 1", "min_checks = 2"))
+            with self.assertRaisesRegex(RuntimeError, "configuration digest mismatch"):
+                run_test_matrix(cfg_changed)
 
 
 if __name__ == "__main__":

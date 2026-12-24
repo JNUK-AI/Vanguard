@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation
 import json
 import pathlib
 import shutil
@@ -11,12 +12,74 @@ import sys
 from .config import VanguardConfig
 
 
-def _pct(covered: int, total: int) -> float:
-    """Compute a percentage rounded to one decimal place.
+def _pct(covered: int, total: int) -> float | None:
+    """Compute a display percentage rounded to one decimal place, or None for zero total.
 
     @satisfies REQ-VG-009-03
     """
-    return 100.0 if total == 0 else round((covered * 100.0) / total, 1)
+    return None if total == 0 else round((covered * 100.0) / total, 1)
+
+
+def meets_coverage_threshold(
+    covered: int,
+    total: int,
+    min_pct: float | int | str | Decimal,
+    *,
+    zero_total_passes: bool = False,
+) -> bool:
+    """Compare raw covered and total counts against a decimal percentage threshold.
+
+    @satisfies REQ-VG-009-05
+    """
+    if isinstance(min_pct, bool):
+        raise RuntimeError(f"Coverage threshold must be numeric, got boolean {min_pct!r}")
+    try:
+        min_dec = min_pct if isinstance(min_pct, Decimal) else Decimal(str(min_pct))
+    except InvalidOperation as exc:
+        raise RuntimeError(f"Invalid coverage threshold: {min_pct!r}") from exc
+    if not min_dec.is_finite() or min_dec < Decimal(0) or min_dec > Decimal(100):
+        raise RuntimeError(f"Coverage threshold must lie in [0, 100], got {min_pct!r}")
+    if total == 0:
+        return min_dec == Decimal(0) or zero_total_passes
+    return Decimal(100) * Decimal(covered) >= min_dec * Decimal(total)
+
+
+def _format_coverage_ratio(covered: int, total: int, pct: float | None) -> str:
+    """Format a coverage ratio and display percentage, marking zero totals explicitly.
+
+    @satisfies REQ-VG-009-05
+    """
+    if total == 0 or pct is None:
+        return "n/a (0/0)"
+    return f"{covered}/{total} ({pct}%)"
+
+
+def _check_aggregate_thresholds(summary: dict[str, object], cov_cfg: dict[str, object]) -> int:
+    """Enforce exact aggregate line, function, and branch coverage thresholds.
+
+    @satisfies REQ-VG-009-05
+    """
+    lc, lt = int(summary["lines_covered"]), int(summary["lines_total"])
+    fc, ft = int(summary["functions_covered"]), int(summary["functions_total"])
+    bc, bt = int(summary["branches_covered"]), int(summary["branches_total"])
+    min_line = cov_cfg.get("min_line_pct", 90.0)
+    min_func = cov_cfg.get("min_function_pct", 95.0)
+    min_branch = cov_cfg.get("min_branch_pct", 0.0)
+    lines_ok = meets_coverage_threshold(lc, lt, min_line, zero_total_passes=False)
+    funcs_ok = meets_coverage_threshold(fc, ft, min_func, zero_total_passes=False)
+    branches_ok = meets_coverage_threshold(bc, bt, min_branch, zero_total_passes=True)
+    if lines_ok and funcs_ok and branches_ok:
+        return 0
+    line_txt = _format_coverage_ratio(lc, lt, summary["line_pct"])  # type: ignore[arg-type]
+    func_txt = _format_coverage_ratio(fc, ft, summary["function_pct"])  # type: ignore[arg-type]
+    branch_txt = _format_coverage_ratio(bc, bt, summary["branch_pct"])  # type: ignore[arg-type]
+    print(
+        f"Coverage below threshold: lines {line_txt} (min {min_line}%), "
+        f"functions {func_txt} (min {min_func}%), "
+        f"branches {branch_txt} (min {min_branch}%).",
+        file=sys.stderr,
+    )
+    return 1
 
 
 def _run_checked(cmd: list[str], timeout_s: float) -> subprocess.CompletedProcess[str] | None:
@@ -219,7 +282,7 @@ def _check_per_file_thresholds(
     min_file_line: float,
     min_file_branch: float,
 ) -> int:
-    """Enforce optional per-file line and branch coverage minimums.
+    """Enforce optional exact per-file line and branch coverage minimums.
 
     @satisfies REQ-VG-009-03
     """
@@ -227,14 +290,14 @@ def _check_per_file_thresholds(
         return 0
     file_violations: list[str] = []
     for rel, stats in per_file.items():
-        f_lines_total = int(stats["lines_total"])
-        f_branches_total = int(stats["branches_total"])
-        f_line_pct = float(stats["line_pct"])
-        f_branch_pct = float(stats["branch_pct"])
-        if min_file_line > 0.0 and f_lines_total > 0 and f_line_pct < min_file_line:
-            file_violations.append(f"  - {rel}: lines {f_line_pct}% (min {min_file_line}%)")
-        if min_file_branch > 0.0 and f_branches_total > 0 and f_branch_pct < min_file_branch:
-            file_violations.append(f"  - {rel}: branches {f_branch_pct}% (min {min_file_branch}%)")
+        lc, lt = int(stats["lines_covered"]), int(stats["lines_total"])
+        bc, bt = int(stats["branches_covered"]), int(stats["branches_total"])
+        if min_file_line > 0.0 and not meets_coverage_threshold(lc, lt, min_file_line, zero_total_passes=True):
+            line_txt = _format_coverage_ratio(lc, lt, stats["line_pct"])  # type: ignore[arg-type]
+            file_violations.append(f"  - {rel}: lines {line_txt} (min {min_file_line}%)")
+        if min_file_branch > 0.0 and not meets_coverage_threshold(bc, bt, min_file_branch, zero_total_passes=True):
+            branch_txt = _format_coverage_ratio(bc, bt, stats["branch_pct"])  # type: ignore[arg-type]
+            file_violations.append(f"  - {rel}: branches {branch_txt} (min {min_file_branch}%)")
     if not file_violations:
         return 0
     print(f"Per-file coverage below threshold ({len(file_violations)} violation(s)):", file=sys.stderr)
@@ -270,31 +333,15 @@ def run_coverage_check(config: VanguardConfig, build_dir: pathlib.Path) -> int:
 
     summary = _build_coverage_summary(scope_rel, line_counts, func_counts, branch_counts)
     (cov_dir / "coverage_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-
-    line_pct = float(summary["line_pct"])
-    func_pct = float(summary["function_pct"])
-    branch_pct = float(summary["branch_pct"])
-    min_line = float(cov_cfg.get("min_line_pct", 90.0))
-    min_func = float(cov_cfg.get("min_function_pct", 95.0))
-    min_branch = float(cov_cfg.get("min_branch_pct", 0.0))
-    if line_pct < min_line or func_pct < min_func or branch_pct < min_branch:
-        print(
-            f"Coverage below threshold: lines {line_pct}% (min {min_line}%), "
-            f"functions {func_pct}% (min {min_func}%), "
-            f"branches {branch_pct}% (min {min_branch}%).",
-            file=sys.stderr,
-        )
+    if _check_aggregate_thresholds(summary, cov_cfg) != 0:
         return 1
-
     min_file_line = float(cov_cfg.get("min_file_line_pct", 0.0))
     min_file_branch = float(cov_cfg.get("min_file_branch_pct", 0.0))
     per_file = summary["per_file"]
     if isinstance(per_file, dict) and _check_per_file_thresholds(per_file, min_file_line, min_file_branch) != 0:
         return 1
-
-    print(
-        f"Host test coverage passed: lines {summary['lines_covered']}/{summary['lines_total']} ({line_pct}%), "
-        f"functions {summary['functions_covered']}/{summary['functions_total']} ({func_pct}%), "
-        f"branches {summary['branches_covered']}/{summary['branches_total']} ({branch_pct}%)."
-    )
+    line_txt = _format_coverage_ratio(int(summary["lines_covered"]), int(summary["lines_total"]), summary["line_pct"])  # type: ignore[arg-type]
+    func_txt = _format_coverage_ratio(int(summary["functions_covered"]), int(summary["functions_total"]), summary["function_pct"])  # type: ignore[arg-type]
+    branch_txt = _format_coverage_ratio(int(summary["branches_covered"]), int(summary["branches_total"]), summary["branch_pct"])  # type: ignore[arg-type]
+    print(f"Host test coverage passed: lines {line_txt}, functions {func_txt}, branches {branch_txt}.")
     return 0

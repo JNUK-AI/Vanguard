@@ -32,7 +32,24 @@ export PATH="$HOME/.cargo/bin:$PATH"
 python3 scripts/provision_tools.py --write-lock
 ```
 
-Add `export PATH="$HOME/.cargo/bin:$PATH"` to your shell profile (`~/.bashrc` or `~/.zshrc`) so `syster` stays available in new shells. For bounded model checking (`BMC`) harnesses, install `esbmc` on `PATH`.
+Add `export PATH="$HOME/.cargo/bin:$PATH"` to your shell profile (`~/.bashrc` or `~/.zshrc`) so `syster` stays available in new shells.
+
+**`ESBMC` bounded model checker (optional):**
+
+Repositories without C++ `BMC` harnesses do not need `esbmc`. `scripts/provision_tools.py` does not bundle it. For projects that set `[proofs].bmc_dirs`, install `esbmc` from one of these sources:
+
+- Prebuilt static archives (recommended for `SHA-256` pinning): [ESBMC GitHub Releases](https://github.com/esbmc/esbmc/releases).
+- Ubuntu `PPA`: `sudo add-apt-repository ppa:esbmc/esbmc && sudo apt update && sudo apt install esbmc`.
+- Homebrew: `brew install esbmc`.
+
+When using a downloaded archive, add its `bin/` directory to `PATH` and verify the binary:
+
+```bash
+export PATH="$HOME/.cargo/bin:/path/to/esbmc/bin:$PATH"
+esbmc --version
+```
+
+Pin `esbmc` in `verification/toolchain.lock` with `executable`, `version`, and `sha256` fields under `"tools"`.
 
 ## Consumption via Git Submodule
 
@@ -84,6 +101,7 @@ Vanguard applies default memory and time caps to every solver subprocess in `sys
 | `tla_timeout_s` | `120.0` | Wall-clock timeout (`120 s`, falls back to `timeout_s`) on each `TLA+` check. |
 | `bmc_max_mem_mb` | `6144` | `ESBMC` `--memlimit` flag and kernel `RLIMIT_AS` cap (`6144 MB`). |
 | `bmc_timeout_s` | `120.0` | `ESBMC` `--timeout` flag (falls back to `timeout_s`) plus a `15 s` outer kill grace. |
+| `vacuity_probe_id` | `"VANGUARD_VACUITY_PROBE"` | Required violated property identifier during `BMC` vacuity probe runs. |
 
 `TLC` uses `-Xmx` instead of `ulimit -v`. OpenJDK reserves large uncommitted virtual address ranges at startup even when resident memory stays small.
 
@@ -95,6 +113,8 @@ bash -c "ulimit -v 4194304 && esbmc --memlimit 4g --timeout 60s --z3 ..."
 
 Add `// @esbmc-extra-flags: --memlimit ... --timeout ...` to override the default caps for one harness.
 
+Give each `BMC` vacuity probe assertion the configured identifier, such as `__ESBMC_assert(0, "VANGUARD_VACUITY_PROBE");`. Add `// @esbmc-vacuity-probe-id: <ID>` to override the identifier for one harness. Vanguard rejects unrelated property failures, solver errors, crashes, and timeouts as inconclusive.
+
 ## Full-Spectrum Testing Taxonomy
 
 Vanguard tracks eleven canonical software testing disciplines in `[testing]`:
@@ -102,6 +122,15 @@ Vanguard tracks eleven canonical software testing disciplines in `[testing]`:
 `unit`, `smoke`, `integration`, `system`, `coverage`, `fuzz`, `performance`, `security`, `resilience`, `usability`, and `accessibility`.
 
 Projects select a domain profile (`full`, `application`, `cli_tool`, `service`, `library`, or `embedded`). Omitted categories fail closed unless `[[testing.waivers]]` declares a non-empty rationale. Requirements bind to disciplines with `testCategories` and `testTargets` inside `@VerificationTrace`. C++ repositories can wire `ctest`, `cpp_coverage`, and `cpp_sanitisers` directly as matrix drivers.
+
+**Verification integrity rules:**
+
+- `python_unittest` and `python_coverage` count only passing test methods. Skipped tests earn zero closure credit.
+- `junit_xml` validates each `<testcase>` once and rejects hidden failures or skipped cases. Set `allow_summary_only = true` to accept leaf-suite summaries.
+- `metrics_json` rejects `NaN`, infinities, booleans, missing keys, and inverted bounds.
+- `structured_report` verifies `*.provenance.json` sidecars from `write_report_provenance`. Default `reuse_policy` is `"strict"`; `"cached"` permits reused run identifiers when digests match.
+- Coverage gates compare raw covered and total counts with decimal arithmetic. Zero denominators display as `n/a (0/0)`.
+- `max_rss_kb` budgets measure each gate inside an isolated supervisor process to prevent cross-gate memory leakage.
 
 ## Clean Code, MISRA C++:2023, and Project Bootstrap
 
