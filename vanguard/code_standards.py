@@ -596,6 +596,21 @@ def _evaluate_clang_semantic_rules(
     return hits
 
 
+def _is_external_macro_spelling(node: dict[str, Any], ctx: dict[str, Any]) -> bool:
+    """Return True when a node's macro spelling location lies outside project files.
+
+    @satisfies REQ-VG-013-02
+    """
+    spelling = node.get("range", {}).get("begin", {}).get("spellingLoc")
+    raw_file = spelling.get("file") if isinstance(spelling, dict) else None
+    if not isinstance(raw_file, str) or not raw_file:
+        return False
+    cand = pathlib.Path(raw_file)
+    base = ctx.get("source_root", pathlib.Path("."))
+    resolved = ctx.get("path_cache", {}).get(raw_file) or str((cand if cand.is_absolute() else base / cand).resolve())
+    return resolved not in ctx.get("project_files", {})
+
+
 def _evaluate_clang_misra_rule(node: dict[str, Any], ctx: dict[str, Any], in_ns_scope: bool) -> tuple[str, str] | None:
     """Return a (rule_id, message) violation for a single Clang AST node, or None.
 
@@ -629,7 +644,7 @@ def _evaluate_clang_misra_rule(node: dict[str, Any], ctx: dict[str, Any], in_ns_
         immutable = any(("const " in qual, qual.endswith(" const"), bool(node.get("isConstexpr"))))
         is_global_mut = all((in_ns_scope, node.get("storageClass") != "extern", not immutable))
         return ("MISRA-M23-015", f"Mutable global variable '{node.get('name', '?')}' violates MISRA C++:2023.") if is_global_mut else None
-    if kind == "CStyleCastExpr" and node.get("castKind") != "ToVoid":
+    if kind == "CStyleCastExpr" and all((node.get("castKind") != "ToVoid", not _is_external_macro_spelling(node, ctx))):
         return ("MISRA-M23-001", "Disallow C-style cast; use named C++ cast.")
     if kind == "SwitchStmt":
         children = [c for c in node.get("inner", ()) if isinstance(c, dict)]

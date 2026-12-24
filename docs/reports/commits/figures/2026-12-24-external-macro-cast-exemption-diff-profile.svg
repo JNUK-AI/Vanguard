@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 218" width="820" height="218" role="img" aria-label="Diff Profile: external-macro-cast-exemption">
+  <title>Diff Profile: external-macro-cast-exemption</title>
+  <rect x="0" y="0" width="820" height="218" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="410" y="28" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="700" fill="#0f172a">Diff Profile: external-macro-cast-exemption</text>
+  <text x="410" y="48" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">Total +63 / -1 LOC | mean = 32.0 LOC | sigma = 15.0 LOC</text>
+  <rect x="165" y="58" width="12" height="10" fill="#15803d"/>
+  <text x="183" y="67" font-family="sans-serif" font-size="11" fill="#1e293b">Added lines</text>
+  <rect x="273" y="58" width="12" height="10" fill="#b91c1c"/>
+  <text x="291" y="67" font-family="sans-serif" font-size="11" fill="#1e293b">Deleted lines</text>
+  <line x1="165" y1="78" x2="165" y2="154" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="165" y="172" text-anchor="middle" font-family="monospace" font-size="10" fill="#475569">0</text>
+  <line x1="277" y1="78" x2="277" y2="154" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="277" y="172" text-anchor="middle" font-family="monospace" font-size="10" fill="#475569">9</text>
+  <line x1="389" y1="78" x2="389" y2="154" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="389" y="172" text-anchor="middle" font-family="monospace" font-size="10" fill="#475569">19</text>
+  <line x1="501" y1="78" x2="501" y2="154" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="501" y="172" text-anchor="middle" font-family="monospace" font-size="10" fill="#475569">28</text>
+  <line x1="613" y1="78" x2="613" y2="154" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="613" y="172" text-anchor="middle" font-family="monospace" font-size="10" fill="#475569">38</text>
+  <line x1="725" y1="78" x2="725" y2="154" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="725" y="172" text-anchor="middle" font-family="monospace" font-size="10" fill="#475569">47</text>
+  <line x1="165" y1="78" x2="165" y2="154" stroke="#334155" stroke-width="1.2"/>
+  <text x="445" y="200" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#334155">Lines Changed (LOC)</text>
+  <text x="155" y="100" text-anchor="end" font-family="monospace" font-size="11" fill="#0f172a">tests (1f)</text>
+  <rect x="165" y="84" width="560" height="12" fill="#15803d" rx="2"/>
+  <text x="731" y="94" font-family="monospace" font-size="10" fill="#166534">+47</text>
+  <rect x="165" y="99" width="0" height="12" fill="#b91c1c" rx="2"/>
+  <text x="171" y="109" font-family="monospace" font-size="10" fill="#991b1b">-0</text>
+  <text x="155" y="138" text-anchor="end" font-family="monospace" font-size="11" fill="#0f172a">vanguard (1f)</text>
+  <rect x="165" y="122" width="191" height="12" fill="#15803d" rx="2"/>
+  <text x="362" y="132" font-family="monospace" font-size="10" fill="#166534">+16</text>
+  <rect x="165" y="137" width="12" height="12" fill="#b91c1c" rx="2"/>
+  <text x="183" y="147" font-family="monospace" font-size="10" fill="#991b1b">-1</text>
+</svg>

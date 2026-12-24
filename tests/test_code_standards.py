@@ -456,6 +456,53 @@ class CodeStandardsTests(unittest.TestCase):
             self.assertIn(("MISRA-M23-021", "include/widget.hpp", 7), by_rule)
             self.assertIn(("MISRA-M23-001", "include/widget.hpp", 8), by_rule)
 
+    def test_system_macro_c_style_cast_not_flagged(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text(
+                '[code_standards]\n'
+                'cpp_roots = ["src"]\n'
+                'enforce_namespace_matches_directory = false\n',
+                encoding="utf-8",
+            )
+            src = root / "src"
+            src.mkdir()
+            (src / "mmap_check.cpp").write_text(
+                "#include <sys/mman.h>\n"
+                "bool is_map_failed(const void* const ptr) {\n"
+                "    return ptr == MAP_FAILED;\n"
+                "}\n"
+                "int bad_project_cast(const double value) {\n"
+                "    return (int)value;\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            report = evaluate_code_standards(load_config(root))
+            cast_hits = [(f["file"], f["line"]) for f in report["findings"] if f["rule_id"] == "MISRA-M23-001"]
+            self.assertEqual(cast_hits, [("src/mmap_check.cpp", 6)])
+
+    def test_project_macro_c_style_cast_still_flagged(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text(
+                '[code_standards]\n'
+                'cpp_roots = ["src"]\n'
+                'enforce_namespace_matches_directory = false\n',
+                encoding="utf-8",
+            )
+            src = root / "src"
+            src.mkdir()
+            (src / "macro_cast.cpp").write_text(
+                "#define PROJECT_CAST(x) ((int)(x))\n"
+                "int use_macro(const double value) {\n"
+                "    return PROJECT_CAST(value);\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            report = evaluate_code_standards(load_config(root))
+            cast_hits = [(f["file"], f["line"]) for f in report["findings"] if f["rule_id"] == "MISRA-M23-001"]
+            self.assertEqual(cast_hits, [("src/macro_cast.cpp", 3)])
+
     def test_shared_header_findings_deduplicated_across_tus(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
