@@ -28,7 +28,7 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-010` | `REQ-VG-010-01`..`REQ-VG-010-03` | `vanguard/hooks.py`, `vanguard/__init__.py` | `audited_tcb` |
 | `REQ-VG-011` | `REQ-VG-011-01`..`REQ-VG-011-04` | `vanguard/test_matrix.py` | `verified` |
 | `REQ-VG-012` | `REQ-VG-012-01`..`REQ-VG-012-05` | `vanguard/commit_report.py` | `verified` |
-| `REQ-VG-013` | `REQ-VG-013-01`..`REQ-VG-013-09` | `vanguard/code_standards.py`, `vanguard/cpp_parser.py`, `vanguard/clang_ast.py` | `verified` |
+| `REQ-VG-013` | `REQ-VG-013-01`..`REQ-VG-013-10` | `vanguard/code_standards.py`, `vanguard/cpp_parser.py`, `vanguard/clang_ast.py` | `verified` |
 | `REQ-VG-014` | `REQ-VG-014-01`, `REQ-VG-014-02` | `vanguard/project_init.py` | `runtime` |
 
 ## Mandatory Verification Commands

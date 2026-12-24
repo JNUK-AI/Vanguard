@@ -41,7 +41,7 @@ Use OOP where stateful domain entities, invariant-preserving value objects, or p
 - Mark overridden virtual member functions `override` in C++23.
 - Mark single-parameter converting constructors `explicit` (`MISRA-M23-014`).
 - Follow the Rule of Zero, or define all five special members explicitly (`MISRA-M23-018`).
-- Mark non-mutating class methods `const` by default (`MISRA-M23-019`).
+- Mark non-mutating non-static class methods `const` by default (`MISRA-M23-019`).
 - Mark unmodified pointer and reference parameters `const` by default (`MISRA-M23-020`).
 - Use `auto` only when the type is obvious on the right-hand side (`MISRA-M23-021`), such as `auto a = std::make_shared<Object>()` or `auto a = Get<Object>()`.
 - Derive C++23 folder layout from the `SysML` architecture `ModuleDagSpec` (`ARCH-001`), and match namespaces to directory paths (`MISRA-M23-022`).

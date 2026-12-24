@@ -189,6 +189,81 @@ def main() -> int:
     )
     assert mut_comp.check() == z3.sat, "Mutation check failed: relaxed completeness guard admitted no defect"
 
+    # 10. MISRA-M23-019 static-method exclusion soundness, non-vacuity, and mutant check.
+    method_is_member = z3.Bool("method_is_member")
+    method_is_static_inline = z3.Bool("method_is_static_inline")
+    method_inherits_static_decl = z3.Bool("method_inherits_static_decl")
+    method_is_implicit_static_op = z3.Bool("method_is_implicit_static_op")
+    method_is_mutating = z3.Bool("method_is_mutating")
+    method_is_const = z3.Bool("method_is_const")
+
+    method_is_static = z3.Or(
+        method_is_static_inline,
+        method_inherits_static_decl,
+        method_is_implicit_static_op,
+    )
+    const_method_violation = z3.And(
+        method_is_member,
+        z3.Not(method_is_static),
+        z3.Not(method_is_mutating),
+        z3.Not(method_is_const),
+    )
+
+    s_static = z3.Solver()
+    s_static.add(method_is_static, const_method_violation)
+    assert s_static.check() == z3.unsat, "Soundness failed: static method triggered MISRA-M23-019"
+
+    s_non_static = z3.Solver()
+    s_non_static.add(
+        method_is_member,
+        z3.Not(method_is_static),
+        z3.Not(method_is_mutating),
+        z3.Not(method_is_const),
+        z3.Not(const_method_violation),
+    )
+    assert s_non_static.check() == z3.unsat, "Soundness failed: non-static non-mutating method bypassed MISRA-M23-019"
+
+    sat_out_of_line_static = z3.Solver()
+    sat_out_of_line_static.add(
+        bounds,
+        within_clean_caps,
+        method_is_member,
+        z3.Not(method_is_static_inline),
+        method_inherits_static_decl,
+        z3.Not(method_is_implicit_static_op),
+        z3.Not(method_is_mutating),
+        z3.Not(method_is_const),
+        z3.Not(const_method_violation),
+        z3.Not(misra_violation),
+        z3.Not(header_violation),
+        z3.Not(has_exemption),
+        external_ok,
+        inventory_non_empty,
+        clang_available,
+        ast_timeout_free,
+        ast_parse_ok,
+        gate_pass,
+    )
+    assert sat_out_of_line_static.check() == z3.sat, "Vacuity check failed: out-of-line static method unsatisfiable"
+
+    relaxed_const_violation = z3.And(
+        method_is_member,
+        z3.Not(method_is_static_inline),
+        z3.Not(method_is_mutating),
+        z3.Not(method_is_const),
+    )
+    mut_static = z3.Solver()
+    mut_static.add(
+        method_is_member,
+        z3.Not(method_is_static_inline),
+        method_inherits_static_decl,
+        z3.Not(method_is_implicit_static_op),
+        z3.Not(method_is_mutating),
+        z3.Not(method_is_const),
+        relaxed_const_violation,
+    )
+    assert mut_static.check() == z3.sat, "Mutation check failed: relaxed static guard did not flag out-of-line static"
+
     print("PASS: code_standards_soundness (unsat soundness, sat models, sat mutant)")
     return 0
 

@@ -542,6 +542,175 @@ class CodeStandardsTests(unittest.TestCase):
             hits = [(f["rule_id"], f["file"], f["line"]) for f in report["findings"]]
             self.assertIn(("MISRA-M23-014", "include/header_only.hpp", 3), hits)
 
+    def test_misra_m23_019_static_methods_allowed_and_non_static_enforced(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cfg = self._cfg(root, 'include_dirs = ["include"]\n')
+            inc = root / "include"
+            src = root / "src"
+            inc.mkdir()
+            src.mkdir()
+            hdr = inc / "statics.hpp"
+            hdr.write_text(
+                "#pragma once\n"
+                "#include <cstddef>\n"
+                "namespace app {\n"
+                "class Widget {\n"
+                "public:\n"
+                "    static int inClass(int x) { return x + 1; }\n"
+                "    static constexpr int inConstexpr(int x) { return x + 2; }\n"
+                "    static consteval int inConsteval(int x) { return x + 3; }\n"
+                "    static inline int inInline(int x) noexcept { return x + 4; }\n"
+                "    static int operator()(int x) { return x; }\n"
+                "    static int operator[](int x) { return x; }\n"
+                "    static int sharedName(int x) { return x + 5; }\n"
+                "    static int outOfLine(int x);\n"
+                "    template <typename T>\n"
+                "    static T tmplIn(T x) { return x; }\n"
+                "    template <typename T>\n"
+                "    static T tmplOut(T x);\n"
+                "    template <typename T>\n"
+                "    T nonStaticTmplAfterStatic(T x);\n"
+                "    struct Nested {\n"
+                "        static int nestedOut(int x);\n"
+                "    };\n"
+                "    int value = 0;\n"
+                "};\n"
+                "class CallOutOfLine {\n"
+                "public:\n"
+                "    static int operator()(int x);\n"
+                "    static int operator[](int x);\n"
+                "};\n"
+                "template <typename T>\n"
+                "T Widget::tmplOut(T x) { return x; }\n"
+                "template <>\n"
+                "inline int Widget::tmplOut<int>(int x) { return x + 1; }\n"
+                "template <typename T>\n"
+                "T Widget::nonStaticTmplAfterStatic(T x) { return x + static_cast<T>(value); }\n"
+                "template <typename T>\n"
+                "class Box {\n"
+                "public:\n"
+                "    static T makeOut(T x);\n"
+                "};\n"
+                "template <typename T>\n"
+                "class Box<T*> {\n"
+                "public:\n"
+                "    static int makePtrOut();\n"
+                "};\n"
+                "template <typename T>\n"
+                "T Box<T>::makeOut(T x) { return x; }\n"
+                "template <typename T>\n"
+                "int Box<T*>::makePtrOut() { return 7; }\n"
+                "template <>\n"
+                "inline int Box<int>::makeOut(int x) { return x + 1; }\n"
+                "struct CustomAlloc {\n"
+                "    void* operator new(std::size_t) { return nullptr; }\n"
+                "    void operator delete(void*) noexcept {}\n"
+                "    void* operator new[](std::size_t);\n"
+                "    void operator delete[](void*) noexcept;\n"
+                "};\n"
+                "struct NonStaticCases {\n"
+                "    int data = 3;\n"
+                "    int sharedName(int x) { return x + data; }\n"
+                "    int withStaticLocal() {\n"
+                "        static int counter = 0;\n"
+                "        return counter + data;\n"
+                "    }\n"
+                "    int beforeStaticField() { return data; }\n"
+                "    static int staticField;\n"
+                "    int outOfLineNonStatic();\n"
+                "};\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            cpp = src / "statics.cpp"
+            cpp.write_text(
+                '#include "statics.hpp"\n'
+                "namespace app {\n"
+                "int Widget::outOfLine(int x) { return x + 10; }\n"
+                "int Widget::Nested::nestedOut(int x) { return x + 20; }\n"
+                "int CallOutOfLine::operator()(int x) { return x + 1; }\n"
+                "int CallOutOfLine::operator[](int x) { return x + 2; }\n"
+                "void* CustomAlloc::operator new[](std::size_t) { return nullptr; }\n"
+                "void CustomAlloc::operator delete[](void*) noexcept {}\n"
+                "int NonStaticCases::outOfLineNonStatic() { return data; }\n"
+                "int useAll() {\n"
+                "    auto lam = [](int x) static { return x + 1; };\n"
+                "    Widget w;\n"
+                "    return Widget::inClass(1) + Widget::inConstexpr(1) + Widget::inConsteval(1)\n"
+                "        + Widget::inInline(1) + Widget::sharedName(1) + Widget::outOfLine(1)\n"
+                "        + Widget::tmplIn(1) + Widget::tmplOut(1) + Widget::tmplOut(1.0)\n"
+                "        + w.nonStaticTmplAfterStatic(1) + Widget::Nested::nestedOut(1)\n"
+                "        + CallOutOfLine()(1) + CallOutOfLine()[1]\n"
+                "        + Box<int>::makeOut(1) + Box<double>::makeOut(1.0) + Box<int*>::makePtrOut()\n"
+                "        + lam(1);\n"
+                "}\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            findings = analyse_cpp_misra_clang_ast([hdr, cpp], root, cfg, {})
+            m019 = [f for f in findings if f.rule_id == "MISRA-M23-019"]
+            flagged = sorted(f.message for f in m019)
+            self.assertEqual(
+                flagged,
+                [
+                    "Non-mutating member function 'beforeStaticField' must be marked const.",
+                    "Non-mutating member function 'nonStaticTmplAfterStatic' must be marked const.",
+                    "Non-mutating member function 'outOfLineNonStatic' must be marked const.",
+                    "Non-mutating member function 'sharedName' must be marked const.",
+                    "Non-mutating member function 'withStaticLocal' must be marked const.",
+                ],
+                findings,
+            )
+
+    def test_misra_m23_019_static_methods_with_non_project_header(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text(
+                '[code_standards]\n'
+                'cpp_roots = ["src"]\n'
+                'include_dirs = ["include"]\n'
+                'enforce_namespace_matches_directory = false\n',
+                encoding="utf-8",
+            )
+            inc = root / "include"
+            src = root / "src"
+            inc.mkdir()
+            src.mkdir()
+            (inc / "external_api.hpp").write_text(
+                "#pragma once\n"
+                "struct ExternalApi {\n"
+                "    static int staticOut(int x);\n"
+                "    template <typename T>\n"
+                "    static T staticTmpl(T x);\n"
+                "    int nonStaticOut();\n"
+                "    int field = 5;\n"
+                "};\n",
+                encoding="utf-8",
+            )
+            (src / "external_api.cpp").write_text(
+                '#include "external_api.hpp"\n'
+                "int ExternalApi::staticOut(int x) { return x + 1; }\n"
+                "template <typename T>\n"
+                "T ExternalApi::staticTmpl(T x) { return x; }\n"
+                "template <>\n"
+                "int ExternalApi::staticTmpl<int>(int x) { return x + 2; }\n"
+                "int ExternalApi::nonStaticOut() { return field; }\n"
+                "int callExternal() {\n"
+                "    ExternalApi api;\n"
+                "    return ExternalApi::staticOut(1) + ExternalApi::staticTmpl(1)\n"
+                "        + ExternalApi::staticTmpl(1.0) + api.nonStaticOut();\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            report = evaluate_code_standards(load_config(root))
+            m019 = [f for f in report["findings"] if f["rule_id"] == "MISRA-M23-019"]
+            self.assertEqual(
+                [f["message"] for f in m019],
+                ["Non-mutating member function 'nonStaticOut' must be marked const."],
+                report["findings"],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

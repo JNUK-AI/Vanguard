@@ -94,6 +94,14 @@ _MUTATING_METHOD_NAMES = frozenset({
     "operator%=", "operator&=", "operator|=", "operator^=",
     "operator<<=", "operator>>=", "operator++", "operator--",
 })
+_IMPLICIT_STATIC_METHOD_NAMES = frozenset({
+    "operator new", "operator new[]", "operator delete", "operator delete[]",
+})
+_AST_ID_RE = re.compile(rb'^(\s*)"id": "([^"]+)"')
+_AST_PREV_RE = re.compile(rb'^(\s*)"previousDecl": "([^"]+)"')
+_STATIC_STREAM_FILTER = re.compile(
+    rb'"(?:previousDecl|storageClass)":|"kind": "(?:CXXMethodDecl|FunctionTemplateDecl|CXXRecordDecl|FunctionDecl|VarDecl)"'
+).search
 _TEMPLATE_CALL_RHS_RE = re.compile(r"=\s*(?:[A-Za-z_][A-Za-z0-9_:.\->]*)\s*<[^;{}]+>\s*[({]")
 _SYSML_DEP_MOD_RE = re.compile(r"\battribute\s+([a-z0-9_]+)Deps\s*:\s*String\b")
 _SYSML_PART_MOD_RE = re.compile(r"\bpart\s+([a-z0-9_]+)\s*:\s*[A-Za-z0-9_]+Module\s*;")
@@ -421,10 +429,48 @@ def _ast_descendants(node: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def _check_const_method(node: dict[str, Any]) -> list[tuple[int, str, str]]:
+def _track_static_method_line(raw_line: bytes, prev_line: bytes, state: dict[str, Any]) -> None:
+    """Record static C++23 CXXMethodDecl IDs on filtered Clang JSON-AST lines.
+
+    @satisfies REQ-VG-013-10
+    """
+    static_ids: set[str] = state.setdefault("static_method_ids", set())
+    indent = len(raw_line) - len(raw_line.lstrip(b" "))
+    if b'"kind": "FunctionTemplateDecl"' in raw_line:
+        state["ft_child"], state["ft_static"], state["method_indent"] = indent + 4, False, -1
+        return
+    if b'"kind": "CXXMethodDecl"' in raw_line:
+        prev_m = _AST_ID_RE.match(prev_line)
+        if prev_m is None:
+            return
+        m_id = prev_m.group(2).decode("ascii", errors="ignore")
+        state["method_indent"], state["method_id"] = indent, m_id
+        if all((indent == state.get("ft_child"), state.get("ft_static"))):
+            static_ids.add(m_id)
+        elif indent < int(state.get("ft_child", -1)):
+            state["ft_child"], state["ft_static"] = -1, False
+        return
+    if b'"kind": "' in raw_line:
+        state["method_indent"] = -1
+        if indent <= int(state.get("ft_child", -1)) - 4:
+            state["ft_child"], state["ft_static"] = -1, False
+        return
+    if indent != state.get("method_indent", -1):
+        return
+    prev_m = _AST_PREV_RE.match(raw_line)
+    prev_id = prev_m.group(2).decode("ascii", errors="ignore") if prev_m else ""
+    if any((b'"storageClass": "static"' in raw_line, prev_id in static_ids)):
+        static_ids.add(state["method_id"])
+        state["ft_static"] = any((state.get("ft_static"), indent == state.get("ft_child")))
+
+
+def _check_const_method(
+    node: dict[str, Any],
+    static_ids: set[str] | frozenset[str] = frozenset(),
+) -> list[tuple[int, str, str]]:
     """Flag non-mutating non-static C++23 member functions missing const qualification.
 
-    @satisfies REQ-VG-013-04
+    @satisfies REQ-VG-013-10
     """
     name = node.get("name", "")
     qual = node.get("type", {}).get("qualType", "")
@@ -432,6 +478,9 @@ def _check_const_method(node: dict[str, Any]) -> list[tuple[int, str, str]]:
         node.get("kind") != "CXXMethodDecl",
         bool(node.get("isImplicit")),
         node.get("storageClass") == "static",
+        name in _IMPLICIT_STATIC_METHOD_NAMES,
+        node.get("id", "") in static_ids,
+        node.get("previousDecl", "") in static_ids,
         bool(node.get("virtual")),
         ") const" in qual,
         qual.split("(", 1)[0].endswith("&") and "const" not in qual.split("(", 1)[0],
@@ -459,7 +508,7 @@ def _check_const_method(node: dict[str, Any]) -> list[tuple[int, str, str]]:
 def _check_const_params(node: dict[str, Any]) -> list[tuple[int, str, str]]:
     """Flag unmodified non-const pointer and lvalue-reference parameters in C++23 functions.
 
-    @satisfies REQ-VG-013-04
+    @satisfies REQ-VG-013-10
     """
     if any((node.get("kind") not in ("FunctionDecl", "CXXMethodDecl"), bool(node.get("isImplicit")), bool(node.get("virtual")))):
         return []
@@ -527,13 +576,21 @@ def _evaluate_clang_semantic_rules(
 
     @satisfies REQ-VG-013-04
     """
+    static_ids: set[str] = ctx.setdefault("static_method_ids", set())
+    kind = node.get("kind")
+    if kind == "FunctionTemplateDecl":
+        methods = [c for c in node.get("inner", ()) if isinstance(c, dict) and c.get("kind") == "CXXMethodDecl"]
+        if any(any((m.get("storageClass") == "static", m.get("id", "") in static_ids, m.get("previousDecl", "") in static_ids)) for m in methods):
+            static_ids.update(str(m["id"]) for m in methods if m.get("id"))
+    elif kind == "CXXMethodDecl" and all((bool(node.get("id")), any((node.get("storageClass") == "static", node.get("previousDecl", "") in static_ids)))):
+        static_ids.add(str(node["id"]))
     hits: list[tuple[int, str, str]] = []
     core = _evaluate_clang_misra_rule(node, ctx, in_ns_scope)
     if core is not None:
         hits.append((0, core[0], core[1]))
     hits.extend(_evaluate_clang_oop_rule(node))
     hits.extend(_check_rule_of_five(node))
-    hits.extend(_check_const_method(node))
+    hits.extend(_check_const_method(node, static_ids))
     hits.extend(_check_const_params(node))
     hits.extend(_check_obvious_auto(node, ctx.get("raw_text", "")))
     return hits
@@ -617,6 +674,8 @@ def analyse_cpp_misra_clang_ast(
         "opts": _build_clang_ast_options(cfg),
         "exemptions_by_file": exemptions_by_file,
         "evaluator": _evaluate_clang_semantic_rules,
+        "stream_observer": _track_static_method_line,
+        "stream_filter": _STATIC_STREAM_FILTER,
         "is_exempt": _is_rule_exempt,
     }
     raw_findings, _ = run_clang_ast_analysis(cpp_files, source_root, build_dir, shared)
@@ -835,7 +894,14 @@ def evaluate_code_standards(
     cpp_s = time.perf_counter() - t_cpp
     t_ast, ast_coverage = time.perf_counter(), {}
     if cfg["use_clang_ast"]:
-        shared = {"opts": _build_clang_ast_options(cfg), "exemptions_by_file": exemptions_by_file, "evaluator": _evaluate_clang_semantic_rules, "is_exempt": _is_rule_exempt}
+        shared = {
+            "opts": _build_clang_ast_options(cfg),
+            "exemptions_by_file": exemptions_by_file,
+            "evaluator": _evaluate_clang_semantic_rules,
+            "stream_observer": _track_static_method_line,
+        "stream_filter": _STATIC_STREAM_FILTER,
+            "is_exempt": _is_rule_exempt,
+        }
         raw_ast, ast_coverage = run_clang_ast_analysis(cpp_files, config.source_root, build_dir, shared)
         findings.extend(StandardsFinding(*item) for item in raw_ast)
     ast_s, t_ext = time.perf_counter() - t_ast, time.perf_counter()

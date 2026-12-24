@@ -608,7 +608,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-013-04'> Cpp23OopConstAndAutoRules :> CodeStandardsEnforcement {
-        doc /* Vanguard shall enforce Rule of Five, const defaults, obvious-only auto, and architecture-aligned namespaces on C++23 sources. */
+        doc /* Vanguard shall enforce Rule of Five, virtual destructors, obvious-only auto, and architecture-aligned namespaces on C++23 sources. */
         @NormativeRef {
             'standard' = "MISRA C++:2023";
             volume = "1";
@@ -668,6 +668,17 @@ package VanguardRequirements {
             'standard' = "MISRA C++:2023";
             volume = "1";
             clause = "Bounded AST Analysis";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-10'> Cpp23ConstnessDefaults :> CodeStandardsEnforcement {
+        doc /* Vanguard shall enforce C++23 const defaults on non-static methods and unmodified parameters while excluding static member functions. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Const Defaults and Static Exclusion";
             normType = "shall";
             uri = "rules/CODING_STANDARDS.md";
         }

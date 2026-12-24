@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 import json
 import os
 import pathlib
+import re
 import shlex
 import shutil
 import subprocess
@@ -31,6 +32,10 @@ _PATH_VALUE_FLAGS = frozenset({"-I", "-isystem", "-iquote", "-idirafter", "-incl
 _PREFIX_VALUE_FLAGS = ("-std=", "--sysroot=", "-stdlib=", "--target=", "-fmodules", "-fno-exceptions", "-fno-rtti")
 _HEADER_EXTS = (".h", ".hh", ".hpp", ".hxx")
 _NON_PROJECT_DROP_LINES = 40
+_NO_DROP_LIMIT = 10**9
+_DROPPED_INTEREST_RE = re.compile(
+    rb'^    \},?\r?\n$|^  \]\r?\n$|"(?:file|includedFrom|previousDecl|storageClass)":|"kind": "(?:CXXMethodDecl|FunctionTemplateDecl|CXXRecordDecl|FunctionDecl|VarDecl)"'
+).search
 
 
 @dataclass(frozen=True)
@@ -260,32 +265,35 @@ def _update_stream_state(raw_line: bytes, state: dict[str, Any], kept: list[tupl
         state.update(buf=None, collecting=False)
     elif state["buf"] is not None:
         state["buf"].append(raw_line)
-        state["buf"] = None if (not state["has_proj"] and state["lines"] > _NON_PROJECT_DROP_LINES) else state["buf"]
+        state["buf"] = None if (not state["has_proj"] and state["lines"] > state["drop_limit"]) else state["buf"]
 
 
 def _stream_project_ast_nodes(
     cmd: list[str],
-    source_root: pathlib.Path,
     project_files: set[str],
-    opts: ClangAstOptions,
+    shared: dict[str, Any],
+    drop_limit: int = _NON_PROJECT_DROP_LINES,
 ) -> tuple[list[tuple[str, dict[str, Any]]], dict[str, Any]]:
     """Stream Clang JSON-AST stdout and decode only top-level project declarations.
 
     @satisfies REQ-VG-013-08
     """
+    source_root, opts, observer, obs_filter = shared["source_root"], shared["opts"], shared.get("stream_observer"), shared.get("stream_filter")
     state: dict[str, Any] = {
         "root": source_root, "proj": project_files, "cache": {},
         "in_inner": False, "done": False, "in_inc": False, "last_file": "",
         "collecting": False, "buf": None, "start_file": "", "has_proj": False,
         "lines": 0, "bytes_streamed": 0, "bytes_parsed": 0,
-        "dropped_hit": False, "limit_hit": False,
+        "dropped_hit": False, "limit_hit": False, "drop_limit": drop_limit,
     }
+    obs_state: dict[str, Any] = {}
+    kept: list[tuple[str, dict[str, Any]]] = []
+    prev_line = b""
     proc = subprocess.Popen(cmd, cwd=source_root, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     timed_out = threading.Event()
     timer = threading.Timer(max(0.01, opts.timeout_s), lambda: (timed_out.set(), proc.kill()))
     timer.start()
     max_bytes = max(1, opts.max_json_mb) * 1024 * 1024
-    kept: list[tuple[str, dict[str, Any]]] = []
     try:
         assert proc.stdout is not None
         for raw_line in proc.stdout:
@@ -294,7 +302,13 @@ def _stream_project_ast_nodes(
                 state["limit_hit"] = True
                 proc.kill()
                 break
+            if all((state["buf"] is None, state["collecting"], not state["in_inc"])) and not _DROPPED_INTEREST_RE(raw_line):
+                prev_line = raw_line
+                continue
             _update_stream_state(raw_line, state, kept)
+            if obs_filter is not None and obs_filter(raw_line):
+                observer(raw_line, prev_line, obs_state)
+            prev_line = raw_line
             if state["done"]:
                 break
     finally:
@@ -306,13 +320,10 @@ def _stream_project_ast_nodes(
             proc.stderr.close()
         rc = proc.wait()
     meta = {
-        "returncode": rc,
-        "stderr": stderr_bytes.decode("utf-8", errors="replace"),
-        "timed_out": timed_out.is_set(),
-        "limit_hit": state["limit_hit"],
-        "bytes_streamed": state["bytes_streamed"],
-        "bytes_parsed": state["bytes_parsed"],
-        "dropped_hit": state["dropped_hit"],
+        "returncode": rc, "stderr": stderr_bytes.decode("utf-8", errors="replace"),
+        "timed_out": timed_out.is_set(), "limit_hit": state["limit_hit"],
+        "bytes_streamed": state["bytes_streamed"], "bytes_parsed": state["bytes_parsed"],
+        "dropped_hit": state["dropped_hit"], "stream_state": obs_state,
     }
     return kept, meta
 
@@ -344,7 +355,7 @@ def _walk_clang_ast_iterative(
                 emit_line = hit_line or active_line
                 if emit_line > 0 and not ctx["is_exempt"](emit_line, rule_id, exemptions):
                     ctx["findings"].append((rel, emit_line, rule_id, "misra_cpp23_ast", message))
-        elif node.get("kind") != "NamespaceDecl":
+        elif node.get("kind") not in ("NamespaceDecl", "TranslationUnitDecl"):
             continue
         next_scope = "local" if node.get("kind") in ("CXXRecordDecl", "CXXMethodDecl", "FunctionDecl") else scope
         stack.extend((c, active_file, active_line, next_scope) for c in reversed(node.get("inner", ())) if isinstance(c, dict))
@@ -366,7 +377,7 @@ def _analyse_single_clang_tu(
     rel = project_files[resolved][0] if resolved in project_files else target.name
     outcome = ClangTuOutcome(rel=rel)
     cmd = [shared["clang_bin"], *(["-x", "c++-header"] if is_header else []), *flags, "-fsyntax-only", "-Xclang", "-ast-dump=json", str(target)]
-    kept, meta = _stream_project_ast_nodes(cmd, shared["source_root"], set(project_files), opts)
+    kept, meta = _stream_project_ast_nodes(cmd, set(project_files), shared)
     outcome.bytes_streamed = int(meta["bytes_streamed"])
     outcome.bytes_parsed = int(meta["bytes_parsed"])
     if meta["timed_out"]:
@@ -385,10 +396,9 @@ def _analyse_single_clang_tu(
         outcome.findings.append((rel, 1, "MISRA-AST-ERROR", "misra_cpp23_ast", f"Clang C++23 AST dump failed: {outcome.error}"))
         return outcome
     if meta["dropped_hit"]:
-        fallback = subprocess.run(cmd, cwd=shared["source_root"], capture_output=True, text=True, timeout=opts.timeout_s, check=False)
-        if fallback.returncode == 0 and fallback.stdout.strip().startswith("{"):
-            kept = [("", json.loads(fallback.stdout))]
-            outcome.bytes_parsed += len(fallback.stdout)
+        kept, meta = _stream_project_ast_nodes(cmd, set(project_files), shared, drop_limit=_NO_DROP_LIMIT)
+        outcome.bytes_streamed += int(meta["bytes_streamed"])
+        outcome.bytes_parsed += int(meta["bytes_parsed"])
     ctx: dict[str, Any] = {
         "source_root": shared["source_root"],
         "project_files": project_files,
@@ -399,6 +409,7 @@ def _analyse_single_clang_tu(
         "findings": outcome.findings,
         "raw_text": "",
         "is_exempt": shared["is_exempt"],
+        "static_method_ids": set(meta["stream_state"].get("static_method_ids", ())),
     }
     for start_file, node in kept:
         _walk_clang_ast_iterative(node, start_file, ctx, shared["evaluator"])

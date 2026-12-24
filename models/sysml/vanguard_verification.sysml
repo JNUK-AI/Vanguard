@@ -980,7 +980,7 @@ package VanguardVerification {
     }
 
     verification def VerifyCpp23OopConstAndAutoRules {
-        doc /* Traces Rule of Five, const defaults, obvious-only auto, and architecture-aligned namespace checks to SMT and C++23 tests. */
+        doc /* Traces Rule of Five, virtual destructors, obvious-only auto, and architecture-aligned namespace checks to SMT and C++23 tests. */
         @VerificationTrace {
             requirementId = "REQ-VG-013-04";
             parentRequirementId = "REQ-VG-013";
@@ -1084,6 +1084,24 @@ package VanguardVerification {
             runtimeTest = "tests/test_cpp_performance.py";
             testCategories = "unit, integration, resilience";
             testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyCpp23ConstnessDefaults {
+        doc /* Traces C++23 non-static method and parameter constness checks with static-method exclusion to SMT and C++23 tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-10";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/code_standards.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
         }
     }
 
