@@ -22,6 +22,7 @@ from .cpp_parser import (
     parse_cpp_source,
     strip_cpp_comments_and_strings as _strip_cpp_comments_and_strings,
 )
+from .misra_extra import check_misra_extra_lexical, evaluate_misra_extra_ast
 
 _CPP23_EXEMPTIONS: dict[str, str] = {
     "std-expected": "Monadic error return values with std::expected and std::unexpected.",
@@ -52,6 +53,9 @@ _PY_DEAD_CODE_RE = re.compile(
 _CPP_DEAD_CODE_RE = re.compile(
     r"^\s*//\s*(?:return\b|if\s*\(|for\s*\(|while\s*\(|switch\s*\(|std::|auto\s+\w+\s*=|\w[\w:<>]*\s+\w+\s*[=(].*;)"
 )
+_CPP_ASSIGN_EQ_RE = re.compile(r"(?<![=!<>+\-*/%&|^])=(?!=)")
+_CPP_NON_ASSIGN_PREFIX_RE = re.compile(r"^\s*(?:#|if\s*\(|for\s*\(|while\s*\(|switch\s*\(|catch\s*\(|return\b|template\s*<|using\b|typedef\b)")
+_CPP_DEFAULT_DELETE_RE = re.compile(r"=\s*(?:default|delete)\s*;")
 _PY_NEST_NODES = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith, ast.Try, ast.Match)
 _PY_BRANCH_NODES = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler, ast.IfExp)
 
@@ -73,6 +77,45 @@ _EXEMPT_PATH_DEFAULTS = ("**/build/**", "**/__pycache__/**", "**/.cache/**", "**
 _CPP_HEADER_EXTS = (".h", ".hh", ".hpp", ".hxx")
 _ASSIGN_OPCODES = frozenset({"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="})
 _INC_OPCODES = frozenset({"++", "--"})
+_INT_TYPE_INFO: dict[str, tuple[int, bool]] = {
+    "bool": (1, False),
+    "char": (8, True),
+    "signed char": (8, True),
+    "unsigned char": (8, False),
+    "short": (16, True),
+    "short int": (16, True),
+    "signed short": (16, True),
+    "unsigned short": (16, False),
+    "unsigned short int": (16, False),
+    "int": (32, True),
+    "signed": (32, True),
+    "signed int": (32, True),
+    "unsigned": (32, False),
+    "unsigned int": (32, False),
+    "long": (64, True),
+    "long int": (64, True),
+    "signed long": (64, True),
+    "unsigned long": (64, False),
+    "unsigned long int": (64, False),
+    "long long": (64, True),
+    "long long int": (64, True),
+    "signed long long": (64, True),
+    "unsigned long long": (64, False),
+    "unsigned long long int": (64, False),
+}
+_FLOAT_TYPE_BITS: dict[str, int] = {
+    "float": 32,
+    "double": 64,
+    "long double": 128,
+}
+_UNSAFE_IMPLICIT_CAST_KINDS = frozenset({
+    "FloatingToIntegral",
+    "FloatingToBoolean",
+    "IntegralToBoolean",
+    "PointerToBoolean",
+})
+_LOGICAL_OPCODES = frozenset({"&&", "||"})
+_PAREN_REQUIRED_OPERAND_KINDS = frozenset({"BinaryOperator", "CXXOperatorCallExpr", "ConditionalOperator"})
 _OBVIOUS_AUTO_INIT_KINDS = frozenset({
     "CXXStaticCastExpr",
     "CXXDynamicCastExpr",
@@ -231,6 +274,72 @@ def analyse_python_clean_code(
     return findings
 
 
+def _extract_cpp_assignment_line(masked_line: str) -> tuple[int, int, str] | None:
+    """Return (indent, eq_col, lhs_stripped) for a single C++23 assignment or declaration line.
+
+    @satisfies REQ-VG-013-01
+    """
+    stripped = masked_line.strip()
+    if not stripped or stripped.endswith(("{", "}", ":")) or "operator=" in stripped:
+        return None
+    if _CPP_NON_ASSIGN_PREFIX_RE.match(masked_line) or _CPP_DEFAULT_DELETE_RE.search(masked_line):
+        return None
+    match = _CPP_ASSIGN_EQ_RE.search(masked_line)
+    if match is None:
+        return None
+    lhs = masked_line[: match.start()]
+    lhs_stripped = lhs.rstrip()
+    if not lhs_stripped or lhs.count("(") != lhs.count(")") or lhs.count("<") != lhs.count(">"):
+        return None
+    return len(masked_line) - len(masked_line.lstrip()), match.start(), lhs_stripped
+
+
+def _check_cpp_assignment_alignment(
+    rel: str,
+    masked_lines: list[str],
+    raw_lines: list[str],
+    cfg: dict[str, Any],
+) -> list[StandardsFinding]:
+    """Flag consecutive C++23 assignment runs whose '=' tokens do not align vertically.
+
+    @satisfies REQ-VG-013-01
+    """
+    if not bool(cfg.get("enforce_assignment_alignment", True)):
+        return []
+    min_run = max(2, int(cfg.get("cpp_assignment_align_min_run", 3)))
+    runs: list[list[tuple[int, int, str]]] = [[]]
+    current_indent = -1
+    for lineno, masked_line in enumerate(masked_lines, start=1):
+        parsed = _extract_cpp_assignment_line(masked_line)
+        if parsed is None:
+            runs.append([])
+            current_indent = -1
+            continue
+        if runs[-1] and parsed[0] != current_indent:
+            runs.append([])
+        current_indent = parsed[0]
+        runs[-1].append((lineno, parsed[1], parsed[2]))
+
+    findings: list[StandardsFinding] = []
+    padded = ["", *raw_lines]
+    for run in runs:
+        if any((len(run) < min_run, len({eq_col for _, eq_col, _ in run}) == 1)):
+            continue
+        expected_col = max(len(lhs_stripped) + 1 for _, _, lhs_stripped in run)
+        for lineno, eq_col, _ in run:
+            if all((eq_col != expected_col, not parse_clean_suppression(raw_lines[lineno - 1], padded[lineno - 1], "CC-008"))):
+                findings.append(
+                    StandardsFinding(
+                        rel,
+                        lineno,
+                        "CC-008",
+                        "clean_code",
+                        f"Align '=' at column {expected_col + 1} (found column {eq_col + 1}) in assignment sequence.",
+                    )
+                )
+    return findings
+
+
 def analyse_cpp_clean_code(
     path: pathlib.Path,
     source_root: pathlib.Path,
@@ -271,6 +380,7 @@ def analyse_cpp_clean_code(
         prev = lines[idx - 2] if idx > 1 else ""
         if all((run == dead_cap, not parse_clean_suppression(line, prev, "CC-006"))):
             findings.append(StandardsFinding(rel, idx, "CC-006", "clean_code", "Consecutive commented-out C++ code lines detected."))
+    findings.extend(_check_cpp_assignment_alignment(rel, list(unit.masked_lines), lines, cfg))
     return findings
 
 
@@ -361,6 +471,10 @@ def analyse_cpp_misra_lexical(
             is_deleted = rule_id == "MISRA-M23-004" and bool(re.search(r"=\s*delete\b", line))
             if not is_deleted and pattern.search(target_text):
                 findings.append(StandardsFinding(rel, lineno, rule_id, "misra_cpp23", message))
+    findings.extend(
+        StandardsFinding(rel, lineno, rule_id, "misra_cpp23", message)
+        for lineno, rule_id, message in check_misra_extra_lexical(list(unit.masked_lines), lines, exempt_map)
+    )
     return findings, exempt_map, valid_count
 
 
@@ -567,6 +681,68 @@ def _check_obvious_auto(node: dict[str, Any], raw_text: str) -> list[tuple[int, 
     return [(0, "MISRA-M23-021", f"Non-obvious 'auto' on '{node.get('name', '?')}'; state the explicit type or use an explicit template, cast, constructor, or lambda initialiser.")]
 
 
+def _normalise_scalar_name(type_info: Any) -> str:
+    """Return a desugared, cv-stripped scalar type name from a Clang AST type dict.
+
+    @satisfies REQ-VG-013-04
+    """
+    if not isinstance(type_info, dict):
+        return ""
+    raw = str(type_info.get("desugaredQualType") or type_info.get("qualType") or "")
+    cleaned = re.sub(r"\b(?:const|volatile)\b", "", raw)
+    return " ".join(cleaned.split())
+
+
+def _check_implicit_cast_rule(node: dict[str, Any], ctx: dict[str, Any]) -> list[tuple[int, str, str]]:
+    """Flag unsafe implicit narrowing, sign-changing, float-to-int, and boolean casts.
+
+    @satisfies REQ-VG-013-04
+    """
+    if any((node.get("kind") != "ImplicitCastExpr", _is_external_macro_spelling(node, ctx))):
+        return []
+    cast_kind = str(node.get("castKind", ""))
+    inner_list = node.get("inner", ())
+    inner = inner_list[0] if all((bool(inner_list), isinstance(inner_list[0], dict))) else {}
+    src = _normalise_scalar_name(inner.get("type", {}))
+    dst = _normalise_scalar_name(node.get("type", {}))
+    if cast_kind in _UNSAFE_IMPLICIT_CAST_KINDS:
+        return [(0, "MISRA-M23-023", f"Disallow implicit {cast_kind} conversion from '{src}' to '{dst}'; use explicit cast or comparison.")]
+    if all((cast_kind == "FloatingCast", _FLOAT_TYPE_BITS.get(dst, 1024) < _FLOAT_TYPE_BITS.get(src, 0))):
+        return [(0, "MISRA-M23-023", f"Disallow implicit narrowing float conversion from '{src}' to '{dst}'; use explicit static_cast.")]
+    if all((cast_kind == "IntegralCast", inner.get("kind") != "IntegerLiteral")):
+        src_bits, src_sig = _INT_TYPE_INFO.get(src, (0, False))
+        dst_bits, dst_sig = _INT_TYPE_INFO.get(dst, (1024, src_sig))
+        if all((src_bits > 0, any((dst_bits < src_bits, dst_sig != src_sig)))):
+            return [(0, "MISRA-M23-023", f"Disallow implicit narrowing or sign-changing integral conversion from '{src}' to '{dst}'; use explicit static_cast.")]
+    return []
+
+
+def _check_logical_operand_parens(node: dict[str, Any], ctx: dict[str, Any]) -> list[tuple[int, str, str]]:
+    """Require parentheses around non-postfix operands of logical '&&' and '||' operators.
+
+    @satisfies REQ-VG-013-04
+    """
+    opcode = str(node.get("opcode", ""))
+    if any((node.get("kind") != "BinaryOperator", opcode not in _LOGICAL_OPCODES, _is_external_macro_spelling(node, ctx))):
+        return []
+    for raw_child in node.get("inner", ()):
+        if not isinstance(raw_child, dict):
+            continue
+        cur = raw_child
+        while cur.get("kind") in _TRANSPARENT_INIT_KINDS and cur.get("inner"):
+            nxt = cur["inner"][0]
+            if not isinstance(nxt, dict):
+                break
+            cur = nxt
+        ckind = cur.get("kind", "")
+        if ckind not in _PAREN_REQUIRED_OPERAND_KINDS:
+            continue
+        if all((ckind == "BinaryOperator", str(cur.get("opcode", "")) == opcode)):
+            continue
+        return [(0, "MISRA-M23-024", f"Wrap operand of logical '{opcode}' in parentheses for explicit precedence.")]
+    return []
+
+
 def _evaluate_clang_semantic_rules(
     node: dict[str, Any],
     ctx: dict[str, Any],
@@ -593,6 +769,9 @@ def _evaluate_clang_semantic_rules(
     hits.extend(_check_const_method(node, static_ids))
     hits.extend(_check_const_params(node))
     hits.extend(_check_obvious_auto(node, ctx.get("raw_text", "")))
+    hits.extend(_check_implicit_cast_rule(node, ctx))
+    hits.extend(_check_logical_operand_parens(node, ctx))
+    hits.extend(evaluate_misra_extra_ast(node, ctx, in_ns_scope))
     return hits
 
 
@@ -823,6 +1002,8 @@ def resolve_code_standards_config(config: VanguardConfig) -> dict[str, Any]:
         "cpp_max_nesting_depth": int(cfg.get("cpp_max_nesting_depth", 4)),
         "cpp_max_cyclomatic_complexity": int(cfg.get("cpp_max_cyclomatic_complexity", 12)),
         "max_commented_code_lines": int(cfg.get("max_commented_code_lines", 3)),
+        "enforce_assignment_alignment": bool(cfg.get("enforce_assignment_alignment", True)),
+        "cpp_assignment_align_min_run": int(cfg.get("cpp_assignment_align_min_run", 3)),
         "cpp_standard": str(cfg.get("cpp_standard", "c++23")),
         "clang_bin": str(cfg.get("clang_bin", "clang++")),
         "clang_timeout_s": float(cfg.get("clang_timeout_s", 30.0)),

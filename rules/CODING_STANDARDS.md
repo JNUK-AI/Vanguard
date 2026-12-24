@@ -25,6 +25,7 @@ Apply these structural limits to every function, method, and module:
 | `CC-005` | Error handling hygiene | No bare `except:` or silent `pass` | Fails explicitly instead of hiding runtime defects. |
 | `CC-006` | Dead commented-out code | `< 3` consecutive lines | Relies on Git history instead of stale comment blocks. |
 | `CC-007` | Mutable Python defaults | Disallowed | Prevents shared state leaks across function calls. |
+| `CC-008` | C++23 assignment alignment | Vertical `=` (`>= 3` lines) | Aligns `=` vertically in consecutive assignment runs. |
 
 Use intention-revealing names in British English; allow short loop or coordinate names (`i`, `j`, `k`, `x`, `y`, `z`, `m`, `n`). Replace magic numbers with named `constexpr` constants or module-level constants, excluding trivial identities (`0`, `1`, `-1`, `2`, `0.0`, `1.0`). When Clean Code decomposition pushes a leaf requirement past `10` symbols, split it into smaller atomic leaves (`<= 10` symbols each). Apply RAII for every C++ resource lifetime. Leave touched files cleaner than before each change.
 
@@ -75,6 +76,22 @@ Vanguard checks these MISRA C++:2023 rules across C++23 headers and source files
 | `MISRA-M23-020` | Clang AST | Mark unmodified pointer and reference parameters `const` by default. |
 | `MISRA-M23-021` | Clang AST | Use `auto` only when the type is obvious (explicit template, cast, constructor, or lambda). |
 | `MISRA-M23-022` | Structural | Match C++23 namespaces to directory paths (`include/app/core/x.hpp` -> `app::core`); ban header anonymous namespaces. |
+| `MISRA-M23-023` | Clang AST | Ban unsafe implicit conversions (float-to-int, bool conversions, narrowing, and signedness changes). |
+| `MISRA-M23-024` | Clang AST | Require parentheses around non-trivial operands of logical `&&` and `||` operators. |
+| `MISRA-M23-025` | Control flow | End every `if ... else if` chain with an `else` branch or explanatory comment. |
+| `MISRA-M23-026` | Control flow | End every non-empty `switch` case with `break`, `return`, `throw`, or `[[fallthrough]]`. |
+| `MISRA-M23-027` | Lexical | Ban assignments inside `if` or `while` conditions. |
+| `MISRA-M23-028` | Lexical | Ban octal integer literals; use decimal or hexadecimal. |
+| `MISRA-M23-029` | Clang AST | Ban direct `==` or `!=` floating-point comparisons. |
+| `MISRA-M23-030` | Lexical | Declare only one variable per statement. |
+| `MISRA-M23-031` | Clang AST | Require `explicit` on user-defined conversion operators (for example `operator bool()`). |
+| `MISRA-M23-032` | Clang AST | Initialise local built-in and pointer variables at declaration. |
+| `MISRA-M23-033` | Clang AST | Ban bitwise operators (`&`, `|`, `^`, `~`, `<<`, `>>`) on signed integral operands. |
+| `MISRA-M23-034` | Clang AST | Require `noexcept` on destructors and move operations. |
+| `MISRA-M23-035` | Clang AST | Ban comma operator (`,`) expressions. |
+| `MISRA-M23-036` | Clang AST | Ban side effects inside `sizeof` operands. |
+| `MISRA-M23-037` | Clang AST | Ban parameter shadowing and visually ambiguous identifiers (`l`, `O`). |
+| `MISRA-M23-038` | Clang AST | Ban direct recursion inside function bodies. |
 | `ARCH-001` | Architecture | Declare every C++23 module directory in the `SysML` architecture model (`ModuleDagSpec`). |
 
 Optional external `clang-tidy` and `cppcheck` runs extend coverage with full data-flow checks when installed.
@@ -97,6 +114,8 @@ Configure these `[code_standards]` keys in `vanguard.toml`:
 | `require_clang_ast` | `true` | Fail with `MISRA-TOOL-MISSING` when `clang++` is absent. |
 | `fail_on_empty_inventory` | `true` | Fail with `INVENTORY-EMPTY` when configured roots match zero files. |
 | `external_timeout_s` | `60.0` | Wall-clock timeout in seconds (`s`) for external analysers. |
+| `enforce_assignment_alignment` | `true` | Enforce vertical `=` alignment (`CC-008`) in C++23 assignment runs. |
+| `cpp_assignment_align_min_run` | `3` | Minimum consecutive C++23 assignment lines required for `CC-008`. |
 
 ## C++23 Feature Exemption Register
 

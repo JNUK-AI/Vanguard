@@ -503,6 +503,243 @@ class CodeStandardsTests(unittest.TestCase):
             cast_hits = [(f["file"], f["line"]) for f in report["findings"] if f["rule_id"] == "MISRA-M23-001"]
             self.assertEqual(cast_hits, [("src/macro_cast.cpp", 3)])
 
+    def test_cpp_assignment_alignment_rule(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            src = root / "src"
+            src.mkdir()
+            cpp_file = src / "align.cpp"
+            cpp_file.write_text(
+                "void demo() {\n"
+                "    const int x = 1;\n"
+                "    const double longer_name = 2.0;\n"
+                "    bool ok = true;\n"
+                "\n"
+                "    const int a          = 1;\n"
+                "    const double b_value = 2.0;\n"
+                "    bool ready           = true;\n"
+                "\n"
+                "    int s = 1;\n"
+                "    double longer_pair = 2.0;\n"
+                "\n"
+                "    // clean-allow: CC-008\n"
+                "    int u = 1;\n"
+                "    // clean-allow: CC-008\n"
+                "    double vv = 2.0;\n"
+                "    // clean-allow: CC-008\n"
+                "    bool www = true;\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            (root / "vanguard.toml").write_text(
+                '[code_standards]\ncpp_roots = ["src"]\nenforce_namespace_matches_directory = false\n',
+                encoding="utf-8",
+            )
+            cfg = resolve_code_standards_config(load_config(root))
+            hits = analyse_cpp_clean_code(cpp_file, root, cfg)
+            cc008_lines = [h.line for h in hits if h.rule_id == "CC-008"]
+            self.assertEqual(cc008_lines, [2, 4])
+
+            (root / "vanguard.toml").write_text(
+                '[code_standards]\ncpp_roots = ["src"]\ncpp_assignment_align_min_run = 4\nenforce_namespace_matches_directory = false\n',
+                encoding="utf-8",
+            )
+            cfg_min4 = resolve_code_standards_config(load_config(root))
+            self.assertEqual([h.line for h in analyse_cpp_clean_code(cpp_file, root, cfg_min4) if h.rule_id == "CC-008"], [])
+
+            (root / "vanguard.toml").write_text(
+                '[code_standards]\ncpp_roots = ["src"]\nenforce_assignment_alignment = false\nenforce_namespace_matches_directory = false\n',
+                encoding="utf-8",
+            )
+            cfg_off = resolve_code_standards_config(load_config(root))
+            self.assertEqual([h.line for h in analyse_cpp_clean_code(cpp_file, root, cfg_off) if h.rule_id == "CC-008"], [])
+
+    def test_misra_m23_023_unsafe_implicit_casts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text(
+                '[code_standards]\n'
+                'cpp_roots = ["src"]\n'
+                'enforce_namespace_matches_directory = false\n',
+                encoding="utf-8",
+            )
+            src = root / "src"
+            src.mkdir()
+            (src / "casts.cpp").write_text(
+                "#include <cstddef>\n"
+                "#include <cstdint>\n"
+                "int check_casts(const void* const p, const int i, const unsigned u, const double d, const float fl, const int64_t i64) {\n"
+                "    const size_t ok_lit = 0;\n"
+                "    const double ok_widen = fl;\n"
+                "    const float bad_narrow_f = d;\n"
+                "    const int bad_f2i = d;\n"
+                "    const int bad_sign = u;\n"
+                "    const int32_t bad_narrow_i = i64;\n"
+                "    const bool ok_cmp = p != nullptr;\n"
+                "    int acc = ok_cmp ? 1 : 0;\n"
+                "    if (p) { acc += 1; }\n"
+                "    if (i) { acc += 1; }\n"
+                "    if (d) { acc += 1; }\n"
+                "    // misra-cpp23-exempt: MISRA-M23-023 (constexpr-cpp23) - explicit test exemption\n"
+                "    const int exempt_f2i = d;\n"
+                "    (void)ok_lit; (void)ok_widen; (void)bad_narrow_f; (void)bad_f2i;\n"
+                "    (void)bad_sign; (void)bad_narrow_i; (void)exempt_f2i;\n"
+                "    return acc;\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            report = evaluate_code_standards(load_config(root))
+            hits = sorted(f["line"] for f in report["findings"] if f["rule_id"] == "MISRA-M23-023")
+            self.assertEqual(hits, [6, 7, 8, 9, 12, 13, 14])
+
+    def test_misra_m23_024_logical_operand_parens(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text(
+                '[code_standards]\n'
+                'cpp_roots = ["src"]\n'
+                'enforce_namespace_matches_directory = false\n',
+                encoding="utf-8",
+            )
+            src = root / "src"
+            src.mkdir()
+            (src / "logic.cpp").write_text(
+                "#include <string_view>\n"
+                "bool bad_sv(const std::string_view raw) {\n"
+                '    return raw == "<think>" || raw == "</think>";\n'
+                "}\n"
+                "bool good_sv(const std::string_view raw) {\n"
+                '    return (raw == "<think>") || (raw == "</think>");\n'
+                "}\n"
+                "bool bad_int(const int a, const int b) {\n"
+                "    return a == 1 || b == 2;\n"
+                "}\n"
+                "bool good_int(const int a, const int b) {\n"
+                "    return (a == 1) || (b == 2);\n"
+                "}\n"
+                "bool bad_mix(const bool a, const bool b, const bool c) {\n"
+                "    return a && b || c;\n"
+                "}\n"
+                "bool good_mix(const bool a, const bool b, const bool c) {\n"
+                "    return (a && b) || c;\n"
+                "}\n"
+                "bool good_chain(const bool a, const bool b, const bool c) {\n"
+                "    return a || b || c;\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            report = evaluate_code_standards(load_config(root))
+            hits = sorted(f["line"] for f in report["findings"] if f["rule_id"] == "MISRA-M23-024")
+            self.assertEqual(hits, [3, 9, 15])
+
+    def test_misra_extra_lexical_and_control_flow_rules(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text(
+                '[code_standards]\n'
+                'cpp_roots = ["src"]\n'
+                'use_clang_ast = false\n'
+                'enforce_namespace_matches_directory = false\n',
+                encoding="utf-8",
+            )
+            src = root / "src"
+            src.mkdir()
+            (src / "extra_lex.cpp").write_text(
+                "int control(const int val, int& out) {\n"
+                "    if (val == 1) {\n"
+                "        out = 1;\n"
+                "    } else if (val == 2) {\n"
+                "        out = 2;\n"
+                "    }\n"
+                "    if (val == 3) {\n"
+                "        out = 3;\n"
+                "    } else if (val == 4) {\n"
+                "        out = 4;\n"
+                "    } // no action for other values\n"
+                "    switch (val) {\n"
+                "    case 1:\n"
+                "        out = 10;\n"
+                "    case 2:\n"
+                "        out = 20;\n"
+                "        [[fallthrough]];\n"
+                "    default:\n"
+                "        break;\n"
+                "    }\n"
+                "    if ((out = val) != 0) {\n"
+                "        out = 0;\n"
+                "    }\n"
+                "    const int oct = 0755;\n"
+                "    int first = 1, second = 2;\n"
+                "    return oct + first + second;\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            report = evaluate_code_standards(load_config(root))
+            by_rule: dict[str, list[int]] = {}
+            for item in report["findings"]:
+                by_rule.setdefault(item["rule_id"], []).append(item["line"])
+            self.assertEqual(by_rule.get("MISRA-M23-025"), [4])
+            self.assertEqual(by_rule.get("MISRA-M23-026"), [13])
+            self.assertEqual(by_rule.get("MISRA-M23-027"), [21])
+            self.assertEqual(by_rule.get("MISRA-M23-028"), [24])
+            self.assertEqual(by_rule.get("MISRA-M23-030"), [25])
+
+    def test_misra_extra_ast_safety_rules(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text(
+                '[code_standards]\n'
+                'cpp_roots = ["src"]\n'
+                'enforce_namespace_matches_directory = false\n',
+                encoding="utf-8",
+            )
+            src = root / "src"
+            src.mkdir()
+            (src / "extra_ast.cpp").write_text(
+                "#include <cstddef>\n"
+                "struct BadType final {\n"
+                "    operator bool() const { return true; }\n"
+                "    ~BadType() noexcept(false) {}\n"
+                "};\n"
+                "int bad_ast(const int x, const int y, const double a, const double b) {\n"
+                "    int uninit;\n"
+                "    const bool eq = a == b;\n"
+                "    const int bw = x & y;\n"
+                "    const int cm = (x, y);\n"
+                "    int l = 0;\n"
+                "    const size_t sz = sizeof(l++);\n"
+                "    if (eq) {\n"
+                "        int x = 1;\n"
+                "        uninit = x;\n"
+                "    } else {\n"
+                "        uninit = 0;\n"
+                "    }\n"
+                "    return uninit + bw + cm + l + static_cast<int>(sz);\n"
+                "}\n"
+                "int recurse(const int n) {\n"
+                "    if (n <= 0) {\n"
+                "        return 0;\n"
+                "    } else {\n"
+                "        return recurse(n - 1);\n"
+                "    }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            report = evaluate_code_standards(load_config(root))
+            rules = {item["rule_id"] for item in report["findings"]}
+            for expected in (
+                "MISRA-M23-029",
+                "MISRA-M23-031",
+                "MISRA-M23-032",
+                "MISRA-M23-033",
+                "MISRA-M23-034",
+                "MISRA-M23-035",
+                "MISRA-M23-036",
+                "MISRA-M23-037",
+                "MISRA-M23-038",
+            ):
+                self.assertIn(expected, rules, f"Missing {expected} in {sorted(rules)}")
+
     def test_shared_header_findings_deduplicated_across_tus(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)

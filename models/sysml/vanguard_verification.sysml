@@ -1005,7 +1005,7 @@ package VanguardVerification {
             subsystem = "Standards";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/code_standards.py, vanguard/cpp_parser.py, vanguard/clang_ast.py";
+            component = "vanguard/code_standards.py, vanguard/cpp_parser.py, vanguard/clang_ast.py, vanguard/misra_extra.py";
             smtProof = "verification/smt/code_standards_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -1186,6 +1186,42 @@ package VanguardVerification {
             status = "verified";
             targetPhase = "Phase 1";
             component = "vanguard/code_standards.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyMisraControlFlowAndLexicalRules {
+        doc /* Traces extended MISRA C++:2023 control-flow and lexical rules to SMT and C++23 tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-11";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/misra_extra.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyMisraAstSafetyRules {
+        doc /* Traces extended MISRA C++:2023 Clang AST safety rules to SMT and C++23 tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-12";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/misra_extra.py";
             smtProof = "verification/smt/code_standards_soundness.py";
             bmcProof = "";
             tlaModel = "";

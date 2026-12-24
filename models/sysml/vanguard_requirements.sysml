@@ -630,7 +630,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-013-01'> CleanCodeMetricAnalysis :> CodeStandardsEnforcement {
-        doc /* Vanguard shall measure function length, parameter count, nesting depth, and complexity across Python and C++23 code. */
+        doc /* Vanguard shall measure Clean Code metrics and enforce C++23 vertical assignment alignment across Python and C++23 source code. */
         @NormativeRef {
             'standard' = "Clean Code";
             volume = "1";
@@ -663,7 +663,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-013-04'> Cpp23OopConstAndAutoRules :> CodeStandardsEnforcement {
-        doc /* Vanguard shall enforce Rule of Five, virtual destructors, obvious-only auto, and architecture-aligned namespaces on C++23 sources. */
+        doc /* Vanguard shall enforce Rule of Five, virtual destructors, obvious auto, safe implicit casts, logical operand parentheses, and aligned namespaces. */
         @NormativeRef {
             'standard' = "MISRA C++:2023";
             volume = "1";
@@ -734,6 +734,28 @@ package VanguardRequirements {
             'standard' = "MISRA C++:2023";
             volume = "1";
             clause = "Const Defaults and Static Exclusion";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-11'> MisraControlFlowAndLexicalRules :> CodeStandardsEnforcement {
+        doc /* Vanguard shall enforce else-branch comments, switch fallthrough checks, condition assignment bans, octal bans, and single-declaration rules. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Control Flow and Lexical Rules";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-12'> MisraAstSafetyRules :> CodeStandardsEnforcement {
+        doc /* Vanguard shall enforce explicit conversions, initialisers, signed bitwise bans, noexcept lifetimes, float equality, shadowing, and recursion checks. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "AST Safety Rules";
             normType = "shall";
             uri = "rules/CODING_STANDARDS.md";
         }
