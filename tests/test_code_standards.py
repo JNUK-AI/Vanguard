@@ -798,6 +798,219 @@ class CodeStandardsTests(unittest.TestCase):
             self.assertEqual(report["status"], "PASS", report["findings"])
             self.assertEqual(report["cpp23_exemptions_audited"], 1)
 
+    def test_macro_source_provenance_matrix_across_ast_rules(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            sys_inc = root / "sysinc"
+            inc = root / "include"
+            src = root / "src"
+            for folder in (sys_inc, inc, src):
+                folder.mkdir(parents=True)
+            (sys_inc / "sys_macros.h").write_text(
+                "#define SYS_CAST_VAL ((void*)-1)\n"
+                "#define SYS_WRAP(arg) ((arg) != 0)\n"
+                "#define SYS_SWITCH(v) switch (v) { case 1: break; }\n"
+                "#define SYS_GLOBAL int g_sys_mut = 0;\n",
+                encoding="utf-8",
+            )
+            (inc / "proj_hdr.hpp").write_text(
+                "#pragma once\n"
+                "#define PROJ_CAST(x) ((int)(x))\n"
+                "template <typename T> int tmpl_cast(const T v) { return (int)v; }\n",
+                encoding="utf-8",
+            )
+            (src / "provenance.cpp").write_text(
+                "#include <sys/mman.h>\n"
+                "#include <sys_macros.h>\n"
+                '#include "proj_hdr.hpp"\n'
+                "#define PROJ_WRAP_SYS(p) ((p) == MAP_FAILED)\n"
+                "SYS_GLOBAL\n"
+                "bool ok_repeated(const void* const p) { return (p == MAP_FAILED) || (p == MAP_FAILED); }\n"
+                "bool ok_proj_wrap(const void* const p) { return PROJ_WRAP_SYS(p); }\n"
+                "bool ok_sys_cast(const void* const p) { return (p == SYS_CAST_VAL) || (p == SYS_CAST_VAL); }\n"
+                "void ok_sys_switch(const int v) { SYS_SWITCH(v) }\n"
+                "bool bad_arg_cast(const double d) { return SYS_WRAP((int)d); }\n"
+                "bool bad_nested_macro(const double d) { return SYS_WRAP(PROJ_CAST(d)); }\n"
+                "int bad_direct_and_tmpl(const double d) { return (int)d + tmpl_cast(d); }\n",
+                encoding="utf-8",
+            )
+            for backend in ("libclang", "json"):
+                (root / "vanguard.toml").write_text(
+                    "[code_standards]\n"
+                    'cpp_roots = ["include", "src"]\n'
+                    'include_dirs = ["include"]\n'
+                    f'system_include_dirs = ["{sys_inc}"]\n'
+                    f'clang_ast_backend = "{backend}"\n'
+                    "enforce_namespace_matches_directory = false\n",
+                    encoding="utf-8",
+                )
+                report = evaluate_code_standards(load_config(root))
+                self.assertEqual(report["ast_coverage"]["backend"], backend)
+                m001 = sorted((f["file"], f["line"]) for f in report["findings"] if f["rule_id"] == "MISRA-M23-001")
+                self.assertEqual(
+                    m001,
+                    [
+                        ("include/proj_hdr.hpp", 3),
+                        ("src/provenance.cpp", 10),
+                        ("src/provenance.cpp", 11),
+                        ("src/provenance.cpp", 12),
+                    ],
+                    f"backend={backend}, findings={report['findings']}",
+                )
+                sys_macro_rules = [f for f in report["findings"] if f["rule_id"] in ("MISRA-M23-015", "MISRA-M23-016")]
+                self.assertEqual(sys_macro_rules, [], f"backend={backend}, leaked={sys_macro_rules}")
+
+    def test_libclang_and_json_backend_semantic_parity(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            src = root / "src"
+            src.mkdir()
+            (src / "parity.cpp").write_text(
+                "#include <cstddef>\n"
+                "#include <string_view>\n"
+                "int g_mut = 0;\n"
+                "int opaque();\n"
+                "struct Wrap { Wrap(int v) : x(v) {} int x; };\n"
+                "class Base { public: virtual int run() const = 0; };\n"
+                "struct Partial { ~Partial() noexcept(false) {} operator bool() const { return true; } };\n"
+                "struct ConstCheck {\n"
+                "    int data = 1;\n"
+                "    int getter() { return data; }\n"
+                "    int readRef(int& r) const { return r + data; }\n"
+                "};\n"
+                "int check(const int x, const int y, const double d, const std::string_view sv) {\n"
+                "    int uninit;\n"
+                "    auto inferred = opaque();\n"
+                "    int c = (int)d;\n"
+                "    int f2i = d;\n"
+                "    bool lg = sv == \"a\" || sv == \"b\";\n"
+                "    bool feq = d == 1.0;\n"
+                "    int bw = x & y;\n"
+                "    int cm = (x, y);\n"
+                "    int l = 0;\n"
+                "    size_t sz = sizeof(l++);\n"
+                "    switch (x) { case 1: uninit = 1; break; }\n"
+                "    if (lg && feq) { int x = 2; uninit = x; }\n"
+                "    return uninit + inferred + c + f2i + bw + cm + l + static_cast<int>(sz);\n"
+                "}\n"
+                "int rec(const int n) { if (n <= 0) { return 0; } return rec(n - 1); }\n",
+                encoding="utf-8",
+            )
+            results: dict[str, set[tuple[str, str, int]]] = {}
+            for backend in ("libclang", "json"):
+                (root / "vanguard.toml").write_text(
+                    "[code_standards]\n"
+                    'cpp_roots = ["src"]\n'
+                    f'clang_ast_backend = "{backend}"\n'
+                    "enforce_namespace_matches_directory = false\n",
+                    encoding="utf-8",
+                )
+                rep = evaluate_code_standards(load_config(root))
+                results[backend] = {
+                    (f["rule_id"], f["file"], f["line"])
+                    for f in rep["findings"]
+                    if f["category"] == "misra_cpp23_ast"
+                }
+            self.assertEqual(results["libclang"], results["json"])
+            rules = {r[0] for r in results["libclang"]}
+            for num in (1, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 29, 31, 32, 33, 34, 35, 36, 37, 38):
+                self.assertIn(f"MISRA-M23-{num:03d}", rules)
+
+    def test_libclang_in_process_direct_api_and_diagnostics(self) -> None:
+        from vanguard.libclang_ast import analyse_tu_with_libclang
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            sys_inc = root / "sysinc"
+            src = root / "src"
+            sys_inc.mkdir()
+            src.mkdir()
+            (sys_inc / "sys_wrap.h").write_text("#define SYS_WRAP(arg) ((arg) != 0)\n", encoding="utf-8")
+            good = src / "direct.cpp"
+            good.write_text(
+                "#include <cstddef>\n"
+                "#include <string_view>\n"
+                "#include <sys/mman.h>\n"
+                "#include <sys_wrap.h>\n"
+                "int g_mut = 0;\n"
+                "int opaque();\n"
+                "struct Wrap { Wrap(int v) : x(v) {} int x; };\n"
+                "class Base { public: virtual int run() const = 0; };\n"
+                "struct Partial { ~Partial() noexcept(false) {} operator bool() const { return true; } };\n"
+                "struct ConstCheck {\n"
+                "    int data = 1;\n"
+                "    int getter() { return data; }\n"
+                "    int readRef(int& r) const { return r + data; }\n"
+                "};\n"
+                "int check(const int x, const int y, const double d, const float fl, const void* const p, const std::string_view sv) {\n"
+                "    int uninit;\n"
+                "    auto inferred = opaque();\n"
+                "    const bool ok_map = (p == MAP_FAILED) || (p == MAP_FAILED);\n"
+                "    const bool bad_arg = SYS_WRAP((int)d);\n"
+                "    const float nf = d;\n"
+                "    const int f2i = d;\n"
+                "    const double widen = fl;\n"
+                "    const bool pb = p;\n"
+                "    const bool ib = x;\n"
+                "    const bool db = d;\n"
+                "    bool lg = sv == \"a\" || sv == \"b\";\n"
+                "    bool feq = d == 1.0;\n"
+                "    int bw = x & y;\n"
+                "    int bwn = ~x;\n"
+                "    int cm = (x, y);\n"
+                "    int l = 0;\n"
+                "    size_t sz = sizeof(l++);\n"
+                "    switch (x) { case 1: uninit = 1; break; }\n"
+                "    if (ok_map && bad_arg && lg && feq && pb && ib && db) { int x = 2; uninit = x; }\n"
+                "    (void)nf; (void)widen; (void)bwn;\n"
+                "    return uninit + inferred + f2i + bw + cm + l + static_cast<int>(sz);\n"
+                "}\n"
+                "int rec(const int n) { if (n <= 0) { return 0; } return rec(n - 1); }\n",
+                encoding="utf-8",
+            )
+            res = analyse_tu_with_libclang({
+                "target": str(good),
+                "is_header": False,
+                "flags": ["-std=c++23", "-isystem", str(sys_inc)],
+                "source_root": str(root),
+                "project_files": {str(good.resolve()): "src/direct.cpp"},
+                "exemptions_by_file": {"src/direct.cpp": {"5": ["MISRA-M23-015"]}},
+                "libclang_path": "",
+                "clang_bin": "clang++",
+            })
+            self.assertIsNone(res["error"])
+            rules = {item[2] for item in res["findings"]}
+            self.assertIn("MISRA-M23-001", rules)
+            self.assertNotIn("MISRA-M23-015", rules)
+            for num in (14, 16, 17, 18, 19, 20, 21, 23, 24, 29, 31, 32, 33, 34, 35, 36, 37, 38):
+                self.assertIn(f"MISRA-M23-{num:03d}", rules)
+
+            bad = src / "broken.cpp"
+            bad.write_text("this is invalid c++;\n", encoding="utf-8")
+            bad_res = analyse_tu_with_libclang({
+                "target": str(bad),
+                "is_header": False,
+                "flags": ["-std=c++23"],
+                "source_root": str(root),
+                "project_files": {str(bad.resolve()): "src/broken.cpp"},
+                "exemptions_by_file": {},
+                "libclang_path": "",
+                "clang_bin": "clang++",
+            })
+            self.assertIsNotNone(bad_res["error"])
+
+            miss_res = analyse_tu_with_libclang({
+                "target": str(bad),
+                "is_header": False,
+                "flags": ["-std=c++23"],
+                "source_root": str(root),
+                "project_files": {},
+                "exemptions_by_file": {},
+                "libclang_path": "/nonexistent/libclang.so",
+                "clang_bin": "clang++",
+            })
+            self.assertIn("not found", str(miss_res["error"]))
+
     def test_standalone_unincluded_header_analysed_by_clang_ast(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)

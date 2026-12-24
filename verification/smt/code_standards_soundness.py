@@ -264,6 +264,79 @@ def main() -> int:
     )
     assert mut_static.check() == z3.sat, "Mutation check failed: relaxed static guard did not flag out-of-line static"
 
+    # 11. Source provenance soundness, non-vacuity, and relaxed-mutant checks.
+    spell_in_project = z3.Bool("spell_in_project")
+    spell_in_system_hdr = z3.Bool("spell_in_system_hdr")
+    exp_in_project = z3.Bool("exp_in_project")
+    raw_rule_match = z3.Bool("raw_rule_match")
+    worker_mem_ok = z3.Bool("worker_mem_ok")
+
+    attributed_to_project = z3.And(spell_in_project, z3.Not(spell_in_system_hdr))
+    emitted_finding = z3.And(raw_rule_match, attributed_to_project)
+    bounded_gate_pass = z3.And(gate_pass, worker_mem_ok)
+
+    # Soundness: system-header macro cast expanded in project code must not emit finding.
+    s_sys_macro = z3.Solver()
+    s_sys_macro.add(
+        raw_rule_match,
+        z3.Not(spell_in_project),
+        spell_in_system_hdr,
+        exp_in_project,
+        emitted_finding,
+    )
+    assert s_sys_macro.check() == z3.unsat, "Soundness failed: system macro cast attributed to project"
+
+    # Soundness: project-authored cast or project macro argument must emit finding.
+    s_proj_cast = z3.Solver()
+    s_proj_cast.add(
+        raw_rule_match,
+        spell_in_project,
+        z3.Not(spell_in_system_hdr),
+        exp_in_project,
+        z3.Not(emitted_finding),
+    )
+    assert s_proj_cast.check() == z3.unsat, "Soundness failed: project-authored cast suppressed"
+
+    # Soundness: worker memory limit failure must block gate pass.
+    s_mem_fail = z3.Solver()
+    s_mem_fail.add(bounds, z3.Not(worker_mem_ok), bounded_gate_pass)
+    assert s_mem_fail.check() == z3.unsat, "Soundness failed: worker memory failure passed gate"
+
+    # Valid model: system macro expanded in project code passes without false positive.
+    sat_sys_macro = z3.Solver()
+    sat_sys_macro.add(
+        bounds,
+        within_clean_caps,
+        raw_rule_match,
+        z3.Not(spell_in_project),
+        spell_in_system_hdr,
+        exp_in_project,
+        z3.Not(emitted_finding),
+        z3.Not(misra_violation),
+        z3.Not(header_violation),
+        z3.Not(has_exemption),
+        external_ok,
+        inventory_non_empty,
+        clang_available,
+        ast_timeout_free,
+        ast_parse_ok,
+        worker_mem_ok,
+        bounded_gate_pass,
+    )
+    assert sat_sys_macro.check() == z3.sat, "Vacuity check failed: system macro valid model unsatisfiable"
+
+    # Mutant check: attributing solely by expansion location falsely flags system macro cast.
+    mut_exp_only = z3.And(raw_rule_match, exp_in_project)
+    s_mut_prov = z3.Solver()
+    s_mut_prov.add(
+        raw_rule_match,
+        z3.Not(spell_in_project),
+        spell_in_system_hdr,
+        exp_in_project,
+        mut_exp_only,
+    )
+    assert s_mut_prov.check() == z3.sat, "Mutation check failed: expansion-only guard did not trigger false positive"
+
     print("PASS: code_standards_soundness (unsat soundness, sat models, sat mutant)")
     return 0
 

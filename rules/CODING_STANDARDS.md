@@ -98,7 +98,7 @@ Optional external `clang-tidy` and `cppcheck` runs extend coverage with full dat
 
 ## Compilation Context and Resource Limits
 
-Vanguard parses C++23 files with a deterministic linear-time lexer and balanced-delimiter parser. Clang AST analysis streams JSON output, batches standalone headers into umbrella translation units, and enforces explicit timeouts and size caps.
+Vanguard parses C++23 files with a deterministic linear-time lexer and balanced-delimiter parser. By default, Clang AST analysis loads `libclang` directly through Python `ctypes` inside isolated worker subprocesses. This avoids serialising full translation units into JSON, prunes non-project declarations directly, and attributes findings by spelling-location provenance. Vanguard keeps the streaming JSON-AST backend available as an explicit fallback with timeouts and size caps.
 
 Configure these `[code_standards]` keys in `vanguard.toml`:
 
@@ -108,9 +108,12 @@ Configure these `[code_standards]` keys in `vanguard.toml`:
 | `system_include_dirs` | `[]` | Extra `-isystem` header search directories. |
 | `cpp_defines` | `[]` | Preprocessor macro definitions passed as `-D`. |
 | `extra_clang_args` | `[]` | Additional Clang front-end flags. |
+| `clang_ast_backend` | `"auto"` | AST backend: `"auto"` (prefers `libclang`), `"libclang"`, or `"json"`. |
+| `libclang_path` | `""` | Optional explicit path to the `libclang` shared library. |
+| `clang_max_memory_mb` | `0` | Optional `RLIMIT_AS` memory cap in megabytes (`MB`) per `libclang` worker (`0` is unbounded). |
 | `clang_timeout_s` | `30.0` | Per-translation-unit wall-clock timeout in seconds (`s`). |
 | `clang_workers` | `0` | Parallel worker count (`0` selects up to `4`). |
-| `clang_max_json_mb` | `1024` | Per-translation-unit JSON-AST stream cap in megabytes (`MB`). |
+| `clang_max_json_mb` | `1024` | Per-translation-unit JSON-AST stream cap in megabytes (`MB`) for the `"json"` backend. |
 | `require_clang_ast` | `true` | Fail with `MISRA-TOOL-MISSING` when `clang++` is absent. |
 | `fail_on_empty_inventory` | `true` | Fail with `INVENTORY-EMPTY` when configured roots match zero files. |
 | `external_timeout_s` | `60.0` | Wall-clock timeout in seconds (`s`) for external analysers. |

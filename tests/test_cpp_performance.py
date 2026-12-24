@@ -329,6 +329,7 @@ class ClangAstAndFailClosedTests(unittest.TestCase):
             (root / "vanguard.toml").write_text(
                 '[code_standards]\n'
                 'cpp_roots = ["src"]\n'
+                'clang_ast_backend = "json"\n'
                 'enforce_namespace_matches_directory = false\n',
                 encoding="utf-8",
             )
@@ -389,6 +390,95 @@ class ClangAstAndFailClosedTests(unittest.TestCase):
             )
             opt_empty_report = evaluate_code_standards(load_config(empty_root))
             self.assertEqual(opt_empty_report["status"], "PASS")
+
+    def test_heavy_cpp23_tu_succeeds_with_libclang_and_fails_tight_json_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            src = root / "src"
+            src.mkdir()
+            (src / "heavy.cpp").write_text(
+                "#include <algorithm>\n#include <expected>\n#include <filesystem>\n"
+                "#include <format>\n#include <functional>\n#include <iostream>\n"
+                "#include <map>\n#include <memory>\n#include <optional>\n"
+                "#include <ranges>\n#include <regex>\n#include <string>\n"
+                "#include <string_view>\n#include <sys/mman.h>\n#include <thread>\n"
+                "#include <unordered_map>\n#include <variant>\n#include <vector>\n"
+                "namespace heavy {\n"
+                "bool ok(const void* const p) { return (p == MAP_FAILED) || (p == MAP_FAILED); }\n"
+                "int bad(const double d) { return (int)d; }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            (root / "vanguard.toml").write_text(
+                "[code_standards]\n"
+                'cpp_roots = ["src"]\n'
+                'clang_ast_backend = "json"\n'
+                "clang_max_json_mb = 50\n"
+                "enforce_namespace_matches_directory = false\n",
+                encoding="utf-8",
+            )
+            json_rep = evaluate_code_standards(load_config(root))
+            self.assertEqual(json_rep["status"], "FAIL")
+            self.assertIn("MISRA-AST-LIMIT", {f["rule_id"] for f in json_rep["findings"]})
+
+            (root / "vanguard.toml").write_text(
+                "[code_standards]\n"
+                'cpp_roots = ["src"]\n'
+                "clang_max_json_mb = 50\n"
+                "enforce_namespace_matches_directory = false\n",
+                encoding="utf-8",
+            )
+            lc_rep = evaluate_code_standards(load_config(root))
+            cov = lc_rep["ast_coverage"]
+            self.assertEqual(cov["backend"], "libclang")
+            self.assertEqual(cov["json_bytes_streamed"], 0)
+            self.assertLess(cov["output_bytes"], 65_536)
+            self.assertEqual(cov["ast_limits"], 0)
+            self.assertEqual(cov["ast_errors"], 0)
+            self.assertEqual(cov["ast_timeouts"], 0)
+            m001 = [(f["file"], f["line"]) for f in lc_rep["findings"] if f["rule_id"] == "MISRA-M23-001"]
+            self.assertEqual(m001, [("src/heavy.cpp", 21)])
+
+    def test_invalid_backend_and_memory_limit_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            src = root / "src"
+            src.mkdir()
+            (src / "a.cpp").write_text("int ok() { return 0; }\n", encoding="utf-8")
+            (root / "vanguard.toml").write_text(
+                "[code_standards]\n"
+                'cpp_roots = ["src"]\n'
+                'clang_ast_backend = "libclang"\n'
+                'libclang_path = "/nonexistent/libclang.so"\n'
+                "enforce_namespace_matches_directory = false\n",
+                encoding="utf-8",
+            )
+            missing_lib = evaluate_code_standards(load_config(root))
+            self.assertEqual(missing_lib["status"], "FAIL")
+            self.assertIn("MISRA-AST-ERROR", {f["rule_id"] for f in missing_lib["findings"]})
+
+            (root / "vanguard.toml").write_text(
+                "[code_standards]\n"
+                'cpp_roots = ["src"]\n'
+                'clang_ast_backend = "unknown_backend"\n'
+                "enforce_namespace_matches_directory = false\n",
+                encoding="utf-8",
+            )
+            bad_backend = evaluate_code_standards(load_config(root))
+            self.assertEqual(bad_backend["status"], "FAIL")
+            self.assertIn("MISRA-AST-ERROR", {f["rule_id"] for f in bad_backend["findings"]})
+
+            (root / "vanguard.toml").write_text(
+                "[code_standards]\n"
+                'cpp_roots = ["src"]\n'
+                'clang_ast_backend = "libclang"\n'
+                "clang_max_memory_mb = 16\n"
+                "enforce_namespace_matches_directory = false\n",
+                encoding="utf-8",
+            )
+            oom_rep = evaluate_code_standards(load_config(root))
+            self.assertEqual(oom_rep["status"], "FAIL")
+            self.assertIn("MISRA-AST-ERROR", {f["rule_id"] for f in oom_rep["findings"]})
 
 
 if __name__ == "__main__":

@@ -22,6 +22,8 @@ sudo dnf install -y python3 python3-pip java-21-openjdk-headless clang clang-too
 sudo apt-get update && sudo apt-get install -y python3 python3-venv python3-pip openjdk-21-jre-headless clang clang-format g++ cmake ninja-build doxygen libgtest-dev cargo rustc git curl
 ```
 
+C++23 AST analysis in `code-standards` loads `libclang` directly through Python `ctypes` by default (bundled with `clang` and `libclang1`). Set `clang_ast_backend = "json"` in `[code_standards]` to force the streaming JSON fallback.
+
 **Formal verification tools:**
 
 Install the pinned `syster` `SysML` v2 validator with `--locked` (required on Debian Trixie `rustc 1.85`) and add Cargo binaries to `PATH`. Then provision `Z3` and `TLA+`/`TLC` (`v1.7.4`) into `${VANGUARD_TOOLS_DIR}` (default `.cache/verify-tools`):

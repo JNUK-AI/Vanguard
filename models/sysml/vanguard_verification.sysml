@@ -1005,7 +1005,7 @@ package VanguardVerification {
             subsystem = "Standards";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/code_standards.py, vanguard/cpp_parser.py, vanguard/clang_ast.py, vanguard/misra_extra.py";
+            component = "vanguard/code_standards.py, vanguard/cpp_parser.py, vanguard/clang_ast.py, vanguard/misra_extra.py, vanguard/libclang_ast.py, vanguard/libclang_rules.py";
             smtProof = "verification/smt/code_standards_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -1228,6 +1228,132 @@ package VanguardVerification {
             runtimeTest = "tests/test_code_standards.py";
             testCategories = "unit, integration, coverage";
             testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyLibclangWorkerExecution {
+        doc /* Traces libclang discovery, isolated bounded worker execution, and diagnostic rejection to SMT and C++23 tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-13";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/libclang_ast.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_cpp_performance.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyLibclangSourceProvenance {
+        doc /* Traces native cursor traversal, header pruning, and spelling-location provenance attribution to SMT and C++23 tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-14";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/libclang_ast.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit, integration, performance";
+            testTargets = "unit_core, integration_pipeline, performance_budget";
+        }
+    }
+
+    verification def VerifyLibclangCoreMisraRules {
+        doc /* Traces native cursor core MISRA C++:2023 cast, constructor, global, switch, OOP, and constness rules to SMT and C++23 tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-15";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/libclang_rules.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyLibclangTypeAndExprRules {
+        doc /* Traces native cursor auto, implicit conversion, logical precedence, and explicit conversion rules to SMT and C++23 tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-16";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/libclang_rules.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyLibclangSafetyMisraRules {
+        doc /* Traces native cursor initialiser, bitwise, float equality, noexcept, comma, sizeof, shadowing, and recursion rules to SMT and tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-17";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/libclang_rules.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyLibclangSubprocessDispatch {
+        doc /* Traces isolated libclang worker dispatch and JSON fallback spelling tracking to SMT and performance tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-18";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/clang_ast.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_cpp_performance.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyLibclangAbiBindings {
+        doc /* Traces ctypes ABI structures and dynamic symbol binding helpers for libclang to SMT and performance tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-19";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/libclang_ast.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_cpp_performance.py";
+            testCategories = "unit, integration";
+            testTargets = "unit_core, integration_pipeline";
         }
     }
 

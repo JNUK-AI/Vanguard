@@ -1,4 +1,4 @@
-"""Compilation-database-aware, streaming, bounded Clang C++23 JSON-AST analyser."""
+"""Compilation-database-aware, bounded Clang C++23 AST analyser (native libclang and JSON fallback)."""
 
 from __future__ import annotations
 
@@ -11,9 +11,12 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 from typing import Any, Callable
+
+from .libclang_ast import find_libclang_path
 
 _VALUE_FLAGS = frozenset({
     "-I",
@@ -56,6 +59,9 @@ class ClangAstOptions:
     workers: int = 0
     max_json_mb: int = 1024
     require_clang_ast: bool = True
+    ast_backend: str = "auto"
+    libclang_path: str = ""
+    max_memory_mb: int = 0
 
 
 @dataclass
@@ -70,6 +76,8 @@ class ClangTuOutcome:
     findings: list[tuple[str, int, str, str, str]] = field(default_factory=list)
     bytes_streamed: int = 0
     bytes_parsed: int = 0
+    output_bytes: int = 0
+    peak_rss_kb: int = 0
     error: str | None = None
     timed_out: bool = False
     limit_hit: bool = False
@@ -328,6 +336,21 @@ def _stream_project_ast_nodes(
     return kept, meta
 
 
+def _update_spelling_file(node: dict[str, Any], ctx: dict[str, Any], last_sp_file: str) -> str:
+    """Track Clang JSON delta-encoded spellingLoc files across AST traversal.
+
+    @satisfies REQ-VG-013-18
+    """
+    sp_loc = node.get("range", {}).get("begin", {}).get("spellingLoc")
+    if not isinstance(sp_loc, dict):
+        ctx["last_spelling_file"] = ""
+        return last_sp_file
+    sp_file = sp_loc.get("file")
+    updated = sp_file if isinstance(sp_file, str) and sp_file else last_sp_file
+    ctx["last_spelling_file"] = updated
+    return updated
+
+
 def _walk_clang_ast_iterative(
     root_node: dict[str, Any],
     initial_file: str,
@@ -340,10 +363,12 @@ def _walk_clang_ast_iterative(
     """
     stack: list[tuple[dict[str, Any], str, int, str]] = [(root_node, initial_file, 0, "namespace")]
     project_files: dict[str, tuple[str, pathlib.Path]] = ctx["project_files"]
+    last_sp_file = ""
     while stack:
         node, cur_file, cur_line, scope = stack.pop()
         loc = node.get("loc", node.get("range", {}).get("begin", {}))
         res_file, res_line = _resolve_clang_loc(loc, ctx["path_cache"], ctx["source_root"])
+        last_sp_file = _update_spelling_file(node, ctx, last_sp_file)
         active_file, active_line = res_file or cur_file, res_line if res_line is not None else cur_line
         entry = project_files.get(active_file)
         if entry is not None:
@@ -361,16 +386,117 @@ def _walk_clang_ast_iterative(
         stack.extend((c, active_file, active_line, next_scope) for c in reversed(node.get("inner", ())) if isinstance(c, dict))
 
 
+def _probe_resource_dir(clang_bin: str, timeout_s: float) -> tuple[str | None, bool]:
+    """Query clang_bin for its resource directory with a hard timeout.
+
+    @satisfies REQ-VG-013-07
+    """
+    try:
+        proc = subprocess.run(
+            [clang_bin, "-print-resource-dir"],
+            capture_output=True,
+            text=True,
+            timeout=max(0.01, timeout_s),
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return None, True
+    if proc.returncode != 0:
+        return None, False
+    out = proc.stdout.strip()
+    return (out if out else None), False
+
+
+def _run_libclang_subprocess(
+    shared: dict[str, Any],
+    payload_in: bytes,
+    timeout_s: float,
+) -> tuple[bytes, bytes, bool, int]:
+    """Invoke the isolated libclang worker subprocess with a hard wall-clock timeout.
+
+    @satisfies REQ-VG-013-18
+    """
+    vanguard_root = str(pathlib.Path(__file__).resolve().parent.parent)
+    worker_env = dict(os.environ)
+    existing_pp = worker_env.get("PYTHONPATH", "")
+    worker_env["PYTHONPATH"] = f"{vanguard_root}{os.pathsep}{existing_pp}" if existing_pp else vanguard_root
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "vanguard.libclang_ast"],
+        cwd=shared["source_root"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=worker_env,
+    )
+    timed_out = threading.Event()
+    timer = threading.Timer(max(0.01, timeout_s), lambda: (timed_out.set(), proc.kill()))
+    timer.start()
+    try:
+        stdout_b, stderr_b = proc.communicate(payload_in)
+    finally:
+        timer.cancel()
+    return stdout_b, stderr_b, timed_out.is_set(), int(proc.returncode or 0)
+
+
+def _analyse_tu_libclang_worker(
+    target: pathlib.Path,
+    is_header: bool,
+    flags: list[str],
+    shared: dict[str, Any],
+) -> ClangTuOutcome:
+    """Run one native libclang analysis job inside an isolated worker subprocess.
+
+    @satisfies REQ-VG-013-18
+    """
+    opts: ClangAstOptions = shared["opts"]
+    project_files: dict[str, tuple[str, pathlib.Path]] = shared["project_files"]
+    resolved = str(target.resolve())
+    rel = project_files[resolved][0] if resolved in project_files else target.name
+    outcome = ClangTuOutcome(rel=rel)
+    res_dir = shared.get("resource_dir")
+    eff_flags = [*flags, "-resource-dir", res_dir] if (res_dir and "-resource-dir" not in flags) else list(flags)
+    exempt_ser = {r: {str(ln): sorted(ids) for ln, ids in mp.items()} for r, mp in shared["exemptions_by_file"].items()}
+    job = {
+        "target": resolved, "is_header": is_header, "flags": eff_flags,
+        "source_root": str(shared["source_root"]), "project_files": {k: v[0] for k, v in project_files.items()},
+        "exemptions_by_file": exempt_ser, "libclang_path": opts.libclang_path,
+        "clang_bin": shared["clang_bin"], "max_memory_mb": opts.max_memory_mb,
+    }
+    stdout_b, stderr_b, timed_out, rc = _run_libclang_subprocess(shared, json.dumps(job).encode("utf-8"), opts.timeout_s)
+    outcome.output_bytes = len(stdout_b)
+    if timed_out:
+        outcome.timed_out = True
+        outcome.error = f"Clang AST analysis exceeded {opts.timeout_s:.1f} s timeout."
+        outcome.findings.append((rel, 1, "MISRA-AST-TIMEOUT", "misra_cpp23_ast", outcome.error))
+        return outcome
+    if rc != 0 or not stdout_b:
+        detail = stderr_b.decode("utf-8", errors="replace").strip().splitlines()
+        outcome.error = detail[-1][:160] if detail else f"libclang worker exited with code {rc}."
+        outcome.findings.append((rel, 1, "MISRA-AST-ERROR", "misra_cpp23_ast", f"Clang C++23 AST analysis failed: {outcome.error}"))
+        return outcome
+    data = json.loads(stdout_b.decode("utf-8"))
+    outcome.peak_rss_kb = int(data.get("peak_rss_kb", 0))
+    if data.get("error"):
+        outcome.error = str(data["error"])[:160]
+        outcome.findings.append((rel, 1, "MISRA-AST-ERROR", "misra_cpp23_ast", f"Clang C++23 AST analysis failed: {outcome.error}"))
+        return outcome
+    outcome.visited.update(str(v) for v in data.get("visited", ()))
+    outcome.findings.extend(tuple(item) for item in data.get("findings", ()))
+    return outcome
+
+
 def _analyse_single_clang_tu(
     target: pathlib.Path,
     is_header: bool,
     flags: list[str],
     shared: dict[str, Any],
 ) -> ClangTuOutcome:
-    """Execute Clang JSON-AST analysis on one translation unit or header file.
+    """Execute Clang AST analysis on one translation unit using the selected backend.
 
     @satisfies REQ-VG-013-08
     """
+    if shared.get("backend") == "libclang":
+        return _analyse_tu_libclang_worker(target, is_header, flags, shared)
     opts: ClangAstOptions = shared["opts"]
     project_files: dict[str, tuple[str, pathlib.Path]] = shared["project_files"]
     resolved = str(target.resolve())
@@ -380,6 +506,7 @@ def _analyse_single_clang_tu(
     kept, meta = _stream_project_ast_nodes(cmd, set(project_files), shared)
     outcome.bytes_streamed = int(meta["bytes_streamed"])
     outcome.bytes_parsed = int(meta["bytes_parsed"])
+    outcome.output_bytes = outcome.bytes_streamed
     if meta["timed_out"]:
         outcome.timed_out = True
         outcome.error = f"Clang AST dump exceeded {opts.timeout_s:.1f} s timeout."
@@ -457,11 +584,31 @@ def _aggregate_clang_outcomes(outcomes: list[ClangTuOutcome], stats: dict[str, A
     for out in outcomes:
         stats["json_bytes_streamed"] += out.bytes_streamed
         stats["json_bytes_parsed"] += out.bytes_parsed
+        stats["output_bytes"] += out.output_bytes
+        stats["peak_rss_kb"] = max(int(stats["peak_rss_kb"]), out.peak_rss_kb)
         stats["ast_timeouts"] += int(out.timed_out)
         stats["ast_limits"] += int(out.limit_hit)
         stats["ast_errors"] += int(out.error is not None and not out.timed_out and not out.limit_hit)
         dedup.update(out.findings)
     return sorted(dedup, key=lambda item: (item[0], item[1], item[2], item[4]))
+
+
+def _select_ast_backend(opts: ClangAstOptions, clang_bin: str) -> tuple[str, str | None]:
+    """Select the AST analysis backend ('libclang' or 'json') fail closed.
+
+    @satisfies REQ-VG-013-07
+    """
+    requested = opts.ast_backend.strip().lower() or "auto"
+    if requested not in ("auto", "libclang", "json"):
+        return "invalid", f"Unknown clang_ast_backend '{opts.ast_backend}'."
+    if requested == "json":
+        return "json", None
+    lib_path = find_libclang_path(opts.libclang_path, clang_bin)
+    if lib_path:
+        return "libclang", None
+    if requested == "libclang":
+        return "invalid", "Requested 'libclang' backend, but libclang shared library was not found."
+    return "json", None
 
 
 def run_clang_ast_analysis(
@@ -470,15 +617,15 @@ def run_clang_ast_analysis(
     build_dir: pathlib.Path | None,
     shared: dict[str, Any],
 ) -> tuple[list[tuple[str, int, str, str, str]], dict[str, Any]]:
-    """Run parallel, streaming, header-complete Clang AST analysis with explicit stats.
+    """Run parallel, bounded, header-complete Clang AST analysis with explicit stats.
 
     @satisfies REQ-VG-013-08
     """
     opts: ClangAstOptions = shared["opts"]
     stats: dict[str, Any] = {
-        "sources_analysed": 0, "headers_covered_by_tu": 0, "headers_umbrella": 0,
+        "backend": "none", "sources_analysed": 0, "headers_covered_by_tu": 0, "headers_umbrella": 0,
         "headers_standalone": 0, "ast_errors": 0, "ast_timeouts": 0, "ast_limits": 0,
-        "json_bytes_streamed": 0, "json_bytes_parsed": 0,
+        "json_bytes_streamed": 0, "json_bytes_parsed": 0, "output_bytes": 0, "peak_rss_kb": 0,
     }
     if not cpp_files:
         return [], stats
@@ -486,10 +633,21 @@ def run_clang_ast_analysis(
     if not clang_bin:
         missing = [(opts.clang_bin, 1, "MISRA-TOOL-MISSING", "misra_cpp23_ast", f"Required Clang binary '{opts.clang_bin}' not found.")]
         return (missing if opts.require_clang_ast else []), stats
+    backend, backend_err = _select_ast_backend(opts, clang_bin)
+    if backend_err is not None:
+        stats["ast_errors"] = 1
+        return [(opts.clang_bin, 1, "MISRA-AST-ERROR", "misra_cpp23_ast", backend_err)], stats
+    stats["backend"] = backend
+    res_dir: str | None = None
+    if backend == "libclang":
+        res_dir, timed_out = _probe_resource_dir(clang_bin, opts.timeout_s)
+        if timed_out:
+            stats["ast_timeouts"] = 1
+            return [(opts.clang_bin, 1, "MISRA-AST-TIMEOUT", "misra_cpp23_ast", f"Clang AST analysis exceeded {opts.timeout_s:.1f} s timeout.")], stats
     db = load_compile_commands(source_root, build_dir, opts.compile_commands)
     base_flags = build_base_clang_flags(source_root, opts)
     project_files = {str(p.resolve()): (p.relative_to(source_root).as_posix(), p) for p in cpp_files}
-    ctx_shared = dict(shared, clang_bin=clang_bin, source_root=source_root, project_files=project_files)
+    ctx_shared = dict(shared, clang_bin=clang_bin, backend=backend, resource_dir=res_dir, source_root=source_root, project_files=project_files)
     sources = [p for p in cpp_files if p.suffix not in _HEADER_EXTS]
     headers = [p for p in cpp_files if p.suffix in _HEADER_EXTS]
     workers = opts.workers if opts.workers > 0 else max(1, min(4, os.cpu_count() or 1))

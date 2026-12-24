@@ -780,9 +780,15 @@ def _is_external_macro_spelling(node: dict[str, Any], ctx: dict[str, Any]) -> bo
 
     @satisfies REQ-VG-013-02
     """
-    spelling = node.get("range", {}).get("begin", {}).get("spellingLoc")
-    raw_file = spelling.get("file") if isinstance(spelling, dict) else None
-    if not isinstance(raw_file, str) or not raw_file:
+    begin = node.get("range", {}).get("begin", {})
+    spelling = begin.get("spellingLoc")
+    expansion = begin.get("expansionLoc")
+    if not isinstance(spelling, dict):
+        return False
+    if isinstance(expansion, dict) and expansion.get("isMacroArgExpansion") is True:
+        return False
+    raw_file = spelling.get("file") if isinstance(spelling.get("file"), str) and spelling["file"] else str(ctx.get("last_spelling_file", ""))
+    if not raw_file:
         return False
     cand = pathlib.Path(raw_file)
     base = ctx.get("source_root", pathlib.Path("."))
@@ -795,6 +801,8 @@ def _evaluate_clang_misra_rule(node: dict[str, Any], ctx: dict[str, Any], in_ns_
 
     @satisfies REQ-VG-013-02
     """
+    if _is_external_macro_spelling(node, ctx):
+        return None
     kind = node.get("kind", "")
     if kind == "CXXConstructorDecl":
         params = [c for c in node.get("inner", ()) if c.get("kind") == "ParmVarDecl"]
@@ -850,6 +858,9 @@ def _build_clang_ast_options(cfg: dict[str, Any]) -> ClangAstOptions:
         workers=int(cfg.get("clang_workers", 0)),
         max_json_mb=int(cfg.get("clang_max_json_mb", 1024)),
         require_clang_ast=bool(cfg.get("require_clang_ast", True)),
+        ast_backend=str(cfg.get("clang_ast_backend", "auto")),
+        libclang_path=str(cfg.get("libclang_path", "")),
+        max_memory_mb=int(cfg.get("clang_max_memory_mb", 0)),
     )
 
 
@@ -1009,6 +1020,9 @@ def resolve_code_standards_config(config: VanguardConfig) -> dict[str, Any]:
         "clang_timeout_s": float(cfg.get("clang_timeout_s", 30.0)),
         "clang_workers": int(cfg.get("clang_workers", 0)),
         "clang_max_json_mb": int(cfg.get("clang_max_json_mb", 1024)),
+        "clang_ast_backend": str(cfg.get("clang_ast_backend", "auto")).strip().lower() or "auto",
+        "libclang_path": str(cfg.get("libclang_path", "")).strip(),
+        "clang_max_memory_mb": int(cfg.get("clang_max_memory_mb", 0)),
         "require_clang_ast": bool(cfg.get("require_clang_ast", True)),
         "fail_on_empty_inventory": bool(cfg.get("fail_on_empty_inventory", True)),
         "external_timeout_s": float(cfg.get("external_timeout_s", 60.0)),

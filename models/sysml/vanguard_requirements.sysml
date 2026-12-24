@@ -718,7 +718,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-013-08'> BoundedStreamingClangAst :> CodeStandardsEnforcement {
-        doc /* Vanguard shall stream filtered Clang JSON ASTs in parallel with bounded resources, header batching, and explicit failure reporting. */
+        doc /* Vanguard shall execute bounded parallel Clang AST analysis with header batching and explicit failure reporting. */
         @NormativeRef {
             'standard' = "MISRA C++:2023";
             volume = "1";
@@ -756,6 +756,83 @@ package VanguardRequirements {
             'standard' = "MISRA C++:2023";
             volume = "1";
             clause = "AST Safety Rules";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-13'> LibclangWorkerExecution :> CodeStandardsEnforcement {
+        doc /* Vanguard shall discover libclang and parse C++23 translation units in isolated memory-bounded worker processes. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Native Libclang Worker";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-14'> LibclangSourceProvenance :> CodeStandardsEnforcement {
+        doc /* Vanguard shall traverse native Clang cursors, prune non-project declarations, and attribute findings by spelling provenance. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "AST Source Provenance";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-15'> LibclangCoreMisraRules :> CodeStandardsEnforcement {
+        doc /* Vanguard shall evaluate core MISRA C++:2023 cast, constructor, global, switch, OOP, and constness rules on native cursors. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Native Core AST Rules";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-16'> LibclangTypeAndExprRules :> CodeStandardsEnforcement {
+        doc /* Vanguard shall evaluate auto, implicit conversion, logical precedence, and explicit conversion rules on native cursors. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Native Expression AST Rules";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-17'> LibclangSafetyMisraRules :> CodeStandardsEnforcement {
+        doc /* Vanguard shall evaluate initialiser, bitwise, float equality, noexcept, comma, sizeof, shadowing, and recursion rules on native cursors. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Native Safety AST Rules";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-18'> LibclangSubprocessDispatch :> CodeStandardsEnforcement {
+        doc /* Vanguard shall execute isolated libclang worker subprocesses and track JSON fallback spelling locations fail closed. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Libclang Subprocess Dispatch";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-19'> LibclangAbiBindings :> CodeStandardsEnforcement {
+        doc /* Vanguard shall define ctypes ABI structures and symbol binders for the native libclang interface. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Libclang ABI Bindings";
             normType = "shall";
             uri = "rules/CODING_STANDARDS.md";
         }

@@ -49,7 +49,10 @@ def _is_external_node(node: dict[str, Any], ctx: dict[str, Any]) -> bool:
     spelling = node.get("range", {}).get("begin", {}).get("spellingLoc")
     raw_file = spelling.get("file") if isinstance(spelling, dict) else None
     if not isinstance(raw_file, str) or not raw_file:
-        return False
+        if isinstance(spelling, dict):
+            raw_file = str(ctx.get("last_spelling_file", ""))
+        if not raw_file:
+            return False
     cand = pathlib.Path(raw_file)
     base = ctx.get("source_root", pathlib.Path("."))
     resolved = ctx.get("path_cache", {}).get(raw_file) or str((cand if cand.is_absolute() else base / cand).resolve())
@@ -242,7 +245,19 @@ def _check_noexcept_lifetime(node: dict[str, Any]) -> list[tuple[int, str, str]]
     return [(0, "MISRA-M23-034", f"Mark '{node.get('name', '?')}' noexcept.")] if is_bad else []
 
 
-def _check_shadowing_and_ambiguous_names(node: dict[str, Any]) -> list[tuple[int, str, str]]:
+def _node_line(node: dict[str, Any], raw_text: str) -> int:
+    """Resolve a Clang AST node line number from loc, range, or byte offset.
+
+    @satisfies REQ-VG-013-12
+    """
+    loc = node.get("loc", {})
+    line = loc.get("line") or node.get("range", {}).get("begin", {}).get("line", 0)
+    if not line and isinstance(loc.get("offset"), int) and raw_text:
+        line = raw_text.count("\n", 0, loc["offset"]) + 1
+    return int(line)
+
+
+def _check_shadowing_and_ambiguous_names(node: dict[str, Any], ctx: dict[str, Any]) -> list[tuple[int, str, str]]:
     """Detect ambiguous identifier names and local variable shadowing inside functions.
 
     @satisfies REQ-VG-013-12
@@ -253,11 +268,12 @@ def _check_shadowing_and_ambiguous_names(node: dict[str, Any]) -> list[tuple[int
     if node.get("kind") not in ("FunctionDecl", "CXXMethodDecl"):
         return hits
     params = {c.get("name") for c in node.get("inner", ()) if isinstance(c, dict) and c.get("kind") == "ParmVarDecl" and c.get("name")}
+    raw_text = ctx.get("raw_text", "")
     stack = [c for c in node.get("inner", ()) if isinstance(c, dict) and c.get("kind") == "CompoundStmt"]
     while stack:
         cur = stack.pop()
         if cur.get("kind") == "VarDecl" and cur.get("name") in params:
-            hits.append((cur.get("loc", {}).get("line", 0), "MISRA-M23-037", f"Local variable '{cur.get('name')}' shadows a parameter."))
+            hits.append((_node_line(cur, raw_text), "MISRA-M23-037", f"Local variable '{cur.get('name')}' shadows a parameter."))
         stack.extend(c for c in cur.get("inner", ()) if isinstance(c, dict))
     return hits
 
@@ -303,6 +319,6 @@ def evaluate_misra_extra_ast(
     hits.extend(_check_uninitialised_local(node, in_ns_scope))
     hits.extend(_check_signed_bitwise_and_float_eq(node, ctx))
     hits.extend(_check_noexcept_lifetime(node))
-    hits.extend(_check_shadowing_and_ambiguous_names(node))
+    hits.extend(_check_shadowing_and_ambiguous_names(node, ctx))
     hits.extend(_check_direct_recursion_and_sizeof(node, ctx))
     return hits
