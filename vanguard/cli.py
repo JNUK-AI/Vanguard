@@ -17,7 +17,7 @@ from .coverage_check import run_coverage_check
 from .dag_check import run_dag_check
 from .doxygen_check import run_doxygen_check
 from .format_check import run_format_check
-from .hooks import install_pre_commit_hook, load_hook_module
+from .hooks import HookRunContext, install_pre_commit_hook, load_hook_module, run_hook_gates
 from .project_init import InitOptions, format_init_summary, init_project
 from .proofs import check_smt_coverage, run_bmc_proofs, run_smt_proofs, run_tla_checks, verify_executed_proofs
 from .sanitisers_check import run_sanitisers_check
@@ -245,13 +245,109 @@ def _cmd_gtest_trace(config: VanguardConfig, args: argparse.Namespace) -> int:
     return 0
 
 
+def _resolve_required_build_dir(
+    config: VanguardConfig,
+    build_dir: pathlib.Path | None,
+    gate: str,
+) -> pathlib.Path:
+    """Return the build directory for a hook gate or fail closed if missing.
+
+    @satisfies REQ-VG-006-05
+    """
+    if build_dir is not None:
+        return build_dir
+    default_build = (config.source_root / "build").resolve()
+    if default_build.is_dir():
+        return default_build
+    raise RuntimeError(
+        f"Gate '{gate}' requires a build directory (pass build_dir or set build_dir in [hooks])"
+    )
+
+
+def _dispatch_hook_gate(gate: str, config: VanguardConfig, context: HookRunContext) -> int:
+    """Dispatch one manifest-declared Git hook gate using the resolved context.
+
+    @satisfies REQ-VG-006-05
+    """
+    if gate == "commit-report":
+        if context.hook_name == "commit-msg":
+            if context.commit_msg_file is None:
+                raise ValueError("Gate 'commit-report' in 'commit-msg' hook requires --commit-msg-file")
+            return run_commit_report_check(config, staged=True, commit_msg_file=context.commit_msg_file)
+        if context.hook_name == "pre-commit":
+            return run_commit_report_check(config, staged=True, commit_msg_file=context.commit_msg_file)
+        return run_commit_report_check(config, rev="HEAD")
+    if gate == "test-matrix":
+        run_test_matrix(config, context.build_dir)
+        return 0
+    if gate == "sysml-verify":
+        return _cmd_sysml_verify(
+            argparse.Namespace(
+                source_root=config.source_root,
+                build_dir=context.build_dir,
+                config=config.config_path,
+                doxygen_xml=None,
+            )
+        )
+    handlers = {
+        "format": lambda: run_format_check(config),
+        "ste100": lambda: run_ste100_check(config, context.build_dir),
+        "code-standards": lambda: run_code_standards_check(config, context.build_dir),
+        "dag": lambda: run_dag_check(config),
+        "doxygen": lambda: run_doxygen_check(config, _resolve_required_build_dir(config, context.build_dir, gate)),
+        "coverage": lambda: run_coverage_check(config, _resolve_required_build_dir(config, context.build_dir, gate)),
+        "sanitisers": lambda: run_sanitisers_check(config, _resolve_required_build_dir(config, context.build_dir, gate)),
+        "sanitizers": lambda: run_sanitisers_check(config, _resolve_required_build_dir(config, context.build_dir, gate)),  # uk-compat
+    }
+    handler = handlers.get(gate)
+    if handler is None:
+        raise ValueError(f"Unsupported hook gate: '{gate}'")
+    return handler()
+
+
+def _cmd_hook_run(args: argparse.Namespace) -> int:
+    """Load vanguard.toml and run the declared gates for a Git hook.
+
+    @satisfies REQ-VG-006-05
+    """
+    try:
+        config = load_config(args.source_root, args.config)
+        context = HookRunContext(
+            hook_name=args.hook_name,
+            build_dir=args.build_dir,
+            commit_msg_file=args.commit_msg_file,
+        )
+        return run_hook_gates(config, context, _dispatch_hook_gate)
+    except (RuntimeError, ValueError, OSError) as exc:
+        print(f"hook-run FAILED: {exc}", file=sys.stderr)
+        return 1
+
+
+def _register_hook_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Register install-hooks and hook-run subcommand parsers.
+
+    @satisfies REQ-VG-006-05
+    """
+    p_hook = sub.add_parser("install-hooks", help="Install Git pre-commit, commit-msg, and pre-push hook templates")
+    p_hook.add_argument("source_root", type=pathlib.Path)
+
+    p_run = sub.add_parser("hook-run", help="Execute manifest-configured gates for a Git hook")
+    p_run.add_argument(
+        "hook_name",
+        choices=("pre-commit", "commit-msg", "pre-push", "pre_commit", "commit_msg", "pre_push"),
+    )
+    p_run.add_argument("source_root", type=pathlib.Path, nargs="?", default=pathlib.Path("."))
+    p_run.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
+    p_run.add_argument("--config", type=pathlib.Path, default=None)
+    p_run.add_argument("--commit-msg-file", type=pathlib.Path, default=None)
+
+
 def _register_report_and_init_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     """Register commit-report, code-standards, and init-project subcommand parsers.
 
     @satisfies REQ-VG-006-01
     """
-    p_hook = sub.add_parser("install-hooks", help="Install Git pre-commit and commit-msg hook templates")
-    p_hook.add_argument("source_root", type=pathlib.Path)
+    _register_hook_parsers(sub)
 
     p_report = sub.add_parser("commit-report", help="Classify commits and validate scientific engineering reports")
     p_report.add_argument("source_root", type=pathlib.Path)
@@ -279,7 +375,7 @@ def _register_report_and_init_parsers(sub: argparse._SubParsersAction[argparse.A
     p_init.add_argument("--name", default=None, help="Human-readable project name")
     p_init.add_argument("--profile", choices=("cpp23", "python"), default="cpp23", help="Starter project profile")
     p_init.add_argument("--vanguard-rel", default="tools/vanguard", help="Relative path to Vanguard submodule")
-    p_init.add_argument("--install-hooks", action="store_true", help="Install Git pre-commit and commit-msg hooks")
+    p_init.add_argument("--install-hooks", action="store_true", help="Install Git pre-commit, commit-msg, and pre-push hooks")
     p_init.add_argument("--force", action="store_true", help="Overwrite existing scaffold files")
 
 
@@ -348,6 +444,7 @@ def main(argv: list[str] | None = None) -> int:
     direct_handlers = {
         "sysml-verify": _cmd_sysml_verify,
         "install-hooks": lambda a: install_pre_commit_hook(a.source_root),
+        "hook-run": _cmd_hook_run,
         "commit-report": _cmd_commit_report,
         "code-standards": _cmd_code_standards,
         "init-project": _cmd_init_project,

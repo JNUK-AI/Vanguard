@@ -388,9 +388,10 @@ class CodeStandardsTests(unittest.TestCase):
             )
             self.assertEqual(vanguard_main(["code-standards", str(target)]), 0)
             self.assertEqual(run_ste100_check(load_config(target)), 0)
-            for hook in ("pre-commit", "commit-msg"):
+            for hook in ("pre-commit", "commit-msg", "pre-push"):
                 hp = target / ".git" / "hooks" / hook
                 self.assertTrue(hp.is_file() and bool(hp.stat().st_mode & stat.S_IXUSR))
+            self.assertEqual(vanguard_main(["hook-run", "pre-commit", str(target)]), 0)
             env_proc = subprocess.run(
                 [sys.executable, "-m", "unittest", "discover", "-s", "tests"],
                 cwd=target,

@@ -63,7 +63,7 @@ package VanguardArchitecture {
     }
 
     part def HookManager {
-        doc /* Loads optional project-local Python hooks and installs Git pre-commit hooks. */
+        doc /* Loads optional project-local Python hooks, resolves manifest hook policies, and installs Git hook templates. */
         port reportOut : VerificationReportPort;
     }
 

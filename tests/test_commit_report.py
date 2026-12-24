@@ -385,9 +385,9 @@ class CommitReportTests(unittest.TestCase):
             self._git(root, "config", "user.email", "test@example.com")
             self._git(root, "config", "user.name", "Test Author")
 
-            # Install hooks installs both pre-commit and commit-msg with +x mode.
+            # Install hooks installs pre-commit, commit-msg, and pre-push with +x mode.
             self.assertEqual(install_pre_commit_hook(root), 0)
-            for hook_name in ("pre-commit", "commit-msg"):
+            for hook_name in ("pre-commit", "commit-msg", "pre-push"):
                 hook_path = root / ".git" / "hooks" / hook_name
                 self.assertTrue(hook_path.is_file())
                 self.assertTrue(hook_path.stat().st_mode & stat.S_IXUSR)
@@ -405,6 +405,10 @@ class CommitReportTests(unittest.TestCase):
                 vanguard_main(["commit-report", str(root), "--staged", "--commit-msg-file", str(msg_file)]),
                 1,
             )
+            self.assertEqual(
+                vanguard_main(["hook-run", "commit-msg", str(root), "--commit-msg-file", str(msg_file)]),
+                1,
+            )
 
             # Valid Report-Exempt trailer passes staged check.
             msg_exempt = root / "COMMIT_MSG_EXEMPT"
@@ -414,6 +418,10 @@ class CommitReportTests(unittest.TestCase):
             )
             self.assertEqual(
                 vanguard_main(["commit-report", str(root), "--staged", "--commit-msg-file", str(msg_exempt)]),
+                0,
+            )
+            self.assertEqual(
+                vanguard_main(["hook-run", "commit-msg", str(root), "--commit-msg-file", str(msg_exempt)]),
                 0,
             )
 
@@ -454,6 +462,10 @@ class CommitReportTests(unittest.TestCase):
                     "--json-out",
                     str(json_out),
                 ]),
+                0,
+            )
+            self.assertEqual(
+                vanguard_main(["hook-run", "commit-msg", str(root), "--commit-msg-file", str(msg_file)]),
                 0,
             )
             verdict = json.loads(json_out.read_text(encoding="utf-8"))

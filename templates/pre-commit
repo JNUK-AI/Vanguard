@@ -1,16 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
-
-if [[ -f "tools/vanguard/vanguard.py" ]]; then
-    VANGUARD_CLI="tools/vanguard/vanguard.py"
-else
-    VANGUARD_CLI="vanguard.py"
-fi
-
-python3 "$VANGUARD_CLI" format "$REPO_ROOT"
-python3 "$VANGUARD_CLI" ste100 "$REPO_ROOT"
-python3 "$VANGUARD_CLI" code-standards "$REPO_ROOT"
-python3 "$VANGUARD_CLI" sysml-verify "$REPO_ROOT"
+VANGUARD_CLI="vanguard.py"
+[[ -f "tools/vanguard/vanguard.py" ]] && VANGUARD_CLI="tools/vanguard/vanguard.py"
+exec python3 "$VANGUARD_CLI" hook-run pre-commit "$REPO_ROOT"

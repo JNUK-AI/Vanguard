@@ -4,7 +4,7 @@ Vanguard is a config-driven formal verification and quality-gate suite for `SysM
 
 ## Design Goals
 
-- **Config-Driven:** Projects configure roots, strictness flags, proof directories, test profiles, and style rules in `vanguard.toml`.
+- **Config-Driven:** Projects configure roots, strictness flags, proof directories, test profiles, Git hook gates, and style rules in `vanguard.toml`.
 - **Fail-Closed:** Every verification error aborts the pipeline with a non-zero exit code. No partial failure transitions to `PASS`.
 - **Self-Hosting:** Vanguard checks its `SysML` models, traceability, AST symbols, `Z3` proofs, `TLA+` model, eleven test disciplines, British English, and SI units.
 - **Portable Tooling:** `verification/toolchain.lock` resolves pinned binaries and digests relative to `${VANGUARD_TOOLS_DIR}` (default `.cache/verify-tools`).
@@ -34,7 +34,7 @@ Any stage failure transitions immediately to `FAIL` and returns exit status `1`.
 
 | Layer | Files | Responsibility |
 | :--- | :--- | :--- |
-| Entry & Config | `vanguard.py`, `vanguard/__init__.py`, `vanguard/cli.py`, `vanguard/config.py`, `vanguard/hooks.py` | CLI dispatch, `vanguard.toml` loading, optional project hooks, `pre-commit` installer. |
+| Entry & Config | `vanguard.py`, `vanguard/__init__.py`, `vanguard/cli.py`, `vanguard/config.py`, `vanguard/hooks.py` | CLI dispatch, `vanguard.toml` loading, optional project hooks, manifest-driven Git hook dispatch, and hook installation. |
 | Formal Gates | `vanguard/toolchain.py`, `vanguard/sysml.py`, `vanguard/traceability.py`, `vanguard/abi.py`, `vanguard/proofs.py` | Tool pinning, comment-safe `SysML` v2 checks, traceability/orphan audits, ABI equivalence, bounded proof runners (`RLIMIT_AS`, `-Xmx`, `--memlimit`, timeouts). |
 | Testing Matrix | `vanguard/test_matrix.py` | Eleven-discipline taxonomy, domain profiles, waivers, resource budgets, 10 stdlib drivers, executed-test closure. |
 | Quality Gates | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/ste100_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py`, `vanguard/dag_check.py`, `vanguard/commit_report.py`, `vanguard/code_standards.py` | WebKit formatting, Doxygen AST coverage, `ASD-STE100`, British English, SI units, `gcov`, `ASan`/`UBSan`/`libFuzzer`, module `DAG` isolation, commit reports, Clean Code, and MISRA C++:2023. |

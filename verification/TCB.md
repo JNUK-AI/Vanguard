@@ -17,7 +17,7 @@ Vanguard trusts these external components during verification runs:
 These repository files form the thin I/O and bootstrap boundary:
 
 - TCB_FILE: `vanguard/__init__.py` — Empty package marker with no runtime logic.
-- TCB_FILE: `vanguard/hooks.py` — Dynamic project hook loader and `pre-commit` installer.
+- TCB_FILE: `vanguard/hooks.py` — Dynamic project hook loader, Git hook policy runner, and hook installer.
 - TCB_FILE: `vanguard.py` — Thin `CLI` launcher that invokes `vanguard.cli.main`.
 - TCB_FILE: `scripts/provision_tools.py` — Tool provisioning script that writes `verification/toolchain.lock`.
 

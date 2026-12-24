@@ -388,6 +388,29 @@ class SelfVerificationMutationTests(unittest.TestCase):
             # Missing toolchain.lock causes sysml-verify CLI to return exit code 1.
             self.assertEqual(vanguard_main(["sysml-verify", str(root)]), 1)
 
+    def test_hook_run_cli_fail_closed_cases(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            # Missing vanguard.toml fails closed.
+            self.assertEqual(vanguard_main(["hook-run", "pre-commit", str(root)]), 1)
+
+            # Unknown gate name fails closed.
+            (root / "vanguard.toml").write_text('[hooks.pre_commit]\ngates = ["unknown-gate"]\n', encoding="utf-8")
+            self.assertEqual(vanguard_main(["hook-run", "pre-commit", str(root)]), 1)
+
+            # commit-report in commit-msg hook requires --commit-msg-file.
+            (root / "vanguard.toml").write_text('[hooks.commit_msg]\ngates = ["commit-report"]\n', encoding="utf-8")
+            self.assertEqual(vanguard_main(["hook-run", "commit-msg", str(root)]), 1)
+
+            # Build-dependent gates fail closed when no build directory exists.
+            for gate in ("doxygen", "coverage", "sanitisers"):
+                with self.subTest(gate=gate):
+                    (root / "vanguard.toml").write_text(
+                        f'[hooks.pre_commit]\ngates = ["{gate}"]\n',
+                        encoding="utf-8",
+                    )
+                    self.assertEqual(vanguard_main(["hook-run", "pre-commit", str(root)]), 1)
+
     def test_sanitisers_require_all_glob_rejects_omitted_test(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)

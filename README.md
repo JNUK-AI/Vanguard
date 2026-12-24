@@ -69,7 +69,8 @@ Invoke directly with `python3 tools/vanguard/vanguard.py <subcommand> <source_ro
 - `commit-report`: Classify commits and validate or scaffold scientific Markdown engineering reports with Executive Summaries, diagrams, SVG charts, and LaTeX mathematics.
 - `code-standards`: Enforce Clean Code metrics and MISRA C++:2023 static rules with audited C++23 feature exemptions.
 - `init-project`: Bootstrap new C++23 and Python repositories with uniform Vanguard standards, models, configs, and Git hooks.
-- `install-hooks`: Install the Git `pre-commit` and `commit-msg` hook templates.
+- `hook-run`: Execute manifest-configured quality gates for `pre-commit`, `commit-msg`, or `pre-push` Git hooks.
+- `install-hooks`: Install the Git `pre-commit`, `commit-msg`, and `pre-push` hook templates.
 
 ## Resource Limits and Memory Safety
 
@@ -131,6 +132,26 @@ python3 vanguard.py commit-report . --init --staged --slug my-change
 python3 vanguard.py commit-report . --staged --commit-msg-file .git/COMMIT_EDITMSG
 python3 vanguard.py commit-report . --rev HEAD
 ```
+
+## Git Hook Configuration
+
+Declare commit-time and push-time quality gates under `[hooks]` in `vanguard.toml`.
+The installed Git hook templates dispatch `vanguard.py hook-run <hook-name>` and load these lists directly.
+
+```toml
+[hooks.pre_commit]
+gates = ["format", "ste100", "code-standards"]
+
+[hooks.commit_msg]
+gates = ["commit-report"]
+
+[hooks.pre_push]
+gates = ["sysml-verify"]
+build_dir = "build"
+```
+
+Set `build_dir` in a hook table or `[hooks]` when a hook executes build-dependent gates.
+Run a hook policy manually with `python3 vanguard.py hook-run pre-commit`.
 
 ## Self-Hosting Verification
 

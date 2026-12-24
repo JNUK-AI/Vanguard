@@ -57,6 +57,15 @@ require_commit_date_match = true
 require_executive_summary_first = true
 min_visual_aides = 2
 require_math_expressions = true
+
+[hooks.pre_commit]
+gates = ["format", "ste100", "code-standards", "dag"]
+
+[hooks.commit_msg]
+gates = ["commit-report"]
+
+[hooks.pre_push]
+gates = ["sysml-verify"]
 """
 
 _CPP23_CMAKE_TMPL = """cmake_minimum_required(VERSION 3.24)
@@ -189,6 +198,15 @@ require_commit_date_match = true
 require_executive_summary_first = true
 min_visual_aides = 2
 require_math_expressions = true
+
+[hooks.pre_commit]
+gates = ["ste100", "code-standards"]
+
+[hooks.commit_msg]
+gates = ["commit-report"]
+
+[hooks.pre_push]
+gates = ["sysml-verify"]
 
 # Invoke gates via: python3 {vanguard_rel}/vanguard.py code-standards .
 """

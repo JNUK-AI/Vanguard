@@ -21,11 +21,11 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-003` | `REQ-VG-003-01`..`REQ-VG-003-05` | `vanguard/traceability.py` | `verified` |
 | `REQ-VG-004` | standalone leaf | `vanguard/abi.py` | `verified` |
 | `REQ-VG-005` | `REQ-VG-005-01`..`REQ-VG-005-03` | `vanguard/proofs.py`, `verification/check_obligation.py` | `verified` |
-| `REQ-VG-006` | `REQ-VG-006-01`..`REQ-VG-006-04` | `vanguard/cli.py`, `vanguard.py`, `vanguard/config.py` | `verified` |
+| `REQ-VG-006` | `REQ-VG-006-01`..`REQ-VG-006-05` | `vanguard/cli.py`, `vanguard.py`, `vanguard/config.py` | `verified` |
 | `REQ-VG-007` | standalone leaf | `vanguard/dag_check.py` | `verified` |
 | `REQ-VG-008` | `REQ-VG-008-01`..`REQ-VG-008-05` | `vanguard/ste100_check.py` | `audited_tcb` |
 | `REQ-VG-009` | `REQ-VG-009-01`..`REQ-VG-009-04` | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py` | `audited_tcb` |
-| `REQ-VG-010` | `REQ-VG-010-01`, `REQ-VG-010-02` | `vanguard/hooks.py`, `vanguard/__init__.py` | `audited_tcb` |
+| `REQ-VG-010` | `REQ-VG-010-01`..`REQ-VG-010-03` | `vanguard/hooks.py`, `vanguard/__init__.py` | `audited_tcb` |
 | `REQ-VG-011` | `REQ-VG-011-01`..`REQ-VG-011-04` | `vanguard/test_matrix.py` | `verified` |
 | `REQ-VG-012` | `REQ-VG-012-01`..`REQ-VG-012-05` | `vanguard/commit_report.py` | `verified` |
 | `REQ-VG-013` | `REQ-VG-013-01`..`REQ-VG-013-09` | `vanguard/code_standards.py`, `vanguard/cpp_parser.py`, `vanguard/clang_ast.py` | `verified` |

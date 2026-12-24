@@ -17,6 +17,13 @@ if str(ROOT) not in sys.path:
 from vanguard.abi import compare_maps, parse_cpp_enum, parse_sysml_int_part, verify_abi_refinement
 from vanguard.config import load_config
 from vanguard.dag_check import check_library_isolation, load_allowed_edges
+from vanguard.hooks import (
+    DEFAULT_HOOK_GATES,
+    HookRunContext,
+    normalise_hook_name,
+    resolve_hook_policy,
+    run_hook_gates,
+)
 from vanguard.proofs import _make_rlimit_as_preexec, run_bmc_proofs, run_smt_proofs, run_tla_checks
 from vanguard.ste100_check import run_ste100_check
 from vanguard.sysml import _check_syster_json_output, check_docs_and_wired_defs, check_strict_hygiene, has_direct_doc
@@ -400,6 +407,90 @@ class VanguardTests(unittest.TestCase):
             ):
                 with self.assertRaisesRegex(RuntimeError, r"timed out after 30\.0 s"):
                     run_smt_proofs(cfg, tools)
+
+
+class HookPolicyTests(unittest.TestCase):
+    def test_normalise_hook_name_and_reject_unknown(self) -> None:
+        self.assertEqual(normalise_hook_name("pre_commit"), "pre-commit")
+        self.assertEqual(normalise_hook_name("commit-msg"), "commit-msg")
+        self.assertEqual(normalise_hook_name(" pre_push "), "pre-push")
+        with self.assertRaisesRegex(ValueError, "Unsupported Git hook"):
+            normalise_hook_name("post-merge")
+
+    def test_resolve_hook_policy_defaults_and_custom_tables(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text('[project]\nname = "demo"\n', encoding="utf-8")
+            cfg = load_config(root)
+            for name, expected in DEFAULT_HOOK_GATES.items():
+                gates, build_dir = resolve_hook_policy(cfg, name)
+                self.assertEqual(gates, list(expected))
+                self.assertIsNone(build_dir)
+
+            (root / "vanguard.toml").write_text(
+                '[hooks]\nmodule = "custom_hook.py"\nbuild_dir = "out"\n'
+                '[hooks.pre_commit]\ngates = ["format", "ste100"]\n'
+                '[hooks.pre-push]\ngates = ["sysml-verify", "test-matrix"]\nbuild_dir = "build-ci"\n',
+                encoding="utf-8",
+            )
+            cfg = load_config(root)
+            self.assertEqual(resolve_hook_policy(cfg, "pre-commit"), (["format", "ste100"], (root / "out").resolve()))
+            self.assertEqual(
+                resolve_hook_policy(cfg, "pre-push"),
+                (["sysml-verify", "test-matrix"], (root / "build-ci").resolve()),
+            )
+            self.assertEqual(resolve_hook_policy(cfg, "commit-msg"), (["commit-report"], (root / "out").resolve()))
+
+    def test_resolve_hook_policy_rejects_invalid_configs(self) -> None:
+        bad_manifests = [
+            ('[hooks.pre_commit]\ngates = ["a"]\n[hooks.pre-commit]\ngates = ["b"]\n', "Conflicting hook tables"),
+            ('[hooks]\npre_commit = "bad"\n', "must be a TOML table"),
+            ('[hooks.pre_commit]\ngates = "ste100"\n', "must be a list"),
+            ('[hooks.pre_commit]\ngates = [""]\n', "non-empty strings"),
+            ('[hooks.pre_commit]\ngates = ["nonexistent"]\n', "Unknown gate"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            for content, pattern in bad_manifests:
+                with self.subTest(pattern=pattern):
+                    (root / "vanguard.toml").write_text(content, encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, pattern):
+                        resolve_hook_policy(load_config(root), "pre-commit")
+
+    def test_run_hook_gates_order_skip_and_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text('[hooks.pre_commit]\ngates = []\n', encoding="utf-8")
+            seen: list[str] = []
+            rc_skip = run_hook_gates(
+                load_config(root),
+                HookRunContext(hook_name="pre-commit"),
+                lambda gate, _cfg, _ctx: seen.append(gate) or 0,
+            )
+            self.assertEqual(rc_skip, 0)
+            self.assertEqual(seen, [])
+
+            (root / "vanguard.toml").write_text(
+                '[hooks.pre_commit]\ngates = ["format", "ste100", "code-standards"]\n',
+                encoding="utf-8",
+            )
+            seen.clear()
+            rc_ok = run_hook_gates(
+                load_config(root),
+                HookRunContext(hook_name="pre-commit"),
+                lambda gate, _cfg, _ctx: seen.append(gate) or 0,
+            )
+            self.assertEqual(rc_ok, 0)
+            self.assertEqual(seen, ["format", "ste100", "code-standards"])
+
+            seen.clear()
+            rc_fail = run_hook_gates(
+                load_config(root),
+                HookRunContext(hook_name="pre-commit"),
+                lambda gate, _cfg, _ctx: seen.append(gate) or (2 if gate == "ste100" else 0),
+            )
+            self.assertEqual(rc_fail, 2)
+            self.assertEqual(seen, ["format", "ste100"])
 
 
 if __name__ == "__main__":

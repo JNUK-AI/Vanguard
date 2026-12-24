@@ -255,6 +255,17 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-006-05'> HookRunCliDispatch :> FailClosedCliAndConfig {
+        doc /* Vanguard shall dispatch manifest-configured Git hook gates fail closed through the hook-run subcommand. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Hook CLI Dispatch";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-007'> ModuleDagAndIsolation {
         doc /* Vanguard shall enforce allowed module include edges and reusable library header isolation. */
         @NormativeRef {
@@ -399,7 +410,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-010-01'> DynamicHookLoaderTcb :> HookAndEntryPointTcb {
-        doc /* Vanguard shall load optional project hooks and install pre-commit templates inside the TCB. */
+        doc /* Vanguard shall load optional project hooks and install Git hook templates inside the TCB. */
         @NormativeRef {
             'standard' = "DO-330";
             volume = "1";
@@ -417,6 +428,17 @@ package VanguardRequirements {
             clause = "Package Marker";
             normType = "shall";
             uri = "verification/TCB.md";
+        }
+    }
+
+    requirement def <'REQ-VG-010-03'> ConfigDrivenHookPolicy :> HookAndEntryPointTcb {
+        doc /* Vanguard shall resolve and validate manifest-declared Git hook gate lists fail closed. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Hook Policy Resolution";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
         }
     }
 

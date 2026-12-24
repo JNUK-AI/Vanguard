@@ -1,7 +1,9 @@
-"""Project-local Python hook loader and Git pre-commit hook installer."""
+"""Project-local Python hook loader, Git hook policy resolver, and hook installer."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 import importlib.util
 import pathlib
 import shutil
@@ -10,6 +12,134 @@ import sys
 from types import ModuleType
 
 from .config import VANGUARD_ROOT, VanguardConfig
+
+SUPPORTED_GIT_HOOKS: tuple[str, ...] = ("pre-commit", "commit-msg", "pre-push")
+
+DEFAULT_HOOK_GATES: dict[str, tuple[str, ...]] = {
+    "pre-commit": ("format", "ste100", "code-standards"),
+    "commit-msg": ("commit-report",),
+    "pre-push": ("sysml-verify",),
+}
+
+ALLOWED_HOOK_GATES: frozenset[str] = frozenset({
+    "format",
+    "doxygen",
+    "ste100",
+    "coverage",
+    "sanitisers",
+    "sanitizers",  # uk-compat
+    "dag",
+    "test-matrix",
+    "commit-report",
+    "code-standards",
+    "sysml-verify",
+})
+
+
+@dataclass(frozen=True)
+class HookRunContext:
+    """Runtime inputs passed to Git hook gate dispatchers.
+
+    @satisfies REQ-VG-010-03
+    """
+
+    hook_name: str
+    build_dir: pathlib.Path | None = None
+    commit_msg_file: pathlib.Path | None = None
+
+
+def normalise_hook_name(hook_name: str) -> str:
+    """Normalise a Git hook name to canonical hyphenated form and validate support.
+
+    @satisfies REQ-VG-010-03
+    """
+    canonical = hook_name.strip().replace("_", "-")
+    if canonical not in SUPPORTED_GIT_HOOKS:
+        allowed = ", ".join(SUPPORTED_GIT_HOOKS)
+        raise ValueError(f"Unsupported Git hook '{hook_name}' (expected one of: {allowed})")
+    return canonical
+
+
+def _validate_hook_gates(raw_gates: object, table_label: str) -> list[str]:
+    """Validate that a configured hook gate list contains only supported gate names.
+
+    @satisfies REQ-VG-010-03
+    """
+    if not isinstance(raw_gates, list):
+        raise ValueError(f"{table_label}.gates must be a list of gate name strings")
+    gates: list[str] = []
+    for entry in raw_gates:
+        if not isinstance(entry, str) or not entry.strip():
+            raise ValueError(f"{table_label}.gates entries must be non-empty strings")
+        gate = entry.strip()
+        if gate not in ALLOWED_HOOK_GATES:
+            raise ValueError(f"Unknown gate '{gate}' in {table_label}.gates")
+        gates.append(gate)
+    return gates
+
+
+def resolve_hook_policy(config: VanguardConfig, hook_name: str) -> tuple[list[str], pathlib.Path | None]:
+    """Resolve declared gates and optional build directory for a Git hook from vanguard.toml.
+
+    @satisfies REQ-VG-010-03
+    """
+    canonical = normalise_hook_name(hook_name)
+    underscore_key = canonical.replace("-", "_")
+    hyphen_key = canonical
+    has_underscore = underscore_key in config.hooks
+    has_hyphen = hyphen_key != underscore_key and hyphen_key in config.hooks
+    if has_underscore and has_hyphen:
+        raise ValueError(
+            f"Conflicting hook tables '[hooks.{underscore_key}]' and '[hooks.{hyphen_key}]' in vanguard.toml"
+        )
+    section = config.hooks.get(underscore_key, config.hooks.get(hyphen_key))
+    if section is None:
+        gates = list(DEFAULT_HOOK_GATES[canonical])
+        raw_build = config.hooks.get("build_dir")
+    else:
+        if not isinstance(section, dict):
+            raise ValueError(f"[hooks.{underscore_key}] must be a TOML table")
+        if "gates" in section:
+            gates = _validate_hook_gates(section["gates"], f"[hooks.{underscore_key}]")
+        else:
+            gates = list(DEFAULT_HOOK_GATES[canonical])
+        raw_build = section.get("build_dir", config.hooks.get("build_dir"))
+    resolved_build = (
+        (config.source_root / str(raw_build)).resolve()
+        if isinstance(raw_build, str) and raw_build.strip()
+        else None
+    )
+    return gates, resolved_build
+
+
+def run_hook_gates(
+    config: VanguardConfig,
+    context: HookRunContext,
+    gate_runner: Callable[[str, VanguardConfig, HookRunContext], int],
+) -> int:
+    """Execute a Git hook's configured gates in sequence with fail-closed semantics.
+
+    @satisfies REQ-VG-010-03
+    """
+    canonical = normalise_hook_name(context.hook_name)
+    gates, configured_build = resolve_hook_policy(config, canonical)
+    effective_build = context.build_dir.resolve() if context.build_dir is not None else configured_build
+    effective_ctx = HookRunContext(
+        hook_name=canonical,
+        build_dir=effective_build,
+        commit_msg_file=context.commit_msg_file,
+    )
+    if not gates:
+        print(f"[SKIP] Hook '{canonical}' configured with no gates.")
+        return 0
+    for gate in gates:
+        print(f"[HOOK {canonical}] Running gate: {gate}")
+        rc = gate_runner(gate, config, effective_ctx)
+        if rc != 0:
+            print(f"[FAIL] Hook '{canonical}' aborted: gate '{gate}' exited with code {rc}.", file=sys.stderr)
+            return rc
+    print(f"[PASS] Hook '{canonical}' passed ({len(gates)} gate(s): {', '.join(gates)}).")
+    return 0
 
 
 def load_hook_module(config: VanguardConfig) -> ModuleType | None:
@@ -52,11 +182,11 @@ def _install_hook_template(source_root: pathlib.Path, template_name: str) -> int
 
 
 def install_pre_commit_hook(source_root: pathlib.Path) -> int:
-    """Copy Vanguard's pre-commit and commit-msg hook templates into .git/hooks/.
+    """Copy Vanguard's pre-commit, commit-msg, and pre-push hook templates into .git/hooks/.
 
     @satisfies REQ-VG-010-01
     """
-    for template_name in ("pre-commit", "commit-msg"):
+    for template_name in SUPPORTED_GIT_HOOKS:
         rc = _install_hook_template(source_root, template_name)
         if rc != 0:
             return rc

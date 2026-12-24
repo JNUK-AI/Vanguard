@@ -410,6 +410,24 @@ package VanguardVerification {
         }
     }
 
+    verification def VerifyHookRunCliDispatch {
+        doc /* Traces manifest-driven hook-run CLI dispatch to TLA+ and system tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-006-05";
+            parentRequirementId = "REQ-VG-006";
+            subsystem = "Core";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/cli.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "verification/tla/VanguardGatePipeline.tla";
+            runtimeTest = "tests/test_system_workflow.py";
+            testCategories = "unit, integration, system, usability";
+            testTargets = "unit_core, integration_pipeline, system_e2e, usability_cli";
+        }
+    }
+
     verification def VerifyModuleDagAndIsolation {
         doc /* Traces module include DAG and library isolation checks to SMT and unit tests. */
         @VerificationTrace {
@@ -641,7 +659,7 @@ package VanguardVerification {
     }
 
     verification def AuditDynamicHookLoaderTcb {
-        doc /* Audits optional project hook loading and pre-commit installation. */
+        doc /* Audits optional project hook loading and Git hook template installation. */
         @VerificationTrace {
             requirementId = "REQ-VG-010-01";
             parentRequirementId = "REQ-VG-010";
@@ -673,6 +691,24 @@ package VanguardVerification {
             runtimeTest = "tests/test_self_verification.py";
             testCategories = "smoke";
             testTargets = "smoke_cli";
+        }
+    }
+
+    verification def AuditConfigDrivenHookPolicy {
+        doc /* Audits manifest-declared Git hook policy resolution and sequential gate execution. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-010-03";
+            parentRequirementId = "REQ-VG-010";
+            subsystem = "TCB";
+            status = "audited_tcb";
+            targetPhase = "Phase 1";
+            component = "vanguard/hooks.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_vanguard.py";
+            testCategories = "unit, security, resilience";
+            testTargets = "unit_core, security_static, resilience_faults";
         }
     }
 
