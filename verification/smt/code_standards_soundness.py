@@ -25,7 +25,7 @@ def main() -> int:
     )
     clean_pass = z3.Or(within_clean_caps, clean_suppressed)
 
-    # MISRA C++:2023, header coverage, and C++23 exemption inputs.
+    # MISRA C++:2023, header coverage, inventory completeness, and C++23 exemption inputs.
     misra_violation = z3.Bool("misra_violation")
     header_violation = z3.Bool("header_violation")
     header_included = z3.Bool("header_included")
@@ -34,7 +34,12 @@ def main() -> int:
     feature_registered = z3.Bool("feature_registered")
     rationale_ok = z3.Bool("rationale_ok")
     external_ok = z3.Bool("external_ok")
+    inventory_non_empty = z3.Bool("inventory_non_empty")
+    clang_available = z3.Bool("clang_available")
+    ast_timeout_free = z3.Bool("ast_timeout_free")
+    ast_parse_ok = z3.Bool("ast_parse_ok")
 
+    ast_complete = z3.And(clang_available, ast_timeout_free, ast_parse_ok)
     header_covered = z3.Or(header_included, header_standalone_checked)
     exemption_invalid = z3.And(has_exemption, z3.Not(z3.And(feature_registered, rationale_ok)))
     exemption_valid = z3.And(has_exemption, feature_registered, rationale_ok)
@@ -45,7 +50,7 @@ def main() -> int:
         external_ok,
     )
 
-    gate_pass = z3.And(clean_pass, misra_pass)
+    gate_pass = z3.And(clean_pass, misra_pass, inventory_non_empty, ast_complete)
 
     # 1. Soundness: unexempted MISRA violation cannot pass.
     s1 = z3.Solver()
@@ -72,6 +77,24 @@ def main() -> int:
     s4.add(bounds, z3.Not(clean_suppressed), fn_complexity > 12, gate_pass)
     assert s4.check() == z3.unsat, "Soundness failed: excessive complexity passed without suppression"
 
+    # 4b. Soundness: empty configured inventory cannot pass.
+    s4b = z3.Solver()
+    s4b.add(bounds, z3.Not(inventory_non_empty), gate_pass)
+    assert s4b.check() == z3.unsat, "Soundness failed: empty configured inventory passed"
+
+    # 4c. Soundness: missing Clang, AST timeout, or AST parse error cannot pass.
+    s4c = z3.Solver()
+    s4c.add(bounds, z3.Not(clang_available), gate_pass)
+    assert s4c.check() == z3.unsat, "Soundness failed: missing Clang binary passed"
+
+    s4d = z3.Solver()
+    s4d.add(bounds, z3.Not(ast_timeout_free), gate_pass)
+    assert s4d.check() == z3.unsat, "Soundness failed: AST timeout passed"
+
+    s4e = z3.Solver()
+    s4e.add(bounds, z3.Not(ast_parse_ok), gate_pass)
+    assert s4e.check() == z3.unsat, "Soundness failed: AST parse failure passed"
+
     # 5. Non-vacuity: clean compliant C++23 function passes.
     sat_clean = z3.Solver()
     sat_clean.add(
@@ -85,6 +108,10 @@ def main() -> int:
         z3.Not(header_violation),
         z3.Not(has_exemption),
         external_ok,
+        inventory_non_empty,
+        clang_available,
+        ast_timeout_free,
+        ast_parse_ok,
         gate_pass,
     )
     assert sat_clean.check() == z3.sat, "Vacuity check failed: clean C++23 model unsatisfiable"
@@ -101,6 +128,10 @@ def main() -> int:
         feature_registered,
         rationale_ok,
         external_ok,
+        inventory_non_empty,
+        clang_available,
+        ast_timeout_free,
+        ast_parse_ok,
         gate_pass,
     )
     assert sat_exempt.check() == z3.sat, "Vacuity check failed: valid C++23 exemption unsatisfiable"
@@ -141,6 +172,22 @@ def main() -> int:
         relaxed_headers,
     )
     assert mut_hdr.check() == z3.sat, "Mutation check failed: omitted standalone header admitted no defect"
+
+    # 9. Mutant check: dropping ast_complete and inventory_non_empty admits incomplete/empty runs.
+    relaxed_completeness = z3.And(clean_pass, misra_pass)
+    mut_comp = z3.Solver()
+    mut_comp.add(
+        bounds,
+        within_clean_caps,
+        z3.Not(misra_violation),
+        z3.Not(header_violation),
+        z3.Not(has_exemption),
+        external_ok,
+        z3.Not(inventory_non_empty),
+        z3.Not(ast_timeout_free),
+        relaxed_completeness,
+    )
+    assert mut_comp.check() == z3.sat, "Mutation check failed: relaxed completeness guard admitted no defect"
 
     print("PASS: code_standards_soundness (unsat soundness, sat models, sat mutant)")
     return 0

@@ -879,7 +879,7 @@ package VanguardVerification {
             subsystem = "Standards";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/code_standards.py";
+            component = "vanguard/code_standards.py, vanguard/cpp_parser.py, vanguard/clang_ast.py";
             smtProof = "verification/smt/code_standards_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -958,6 +958,96 @@ package VanguardVerification {
             runtimeTest = "tests/test_code_standards.py";
             testCategories = "unit, integration, coverage";
             testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyCppDeterministicLexing {
+        doc /* Traces linear-time C++23 lexing and masking to SMT, unit, fuzz, and performance tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-05";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/cpp_parser.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_cpp_performance.py";
+            testCategories = "unit, fuzz, performance";
+            testTargets = "unit_core, fuzz_parsers, performance_budget";
+        }
+    }
+
+    verification def VerifyCppSignatureParsing {
+        doc /* Traces balanced-delimiter C++23 signature, template, operator, and parameter parsing to SMT and tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-06";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/cpp_parser.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_cpp_performance.py";
+            testCategories = "unit, coverage, fuzz";
+            testTargets = "unit_core, coverage_python, fuzz_parsers";
+        }
+    }
+
+    verification def VerifyCppScopeAndNamespaceMetrics {
+        doc /* Traces linear-time C++23 scope scanning, body metrics, and namespace extraction to SMT and tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-09";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/cpp_parser.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_cpp_performance.py";
+            testCategories = "unit, coverage, fuzz";
+            testTargets = "unit_core, coverage_python, fuzz_parsers";
+        }
+    }
+
+    verification def VerifyClangCompilationContext {
+        doc /* Traces compilation database loading and safe Clang flag resolution to SMT, unit, and integration tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-07";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/clang_ast.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_cpp_performance.py";
+            testCategories = "unit, integration";
+            testTargets = "unit_core, integration_pipeline";
+        }
+    }
+
+    verification def VerifyBoundedStreamingClangAst {
+        doc /* Traces streaming filtered Clang AST analysis, header batching, and explicit failure checks to SMT and tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-08";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/clang_ast.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_cpp_performance.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
         }
     }
 

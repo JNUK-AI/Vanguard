@@ -304,7 +304,10 @@ class CodeStandardsTests(unittest.TestCase):
             self.assertTrue(hits == [] or hits[0].rule_id in ("MISRA-TOOL-MISSING", "MISRA-CPPCHECK"))
             # Force missing binary by invoking non-existent name directly via clang_bin check.
             cfg_no_clang = dict(cfg, clang_bin="definitely-missing-clang-binary")
-            self.assertEqual(analyse_cpp_misra_clang_ast([dummy], root, cfg_no_clang, {}), [])
+            missing_hits = analyse_cpp_misra_clang_ast([dummy], root, cfg_no_clang, {})
+            self.assertEqual([h.rule_id for h in missing_hits], ["MISRA-TOOL-MISSING"])
+            cfg_opt_clang = dict(cfg_no_clang, require_clang_ast=False)
+            self.assertEqual(analyse_cpp_misra_clang_ast([dummy], root, cfg_opt_clang, {}), [])
 
     def test_init_project_cpp23_compiles_and_passes_gates(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

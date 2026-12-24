@@ -10,9 +10,18 @@ import pathlib
 import re
 import shutil
 import subprocess
+import time
 from typing import Any
 
+from .clang_ast import ClangAstOptions, run_clang_ast_analysis
 from .config import VanguardConfig
+from .cpp_parser import (
+    CppParsedUnit,
+    extract_cpp_functions as _extract_cpp_functions,
+    extract_cpp_namespaces,
+    parse_cpp_source,
+    strip_cpp_comments_and_strings as _strip_cpp_comments_and_strings,
+)
 
 _CPP23_EXEMPTIONS: dict[str, str] = {
     "std-expected": "Monadic error return values with std::expected and std::unexpected.",
@@ -42,18 +51,6 @@ _PY_DEAD_CODE_RE = re.compile(
 )
 _CPP_DEAD_CODE_RE = re.compile(
     r"^\s*//\s*(?:return\b|if\s*\(|for\s*\(|while\s*\(|switch\s*\(|std::|auto\s+\w+\s*=|\w[\w:<>]*\s+\w+\s*[=(].*;)"
-)
-_CPP_FUNC_RE = re.compile(
-    r"^[ \t]*(?:(?:constexpr|consteval|inline|static|virtual|explicit|noexcept|template\s*<[^>]*>|[\w:~<>&*,\s]+?)\s+)?"
-    r"([A-Za-z_~][A-Za-z0-9_]*(?:\s*::\s*[A-Za-z_~][A-Za-z0-9_]*)?)\s*\(([^;{}]*)\)"
-    r"\s*(?:const|noexcept(?:\([^)]*\))?|override|final|mutable|->\s*[^;{]+|\s)*\{",
-    re.MULTILINE,
-)
-_CPP_NON_FUNC_KW = frozenset({"if", "for", "while", "switch", "catch", "else", "do", "namespace", "class", "struct", "enum"})
-_CPP_BRANCH_RE = re.compile(r"\b(?:if|for|while|case|catch)\b|\&\&|\|\||\?")
-_CPP_MASK_RE = re.compile(
-    r"//[^\n]*|/\*.*?\*/|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'",
-    re.DOTALL,
 )
 _PY_NEST_NODES = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith, ast.Try, ast.Match)
 _PY_BRANCH_NODES = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler, ast.IfExp)
@@ -98,7 +95,6 @@ _MUTATING_METHOD_NAMES = frozenset({
     "operator<<=", "operator>>=", "operator++", "operator--",
 })
 _TEMPLATE_CALL_RHS_RE = re.compile(r"=\s*(?:[A-Za-z_][A-Za-z0-9_:.\->]*)\s*<[^;{}]+>\s*[({]")
-_CPP_NS_DECL_RE = re.compile(r"\b(?:inline\s+)?namespace\s*(?:([A-Za-z_][A-Za-z0-9_:]*)\s*)?\{")
 _SYSML_DEP_MOD_RE = re.compile(r"\battribute\s+([a-z0-9_]+)Deps\s*:\s*String\b")
 _SYSML_PART_MOD_RE = re.compile(r"\bpart\s+([a-z0-9_]+)\s*:\s*[A-Za-z0-9_]+Module\s*;")
 
@@ -227,77 +223,21 @@ def analyse_python_clean_code(
     return findings
 
 
-def _strip_cpp_comments_and_strings(text: str) -> tuple[str, list[tuple[int, str]]]:
-    """Mask C++ comments and string literals with spaces while retaining line structure.
-
-    @satisfies REQ-VG-013-01
-    """
-    comments: list[tuple[int, str]] = []
-
-    def _replace(match: re.Match[str]) -> str:
-        token = match.group(0)
-        if token.startswith(("//", "/*")):
-            lineno = text.count("\n", 0, match.start()) + 1
-            comments.append((lineno, token))
-        return "".join("\n" if ch == "\n" else " " for ch in token)
-
-    return _CPP_MASK_RE.sub(_replace, text), comments
-
-
-def _extract_cpp_functions(masked_text: str) -> list[dict[str, Any]]:
-    """Extract C++23 function definitions and structural metrics from masked source text.
-
-    @satisfies REQ-VG-013-01
-    """
-    functions: list[dict[str, Any]] = []
-    for match in _CPP_FUNC_RE.finditer(masked_text):
-        name = match.group(1).replace(" ", "")
-        short_name = name.split("::")[-1]
-        if short_name in _CPP_NON_FUNC_KW:
-            continue
-        open_idx = match.end() - 1
-        depth = 0
-        peak = 0
-        end_idx = open_idx
-        for pos in range(open_idx, len(masked_text)):
-            ch = masked_text[pos]
-            depth += 1 if ch == "{" else (-1 if ch == "}" else 0)
-            peak = max(peak, depth)
-            if depth == 0:
-                end_idx = pos
-                break
-        if end_idx == open_idx:
-            continue
-        body = masked_text[open_idx + 1 : end_idx]
-        raw_params = match.group(2).strip()
-        param_count = 0 if not raw_params or raw_params == "void" else raw_params.count(",") + 1
-        start_line = masked_text.count("\n", 0, match.start()) + 1
-        end_line = masked_text.count("\n", 0, end_idx) + 1
-        complexity = 1 + len(_CPP_BRANCH_RE.findall(body))
-        functions.append({
-            "name": name,
-            "line": start_line,
-            "length": max(0, end_line - start_line + 1),
-            "params": param_count,
-            "nesting": max(0, peak - 1),
-            "complexity": complexity,
-        })
-    return functions
-
-
 def analyse_cpp_clean_code(
     path: pathlib.Path,
     source_root: pathlib.Path,
     cfg: dict[str, Any],
+    *,
+    parsed_unit: CppParsedUnit | None = None,
+    raw_lines: list[str] | None = None,
 ) -> list[StandardsFinding]:
     """Check Clean Code metrics and commented-out code blocks in one C++23 file.
 
     @satisfies REQ-VG-013-01
     """
     rel = path.relative_to(source_root).as_posix()
-    raw_text = path.read_text(encoding="utf-8")
-    raw_lines = raw_text.splitlines()
-    masked, _ = _strip_cpp_comments_and_strings(raw_text)
+    lines = raw_lines if raw_lines is not None else path.read_text(encoding="utf-8").splitlines()
+    unit = parsed_unit if parsed_unit is not None else parse_cpp_source("\n".join(lines))
     findings: list[StandardsFinding] = []
     checks = (
         ("CC-001", "length", "cpp_max_function_lines", "Function length"),
@@ -306,24 +246,23 @@ def analyse_cpp_clean_code(
         ("CC-004", "complexity", "cpp_max_cyclomatic_complexity", "Cyclomatic complexity"),
     )
 
-    for fn in _extract_cpp_functions(masked):
+    line_count = len(lines)
+    for fn in _extract_cpp_functions(unit):
         lineno = int(fn["line"])
-        cur = raw_lines[lineno - 1] if 0 < lineno <= len(raw_lines) else ""
-        prev = raw_lines[lineno - 2] if 1 < lineno <= len(raw_lines) else ""
+        cur = lines[lineno - 1] if 0 < lineno <= line_count else ""
+        prev = lines[lineno - 2] if 1 < lineno <= line_count else ""
         for rule_id, field, key, label in checks:
-            cap = int(cfg[key])
-            val = int(fn[field])
-            if val > cap and not parse_clean_suppression(cur, prev, rule_id):
+            cap, val = int(cfg[key]), int(fn[field])
+            if all((val > cap, not parse_clean_suppression(cur, prev, rule_id))):
                 findings.append(StandardsFinding(rel, lineno, rule_id, "clean_code", f"{label} {val} exceeds limit {cap} in '{fn['name']}'."))
 
     run = 0
     dead_cap = int(cfg["max_commented_code_lines"])
-    for idx, line in enumerate(raw_lines, start=1):
+    for idx, line in enumerate(lines, start=1):
         run = run + 1 if _CPP_DEAD_CODE_RE.match(line) else 0
-        if run == dead_cap:
-            prev = raw_lines[idx - 2] if idx > 1 else ""
-            if not parse_clean_suppression(line, prev, "CC-006"):
-                findings.append(StandardsFinding(rel, idx, "CC-006", "clean_code", "Consecutive commented-out C++ code lines detected."))
+        prev = lines[idx - 2] if idx > 1 else ""
+        if all((run == dead_cap, not parse_clean_suppression(line, prev, "CC-006"))):
+            findings.append(StandardsFinding(rel, idx, "CC-006", "clean_code", "Consecutive commented-out C++ code lines detected."))
     return findings
 
 
@@ -391,28 +330,28 @@ def analyse_cpp_misra_lexical(
     path: pathlib.Path,
     source_root: pathlib.Path,
     cfg: dict[str, Any],
+    *,
+    parsed_unit: CppParsedUnit | None = None,
+    raw_lines: list[str] | None = None,
 ) -> tuple[list[StandardsFinding], dict[int, set[str]], int]:
     """Run lexical MISRA C++:2023 rules and validate inline C++23 exemption directives.
 
     @satisfies REQ-VG-013-02
     """
     rel = path.relative_to(source_root).as_posix()
-    raw_text = path.read_text(encoding="utf-8")
-    raw_lines = raw_text.splitlines()
-    masked, _ = _strip_cpp_comments_and_strings(raw_text)
-    masked_lines = masked.splitlines()
+    lines = raw_lines if raw_lines is not None else path.read_text(encoding="utf-8").splitlines()
+    unit = parsed_unit if parsed_unit is not None else parse_cpp_source("\n".join(lines))
     allowed = set(_CPP23_EXEMPTIONS) | {str(x).lower() for x in cfg.get("extra_cpp23_features", ())}
-    exempt_map, findings, valid_count = validate_cpp23_exemptions(raw_lines, rel, allowed)
+    exempt_map, findings, valid_count = validate_cpp23_exemptions(lines, rel, allowed)
 
-    for lineno, line in enumerate(masked_lines, start=1):
-        raw_line = raw_lines[lineno - 1] if lineno <= len(raw_lines) else ""
+    for lineno, line in enumerate(unit.masked_lines, start=1):
+        raw_line = lines[lineno - 1] if lineno <= len(lines) else ""
         for rule_id, pattern, message in _MISRA_LEXICAL_RULES:
-            if rule_id == "MISRA-M23-012" and pattern.search(raw_line) and not _is_rule_exempt(lineno, rule_id, exempt_map):
-                findings.append(StandardsFinding(rel, lineno, rule_id, "misra_cpp23", message))
+            if _is_rule_exempt(lineno, rule_id, exempt_map):
                 continue
-            if rule_id == "MISRA-M23-004" and re.search(r"=\s*delete\b", line):
-                continue
-            if pattern.search(line) and not _is_rule_exempt(lineno, rule_id, exempt_map):
+            target_text = raw_line if rule_id == "MISRA-M23-012" else line
+            is_deleted = rule_id == "MISRA-M23-004" and bool(re.search(r"=\s*delete\b", line))
+            if not is_deleted and pattern.search(target_text):
                 findings.append(StandardsFinding(rel, lineno, rule_id, "misra_cpp23", message))
     return findings, exempt_map, valid_count
 
@@ -643,61 +582,24 @@ def _evaluate_clang_misra_rule(node: dict[str, Any], ctx: dict[str, Any], in_ns_
     return None
 
 
-def _activate_ast_file(loc: Any, ctx: dict[str, Any]) -> bool:
-    """Update active AST file/line context and return True when inside a project file.
+def _build_clang_ast_options(cfg: dict[str, Any]) -> ClangAstOptions:
+    """Build ClangAstOptions from the resolved [code_standards] configuration dictionary.
 
     @satisfies REQ-VG-013-02
     """
-    if isinstance(loc, dict):
-        raw_file = loc.get("file")
-        if raw_file:
-            cached = ctx["path_cache"].get(raw_file)
-            if cached is None:
-                candidate = pathlib.Path(raw_file)
-                cached = str((candidate if candidate.is_absolute() else ctx["source_root"] / candidate).resolve())
-                ctx["path_cache"][raw_file] = cached
-            ctx["file"] = cached
-        ctx["line"] = loc.get("line", ctx.get("line", 0))
-    active_file = ctx.get("file", "")
-    entry = ctx["project_files"].get(active_file)
-    if entry is None:
-        return False
-    rel, file_path = entry
-    ctx["visited_files"].add(active_file)
-    if active_file not in ctx["text_cache"]:
-        ctx["text_cache"][active_file] = file_path.read_text(encoding="utf-8")
-    ctx["rel"] = rel
-    ctx["raw_text"] = ctx["text_cache"][active_file]
-    ctx["exemptions"] = ctx["exemptions_by_file"].get(rel, {})
-    return True
-
-
-def _inspect_clang_ast_node(node: dict[str, Any], ctx: dict[str, Any]) -> None:
-    """Recursively evaluate MISRA C++:2023 AST predicates on one Clang JSON-AST node.
-
-    @satisfies REQ-VG-013-02
-    """
-    kind = node.get("kind", "")
-    loc = node.get("loc", node.get("range", {}).get("begin", {}))
-    prev_line, prev_scope = ctx.get("line", 0), ctx["scope"]
-    in_project = _activate_ast_file(loc, ctx)
-    if not in_project and kind != "TranslationUnitDecl":
-        ctx["line"] = prev_line
-        return
-    if in_project:
-        base_line = int(ctx.get("line", 0))
-        rel = ctx["rel"]
-        for hit_line, rule_id, message in _evaluate_clang_semantic_rules(node, ctx, prev_scope == "namespace"):
-            emit_line = hit_line or base_line
-            key = (rel, emit_line, rule_id, message)
-            if all((emit_line > 0, key not in ctx["seen_findings"], not _is_rule_exempt(emit_line, rule_id, ctx["exemptions"]))):
-                ctx["seen_findings"].add(key)
-                ctx["findings"].append(StandardsFinding(rel, emit_line, rule_id, "misra_cpp23_ast", message))
-    ctx["scope"] = "local" if kind in ("CXXRecordDecl", "CXXMethodDecl", "FunctionDecl") else prev_scope
-    for child in node.get("inner", ()):
-        if isinstance(child, dict):
-            _inspect_clang_ast_node(child, ctx)
-    ctx["line"], ctx["scope"] = prev_line, prev_scope
+    return ClangAstOptions(
+        clang_bin=str(cfg.get("clang_bin", "clang++")),
+        cpp_standard=str(cfg.get("cpp_standard", "c++23")),
+        include_dirs=tuple(str(x) for x in cfg.get("include_dirs", ())),
+        system_include_dirs=tuple(str(x) for x in cfg.get("system_include_dirs", ())),
+        cpp_defines=tuple(str(x) for x in cfg.get("cpp_defines", ())),
+        extra_clang_args=tuple(str(x) for x in cfg.get("extra_clang_args", ())),
+        compile_commands=str(cfg.get("compile_commands", "")),
+        timeout_s=float(cfg.get("clang_timeout_s", 30.0)),
+        workers=int(cfg.get("clang_workers", 0)),
+        max_json_mb=int(cfg.get("clang_max_json_mb", 1024)),
+        require_clang_ast=bool(cfg.get("require_clang_ast", True)),
+    )
 
 
 def analyse_cpp_misra_clang_ast(
@@ -705,52 +607,20 @@ def analyse_cpp_misra_clang_ast(
     source_root: pathlib.Path,
     cfg: dict[str, Any],
     exemptions_by_file: dict[str, dict[int, set[str]]],
+    build_dir: pathlib.Path | None = None,
 ) -> list[StandardsFinding]:
-    """Run Clang C++23 JSON-AST MISRA checks across sources and headers.
+    """Run bounded streaming Clang C++23 JSON-AST MISRA checks across sources and headers.
 
     @satisfies REQ-VG-013-02
     """
-    clang_bin = shutil.which(str(cfg.get("clang_bin", "clang++")))
-    if not clang_bin or not cpp_files:
-        return []
-    inc_flags = [f"-I{source_root / inc}" for inc in cfg.get("include_dirs", ())]
-    std_flag = f"-std={cfg.get('cpp_standard', 'c++23')}"
-    project_files = {
-        str(p.resolve()): (p.relative_to(source_root).as_posix(), p)
-        for p in cpp_files
-    }
-    ctx: dict[str, Any] = {
-        "source_root": source_root,
-        "project_files": project_files,
-        "path_cache": {},
-        "text_cache": {},
-        "visited_files": set(),
-        "seen_findings": set(),
+    shared: dict[str, Any] = {
+        "opts": _build_clang_ast_options(cfg),
         "exemptions_by_file": exemptions_by_file,
-        "findings": [],
-        "file": "",
-        "rel": "",
-        "raw_text": "",
-        "exemptions": {},
-        "scope": "namespace",
+        "evaluator": _evaluate_clang_semantic_rules,
+        "is_exempt": _is_rule_exempt,
     }
-    source_tus = [p for p in cpp_files if p.suffix not in _CPP_HEADER_EXTS]
-    header_files = [p for p in cpp_files if p.suffix in _CPP_HEADER_EXTS]
-    for path in (*source_tus, *header_files):
-        is_header = path.suffix in _CPP_HEADER_EXTS
-        resolved = str(path.resolve())
-        if is_header and resolved in ctx["visited_files"]:
-            continue
-        rel = project_files[resolved][0]
-        extra = ["-x", "c++-header"] if is_header else []
-        cmd = [clang_bin, std_flag, *extra, "-fsyntax-only", "-Xclang", "-ast-dump=json", *inc_flags, str(path)]
-        proc = subprocess.run(cmd, cwd=source_root, capture_output=True, text=True, timeout=30.0, check=False)
-        if proc.returncode != 0 or not proc.stdout.strip().startswith("{"):
-            ctx["findings"].append(StandardsFinding(rel, 1, "MISRA-AST-ERROR", "misra_cpp23_ast", "Clang C++23 AST dump failed."))
-            continue
-        ctx["file"], ctx["line"], ctx["scope"] = "", 0, "namespace"
-        _inspect_clang_ast_node(json.loads(proc.stdout), ctx)
-    return ctx["findings"]
+    raw_findings, _ = run_clang_ast_analysis(cpp_files, source_root, build_dir, shared)
+    return [StandardsFinding(*item) for item in raw_findings]
 
 
 def run_external_cpp_analysers(
@@ -767,6 +637,7 @@ def run_external_cpp_analysers(
     if not cpp_files:
         return findings
     require_tools = bool(cfg.get("require_external_tools", False))
+    timeout_s = float(cfg.get("external_timeout_s", 60.0))
     checks = (
         ("run_clang_tidy", "clang-tidy", ["-p", str(build_dir)] if build_dir else ["--"]),
         ("run_cppcheck", "cppcheck", ["--std=c++23", "--error-exitcode=1", "--quiet"]),
@@ -780,7 +651,11 @@ def run_external_cpp_analysers(
                 findings.append(StandardsFinding(binary, 1, "MISRA-TOOL-MISSING", "external_analyser", f"Required tool '{binary}' not found on PATH."))
             continue
         cmd = [exe, *base_args, *[str(p) for p in cpp_files]]
-        proc = subprocess.run(cmd, cwd=source_root, capture_output=True, text=True, timeout=60.0, check=False)
+        try:
+            proc = subprocess.run(cmd, cwd=source_root, capture_output=True, text=True, timeout=timeout_s, check=False)
+        except subprocess.TimeoutExpired:
+            findings.append(StandardsFinding(binary, 1, f"MISRA-{binary.upper()}-TIMEOUT", "external_analyser", f"Tool '{binary}' exceeded {timeout_s:.1f} s timeout."))
+            continue
         if proc.returncode != 0:
             summary = (proc.stderr or proc.stdout).strip().splitlines()[0][:140]
             findings.append(StandardsFinding(binary, 1, f"MISRA-{binary.upper()}", "external_analyser", summary))
@@ -805,40 +680,12 @@ def _load_architecture_modules(source_root: pathlib.Path, cfg: dict[str, Any]) -
     return modules
 
 
-def _extract_cpp_namespaces(masked_text: str) -> tuple[list[tuple[int, str]], list[int]]:
-    """Extract named namespace chains and anonymous namespace lines from masked C++ text.
-
-    @satisfies REQ-VG-013-04
-    """
-    declared: list[tuple[int, str]] = []
-    anon_lines: list[int] = []
-    pending = {m.start(): (m.end() - 1, (m.group(1) or "").strip()) for m in _CPP_NS_DECL_RE.finditer(masked_text)}
-    by_brace = {open_idx: (start_idx, ns_name) for start_idx, (open_idx, ns_name) in pending.items()}
-    ns_stack: list[tuple[int, str]] = []
-    depth = 0
-    for idx, ch in enumerate(masked_text):
-        if ch == "{":
-            depth += 1
-            if idx in by_brace:
-                start_idx, raw_name = by_brace[idx]
-                lineno = masked_text.count("\n", 0, start_idx) + 1
-                if not raw_name:
-                    anon_lines.append(lineno)
-                    continue
-                ns_stack.append((depth, raw_name))
-                declared.append((lineno, "::".join(part for _, part in ns_stack)))
-        elif ch == "}":
-            while all((bool(ns_stack), ns_stack[-1][0] == depth if ns_stack else False)):
-                ns_stack.pop()
-            depth = max(0, depth - 1)
-    return declared, anon_lines
-
-
 def analyse_cpp_namespaces_and_architecture(
     path: pathlib.Path,
     source_root: pathlib.Path,
     cfg: dict[str, Any],
     arch_modules: set[str],
+    parsed_unit: CppParsedUnit | None = None,
 ) -> list[StandardsFinding]:
     """Verify folder names match the SysML architecture and namespaces mirror folders.
 
@@ -861,8 +708,8 @@ def analyse_cpp_namespaces_and_architecture(
         mod_name = mod_parts[0]
         if mod_name.lower() not in arch_modules:
             findings.append(StandardsFinding(rel, 1, "ARCH-001", "architecture", f"Folder module '{mod_name}' is not declared in the SysML architecture model."))
-    masked, _ = _strip_cpp_comments_and_strings(path.read_text(encoding="utf-8"))
-    declared, anon_lines = _extract_cpp_namespaces(masked)
+    unit = parsed_unit if parsed_unit is not None else parse_cpp_source(path.read_text(encoding="utf-8"))
+    declared, anon_lines = extract_cpp_namespaces(unit)
     if path.suffix in _CPP_HEADER_EXTS:
         findings.extend(StandardsFinding(rel, ln, "MISRA-M23-022", "namespace", "Disallow anonymous namespace in header files.") for ln in anon_lines)
     expected = "::".join((*root_prefix, *dir_parts))
@@ -873,7 +720,7 @@ def analyse_cpp_namespaces_and_architecture(
         has_expected = any((has_expected, ns_name == expected))
         if not any((is_exact, expected.startswith(f"{ns_name}::"))):
             findings.append(StandardsFinding(rel, lineno, "MISRA-M23-022", "namespace", f"Namespace '{ns_name}' does not match directory path (expected '{expected}')."))
-    if not any((has_expected, bool(re.search(r"\bmain\s*\(", masked)))):
+    if not any((has_expected, bool(re.search(r"\bmain\s*\(", unit.masked_text)))):
         findings.append(StandardsFinding(rel, 1, "MISRA-M23-022", "namespace", f"Missing directory-aligned namespace '{expected}'."))
     return findings
 
@@ -888,6 +735,10 @@ def resolve_code_standards_config(config: VanguardConfig) -> dict[str, Any]:
         "python_roots": list(cfg.get("python_roots", [])),
         "cpp_roots": list(cfg.get("cpp_roots", [])),
         "include_dirs": list(cfg.get("include_dirs", ["include"])),
+        "system_include_dirs": list(cfg.get("system_include_dirs", [])),
+        "cpp_defines": list(cfg.get("cpp_defines", [])),
+        "extra_clang_args": list(cfg.get("extra_clang_args", [])),
+        "compile_commands": str(cfg.get("compile_commands", "")).strip(),
         "exclude_globs": tuple(str(g) for g in cfg.get("exclude_globs", _EXEMPT_PATH_DEFAULTS)),
         "py_max_function_lines": int(cfg.get("py_max_function_lines", 50)),
         "py_max_parameters": int(cfg.get("py_max_parameters", 5)),
@@ -900,6 +751,12 @@ def resolve_code_standards_config(config: VanguardConfig) -> dict[str, Any]:
         "max_commented_code_lines": int(cfg.get("max_commented_code_lines", 3)),
         "cpp_standard": str(cfg.get("cpp_standard", "c++23")),
         "clang_bin": str(cfg.get("clang_bin", "clang++")),
+        "clang_timeout_s": float(cfg.get("clang_timeout_s", 30.0)),
+        "clang_workers": int(cfg.get("clang_workers", 0)),
+        "clang_max_json_mb": int(cfg.get("clang_max_json_mb", 1024)),
+        "require_clang_ast": bool(cfg.get("require_clang_ast", True)),
+        "fail_on_empty_inventory": bool(cfg.get("fail_on_empty_inventory", True)),
+        "external_timeout_s": float(cfg.get("external_timeout_s", 60.0)),
         "use_clang_ast": bool(cfg.get("use_clang_ast", True)),
         "run_clang_tidy": bool(cfg.get("run_clang_tidy", False)),
         "run_cppcheck": bool(cfg.get("run_cppcheck", False)),
@@ -948,35 +805,43 @@ def evaluate_code_standards(
 
     @satisfies REQ-VG-013-03
     """
+    t_total = time.perf_counter()
     cfg = resolve_code_standards_config(config)
     py_files = _collect_standards_files(config.source_root, cfg["python_roots"], (".py",), cfg["exclude_globs"])
     cpp_files = _collect_standards_files(config.source_root, cfg["cpp_roots"], (".h", ".hh", ".hpp", ".hxx", ".c", ".cc", ".cpp", ".cxx"), cfg["exclude_globs"])
     findings: list[StandardsFinding] = []
-    exemptions_by_file: dict[str, dict[int, set[str]]] = {}
-    exempt_count = 0
-
+    if cfg["fail_on_empty_inventory"]:
+        for key, files, label in (("python_roots", py_files, "Python"), ("cpp_roots", cpp_files, "C++")):
+            if cfg[key] and not files:
+                findings.append(StandardsFinding(".", 1, "INVENTORY-EMPTY", "inventory", f"Configured {key} resolved to zero {label} files."))
+    t_py = time.perf_counter()
     for py_path in py_files:
         findings.extend(analyse_python_clean_code(py_path, config.source_root, cfg))
+    py_s = time.perf_counter() - t_py
+    t_cpp = time.perf_counter()
+    exemptions_by_file: dict[str, dict[int, set[str]]] = {}
+    exempt_count = 0
     arch_modules = _load_architecture_modules(config.source_root, cfg)
     for cpp_path in cpp_files:
-        rel = cpp_path.relative_to(config.source_root).as_posix()
-        findings.extend(analyse_cpp_clean_code(cpp_path, config.source_root, cfg))
+        raw_text = cpp_path.read_text(encoding="utf-8")
+        raw_lines, unit = raw_text.splitlines(), parse_cpp_source(raw_text)
+        findings.extend(analyse_cpp_clean_code(cpp_path, config.source_root, cfg, parsed_unit=unit, raw_lines=raw_lines))
         if cfg["enforce_namespace_matches_directory"]:
-            findings.extend(analyse_cpp_namespaces_and_architecture(cpp_path, config.source_root, cfg, arch_modules))
-        misra_hits, exempt_map, count = analyse_cpp_misra_lexical(cpp_path, config.source_root, cfg)
+            findings.extend(analyse_cpp_namespaces_and_architecture(cpp_path, config.source_root, cfg, arch_modules, parsed_unit=unit))
+        misra_hits, exempt_map, count = analyse_cpp_misra_lexical(cpp_path, config.source_root, cfg, parsed_unit=unit, raw_lines=raw_lines)
         findings.extend(misra_hits)
-        exemptions_by_file[rel] = exempt_map
+        exemptions_by_file[cpp_path.relative_to(config.source_root).as_posix()] = exempt_map
         exempt_count += count
+    cpp_s = time.perf_counter() - t_cpp
+    t_ast, ast_coverage = time.perf_counter(), {}
     if cfg["use_clang_ast"]:
-        findings.extend(analyse_cpp_misra_clang_ast(cpp_files, config.source_root, cfg, exemptions_by_file))
+        shared = {"opts": _build_clang_ast_options(cfg), "exemptions_by_file": exemptions_by_file, "evaluator": _evaluate_clang_semantic_rules, "is_exempt": _is_rule_exempt}
+        raw_ast, ast_coverage = run_clang_ast_analysis(cpp_files, config.source_root, build_dir, shared)
+        findings.extend(StandardsFinding(*item) for item in raw_ast)
+    ast_s, t_ext = time.perf_counter() - t_ast, time.perf_counter()
     findings.extend(run_external_cpp_analysers(cpp_files, config.source_root, build_dir, cfg))
-    return {
-        "status": "PASS" if not findings else "FAIL",
-        "python_files": len(py_files),
-        "cpp_files": len(cpp_files),
-        "cpp23_exemptions_audited": exempt_count,
-        "findings": [f.__dict__ for f in findings],
-    }
+    timings = {"python_s": round(py_s, 4), "cpp_parse_and_lexical_s": round(cpp_s, 4), "clang_ast_s": round(ast_s, 4), "external_s": round(time.perf_counter() - t_ext, 4), "total_s": round(time.perf_counter() - t_total, 4)}
+    return {"status": "PASS" if not findings else "FAIL", "python_files": len(py_files), "cpp_files": len(cpp_files), "cpp23_exemptions_audited": exempt_count, "findings": [f.__dict__ for f in findings], "ast_coverage": ast_coverage, "phase_timings_s": timings}
 
 
 def run_code_standards_check(

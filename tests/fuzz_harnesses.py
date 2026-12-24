@@ -32,6 +32,11 @@ _SEED_CORPUS = (
     'requirement <R01> walk { subject s : Game; } assert satisfy walk by player;',
     "@NormativeRef { 'standard' = \"ISO}\"; volume = \"1\"; clause = \"2\"; normType = \"shall\"; }",
     "This prose uses colour, behaviour, and sanitiser.",
+    'const char* s = R"d(void f(int a) { if (a) {} })d"; int n = 1\'000\'000;',
+    "template <typename T = std::vector<int>> auto op(T a) -> T { return a; }",
+    "auto bad(int x) -> A -> B -> C -> D -> E -> F -> G;",
+    "struct S { int operator()(int a, int b) const { return a + b; } };",
+    "namespace a::b { void broken(int x, int y { if (x) {",
 )
 
 

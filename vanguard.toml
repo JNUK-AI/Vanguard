@@ -104,7 +104,7 @@ require_explicit_waivers = true
 id = "unit_core"
 category = "unit"
 driver = "python_unittest"
-targets = ["tests.test_vanguard", "tests.test_commit_report", "tests.test_code_standards"]
+targets = ["tests.test_vanguard", "tests.test_commit_report", "tests.test_code_standards", "tests.test_cpp_performance"]
 min_tests = 28
 
 [[testing.gates]]
@@ -136,6 +136,7 @@ targets = [
     "tests.test_vanguard",
     "tests.test_commit_report",
     "tests.test_code_standards",
+    "tests.test_cpp_performance",
     "tests.test_self_verification",
     "tests.test_integration_gates",
     "tests.test_cpp_consumer",

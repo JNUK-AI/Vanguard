@@ -596,6 +596,61 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-013-05'> CppDeterministicLexing :> CodeStandardsEnforcement {
+        doc /* Vanguard shall tokenise C++23 sources and mask comments in linear time without regex backtracking. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Deterministic C++ Lexing";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-06'> CppSignatureParsing :> CodeStandardsEnforcement {
+        doc /* Vanguard shall parse C++23 function signatures, templates, operators, and parameter lists with balanced-delimiter scanning. */
+        @NormativeRef {
+            'standard' = "Clean Code";
+            volume = "1";
+            clause = "Signature Parsing";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-09'> CppScopeAndNamespaceMetrics :> CodeStandardsEnforcement {
+        doc /* Vanguard shall extract C++23 function body metrics and namespace chains across nested scopes in linear time. */
+        @NormativeRef {
+            'standard' = "Clean Code";
+            volume = "1";
+            clause = "Scope and Namespace Metrics";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-07'> ClangCompilationContext :> CodeStandardsEnforcement {
+        doc /* Vanguard shall load compilation databases and resolve safe C++23 compiler flags for analysed files. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Compilation Context Resolution";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-08'> BoundedStreamingClangAst :> CodeStandardsEnforcement {
+        doc /* Vanguard shall stream filtered Clang JSON ASTs in parallel with bounded resources, header batching, and explicit failure reporting. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Bounded AST Analysis";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
     requirement def <'REQ-VG-014'> ProjectOnboardingScaffolding {
         doc /* Vanguard shall bootstrap new C++23 and Python repositories with uniform development standards and verification gates. */
         @NormativeRef {

@@ -79,6 +79,25 @@ Vanguard checks these MISRA C++:2023 rules across C++23 headers and source files
 
 Optional external `clang-tidy` and `cppcheck` runs extend coverage with full data-flow checks when installed.
 
+## Compilation Context and Resource Limits
+
+Vanguard parses C++23 files with a deterministic linear-time lexer and balanced-delimiter parser. Clang AST analysis streams JSON output, batches standalone headers into umbrella translation units, and enforces explicit timeouts and size caps.
+
+Configure these `[code_standards]` keys in `vanguard.toml`:
+
+| Key | Default | Purpose |
+| :--- | :--- | :--- |
+| `compile_commands` | `""` | Path to `compile_commands.json` (auto-loads from `build_dir`). |
+| `system_include_dirs` | `[]` | Extra `-isystem` header search directories. |
+| `cpp_defines` | `[]` | Preprocessor macro definitions passed as `-D`. |
+| `extra_clang_args` | `[]` | Additional Clang front-end flags. |
+| `clang_timeout_s` | `30.0` | Per-translation-unit wall-clock timeout in seconds (`s`). |
+| `clang_workers` | `0` | Parallel worker count (`0` selects up to `4`). |
+| `clang_max_json_mb` | `1024` | Per-translation-unit JSON-AST stream cap in megabytes (`MB`). |
+| `require_clang_ast` | `true` | Fail with `MISRA-TOOL-MISSING` when `clang++` is absent. |
+| `fail_on_empty_inventory` | `true` | Fail with `INVENTORY-EMPTY` when configured roots match zero files. |
+| `external_timeout_s` | `60.0` | Wall-clock timeout in seconds (`s`) for external analysers. |
+
 ## C++23 Feature Exemption Register
 
 Do not weaken MISRA C++:2023 rules globally. Exempt only the exact line where a rule conflicts with an approved C++23 feature:
