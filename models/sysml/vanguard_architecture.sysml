@@ -69,7 +69,7 @@ package VanguardArchitecture {
     }
 
     part def CliDispatcher {
-        doc /* Loads vanguard.toml and dispatches fail-closed verification subcommands. */
+        doc /* Validates vanguard.toml against the manifest schema and dispatches fail-closed verification subcommands. */
         port reportIn : VerificationReportPort;
     }
 
@@ -88,7 +88,8 @@ package VanguardArchitecture {
         attribute commit_reportDeps : String = "commit_report_scaffold, commit_report_validate, config";
         attribute commit_report_scaffoldDeps : String = "commit_report_validate, config";
         attribute commit_report_validateDeps : String = "config, ste100_check";
-        attribute configDeps : String = "";
+        attribute configDeps : String = "config_schema";
+        attribute config_schemaDeps : String = "";
         attribute coverage_checkDeps : String = "config";
         attribute cpp_parserDeps : String = "";
         attribute dag_checkDeps : String = "config";
@@ -99,7 +100,8 @@ package VanguardArchitecture {
         attribute libclang_astDeps : String = "libclang_abi, libclang_rules";
         attribute libclang_rulesDeps : String = "libclang_abi";
         attribute misra_extraDeps : String = "cpp_parser";
-        attribute project_initDeps : String = "config, hooks";
+        attribute project_initDeps : String = "config, config_schema, hooks, project_init_templates";
+        attribute project_init_templatesDeps : String = "config";
         attribute proof_hygieneDeps : String = "config, proofs";
         attribute proofsDeps : String = "config, toolchain";
         attribute sanitisers_checkDeps : String = "config";

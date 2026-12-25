@@ -267,7 +267,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-006-03'> CoreConfigManifestLoading :> FailClosedCliAndConfig {
-        doc /* Vanguard shall load TOML manifests and expose core verification configuration sections. */
+        doc /* Vanguard shall validate loaded TOML manifests against the configuration schema and expose core verification sections. */
         @NormativeRef {
             'standard' = "DO-330";
             volume = "1";
@@ -278,7 +278,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-006-04'> QualityConfigSectionAccessors :> FailClosedCliAndConfig {
-        doc /* Vanguard shall expose quality, style, testing, and hook sections from loaded manifests. */
+        doc /* Vanguard shall expose validated quality, style, testing, and hook sections from loaded manifests. */
         @NormativeRef {
             'standard' = "DO-330";
             volume = "1";
@@ -294,6 +294,28 @@ package VanguardRequirements {
             'standard' = "DO-330";
             volume = "1";
             clause = "Hook CLI Dispatch";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-006-06'> ManifestTableAndKeyValidation :> FailClosedCliAndConfig {
+        doc /* Vanguard shall reject unknown top-level manifest tables, non-table sections, and unrecognised section keys outside custom tables. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Manifest Table and Key Schema";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-006-07'> ManifestValueTypeValidation :> FailClosedCliAndConfig {
+        doc /* Vanguard shall reject manifest values and nested sub-tables that violate declared scalar, list, or mapping types. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Manifest Value Type Schema";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }
@@ -916,7 +938,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-014'> ProjectOnboardingScaffolding {
-        doc /* Vanguard shall bootstrap new C++23 and Python repositories with uniform development standards and verification gates. */
+        doc /* Vanguard shall bootstrap new C++23 and Python repositories with uniform development standards, test matrices, and verification gates. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -927,7 +949,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-014-01'> ProjectTemplateRendering :> ProjectOnboardingScaffolding {
-        doc /* Vanguard shall render starter manifests, build scripts, agent guides, and style configs for new repositories. */
+        doc /* Vanguard shall assemble complete project file maps with schema-valid manifests, starter models, and TCB records. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -938,11 +960,22 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-014-02'> ProjectWorkspaceBootstrap :> ProjectOnboardingScaffolding {
-        doc /* Vanguard shall scaffold repository directories, starter models, and Git hooks without overwriting existing files unless forced. */
+        doc /* Vanguard shall scaffold repository directories, atomic starter models, and Git hooks without overwriting existing files unless forced. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
             clause = "Project Scaffolding";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-014-03'> ProjectStarterArtefactTemplates :> ProjectOnboardingScaffolding {
+        doc /* Vanguard shall render C++23 and Python starter manifests, models, sources, and test suites satisfying Vanguard gates. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Starter Artefact Templates";
             normType = "shall";
             uri = "rules/CODING_STANDARDS.md";
         }

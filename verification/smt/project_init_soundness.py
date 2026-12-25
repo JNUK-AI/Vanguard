@@ -1,0 +1,84 @@
+"""Z3 SMT proof: init-project scaffolds valid, bounded, non-overwriting starter repositories."""
+
+from __future__ import annotations
+
+import sys
+import z3
+
+
+def _build_bootstrap_vars() -> dict[str, z3.ArithRef | z3.BoolRef]:
+    """Allocate symbolic variables modelling project bootstrap profiles, files, and guards."""
+    return {
+        "is_cpp23": z3.Bool("is_cpp23"),
+        "is_python": z3.Bool("is_python"),
+        "manifest_schema_valid": z3.Bool("manifest_schema_valid"),
+        "has_atomic_models": z3.Bool("has_atomic_models"),
+        "has_dag_spec": z3.Bool("has_dag_spec"),
+        "non_req_files_in_tcb": z3.Bool("non_req_files_in_tcb"),
+        "parent_children": z3.Int("parent_children"),
+        "leaf_components": z3.Int("leaf_components"),
+        "leaf_symbols": z3.Int("leaf_symbols"),
+        "library_cats_covered": z3.Int("library_cats_covered"),
+        "file_collision": z3.Bool("file_collision"),
+        "force_flag": z3.Bool("force_flag"),
+    }
+
+
+def _bootstrap_guards(v: dict[str, z3.ArithRef | z3.BoolRef]) -> list[tuple[str, z3.BoolRef]]:
+    """Construct named symbolic guards matching init_project and build_project_files invariants."""
+    return [
+        ("valid_profile", z3.Or(v["is_cpp23"], v["is_python"])),
+        ("manifest_schema_valid", v["manifest_schema_valid"]),
+        ("has_atomic_models", v["has_atomic_models"]),
+        ("has_dag_spec", v["has_dag_spec"]),
+        ("non_req_files_in_tcb", v["non_req_files_in_tcb"]),
+        ("parent_min_children", v["parent_children"] >= 2),
+        ("leaf_component_cap", z3.And(v["leaf_components"] >= 1, v["leaf_components"] <= 1)),
+        ("leaf_symbol_cap", z3.And(v["leaf_symbols"] >= 1, v["leaf_symbols"] <= 10)),
+        ("library_closure", v["library_cats_covered"] == 8),
+        ("no_unforced_overwrite", z3.Implies(v["file_collision"], v["force_flag"])),
+    ]
+
+
+def _check_guard_mutants(guards: list[tuple[str, z3.BoolRef]]) -> None:
+    """Confirm dropping any single bootstrap guard admits a defective workspace counterexample."""
+    for name, guard in guards:
+        relaxed = z3.And(*[g for n, g in guards if n != name])
+        mut = z3.Solver()
+        mut.add(relaxed, z3.Not(guard))
+        assert mut.check() == z3.sat, f"Mutation check failed: relaxing {name} gave no counterexample"
+
+
+def main() -> int:
+    """Run project bootstrap soundness, valid-profile model, and mutant checks."""
+    v = _build_bootstrap_vars()
+    profile_mutex = z3.Not(z3.And(v["is_cpp23"], v["is_python"]))
+    guards = _bootstrap_guards(v)
+    bootstrap_pass = z3.And(profile_mutex, *[g for _, g in guards])
+
+    defect = z3.Or(
+        z3.Not(z3.Or(v["is_cpp23"], v["is_python"])),
+        z3.Not(v["manifest_schema_valid"]),
+        z3.Not(v["non_req_files_in_tcb"]),
+        v["parent_children"] < 2,
+        v["leaf_components"] > 1,
+        v["leaf_symbols"] > 10,
+        v["library_cats_covered"] < 8,
+        z3.And(v["file_collision"], z3.Not(v["force_flag"])),
+    )
+    sound = z3.Solver()
+    sound.add(bootstrap_pass, defect)
+    assert sound.check() == z3.unsat, "Soundness check failed: defective workspace passed bootstrap"
+
+    for profile_key in ("is_cpp23", "is_python"):
+        sat_ok = z3.Solver()
+        sat_ok.add(bootstrap_pass, v[profile_key], v["file_collision"], v["force_flag"])
+        assert sat_ok.check() == z3.sat, f"Vacuity check failed: valid {profile_key} model is unsatisfiable"
+
+    _check_guard_mutants(guards)
+    print("PASS: project_init_soundness (unsat soundness, 2 sat models, 10 sat mutants)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

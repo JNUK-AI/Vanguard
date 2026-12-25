@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import pathlib
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -177,6 +181,89 @@ class SystemWorkflowTests(unittest.TestCase):
             self.assertNotEqual(failed.returncode, 0)
             self.assertIn("Running gate: ste100", failed.stdout)
             self.assertNotIn("Running gate: code-standards", failed.stdout)
+
+
+    def _write_local_toolchain_lock(self, dst: pathlib.Path) -> None:
+        """Write a local toolchain.lock matching installed cache binaries for temp end-to-end checks."""
+        tools_dir = pathlib.Path(os.environ.get("VANGUARD_TOOLS_DIR") or (ROOT / ".cache" / "verify-tools")).resolve()
+        syster = tools_dir / "bin" / "syster"
+        z3_py = tools_dir / "z3-venv" / "bin" / "python"
+        tlc_jar = tools_dir / "tlc" / "tla2tools.jar"
+        java = tools_dir / "bin" / "java"
+        z3_lib = next((tools_dir / "z3-venv").rglob("libz3.so"))
+        syster_ver = subprocess.check_output([str(syster), "--version"], text=True).strip()
+        z3_ver = subprocess.check_output([str(z3_py), "-c", "import z3; print(z3.get_version_string())"], text=True).strip()
+        tlc_proc = subprocess.run([str(java), "-cp", str(tlc_jar), "tlc2.TLC", "-help"], text=True, capture_output=True)
+        match = re.search(r"Version\s+([0-9.]+)", tlc_proc.stdout + tlc_proc.stderr)
+        self.assertIsNotNone(match)
+        lock = {
+            "schema_version": 1,
+            "tools_dir_env": "VANGUARD_TOOLS_DIR",
+            "tools": {
+                "sysml_validator": {"executable": str(syster), "version": syster_ver, "sha256": hashlib.sha256(syster.read_bytes()).hexdigest()},
+                "z3": {"python": str(z3_py), "lib_path": str(z3_lib), "version": z3_ver, "sha256": hashlib.sha256(z3_lib.read_bytes()).hexdigest()},
+                "tlc": {"java": str(java), "jar": str(tlc_jar), "version": match.group(1), "sha256": hashlib.sha256(tlc_jar.read_bytes()).hexdigest()},
+            },
+        }
+        (dst / "verification" / "toolchain.lock").write_text(json.dumps(lock, indent=2), encoding="utf-8")
+
+    def _run_cli_ok(self, cmd: list[str]) -> subprocess.CompletedProcess[str]:
+        """Run a CLI command and assert exit code zero with full stderr diagnostics."""
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, f"Command failed: {cmd}\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
+        return proc
+
+    def test_init_project_python_passes_full_gate_suite_and_sysml_verify(self) -> None:
+        if not (ROOT / ".cache" / "verify-tools" / "bin" / "syster").exists():
+            self.skipTest("Local verification tools cache absent")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "beta_py"
+            bdir = root / "build"
+            self._run_cli_ok([sys.executable, str(CLI), "init-project", str(root), "--name", "Beta Py", "--profile", "python"])
+            self._write_local_toolchain_lock(root)
+            for args in (
+                ["ste100", str(root)],
+                ["code-standards", str(root)],
+                ["dag", str(root)],
+                ["test-matrix", str(root), str(bdir)],
+                ["sysml-verify", str(root), str(bdir)],
+            ):
+                self._run_cli_ok([sys.executable, str(CLI), *args])
+            report = json.loads((bdir / "verification" / "sysml_verify_report.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["status"], "PASS")
+            self.assertEqual(report["requirements_count"], 3)
+            self.assertEqual(report["orphan_code_audit"]["orphans"], 0)
+            self.assertEqual(report["orphan_code_audit"]["dangling_ids"], 0)
+            self.assertEqual(report["orphan_code_audit"]["component_mismatches"], 0)
+            self.assertGreater(report["orphan_code_audit"]["symbols_checked"], 0)
+
+    def test_init_project_cpp23_passes_full_gate_suite_and_sysml_verify(self) -> None:
+        if not (ROOT / ".cache" / "verify-tools" / "bin" / "syster").exists() or not shutil.which("cmake") or not shutil.which("doxygen"):
+            self.skipTest("Required C++23 verification tools absent")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "alpha_core"
+            bdir = root / "build"
+            self._run_cli_ok([sys.executable, str(CLI), "init-project", str(root), "--name", "Alpha Core", "--profile", "cpp23"])
+            self._write_local_toolchain_lock(root)
+            self._run_cli_ok(["cmake", "-S", str(root), "-B", str(bdir)])
+            self._run_cli_ok(["cmake", "--build", str(bdir)])
+            for args in (
+                ["format", str(root)],
+                ["ste100", str(root)],
+                ["code-standards", str(root)],
+                ["dag", str(root)],
+                ["doxygen", str(root), str(bdir)],
+                ["test-matrix", str(root), str(bdir)],
+                ["sysml-verify", str(root), str(bdir)],
+            ):
+                self._run_cli_ok([sys.executable, str(CLI), *args])
+            report = json.loads((bdir / "verification" / "sysml_verify_report.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["status"], "PASS")
+            self.assertEqual(report["requirements_count"], 3)
+            self.assertEqual(report["orphan_code_audit"]["orphans"], 0)
+            self.assertEqual(report["orphan_code_audit"]["dangling_ids"], 0)
+            self.assertEqual(report["orphan_code_audit"]["component_mismatches"], 0)
+            self.assertGreater(report["orphan_code_audit"]["symbols_checked"], 0)
 
 
 if __name__ == "__main__":

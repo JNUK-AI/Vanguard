@@ -11,6 +11,7 @@ from vanguard.code_standards import (
 )
 from vanguard.commit_report import validate_report_text
 from vanguard.config import VanguardConfig
+from vanguard.config_schema import ManifestSchemaError, validate_manifest_schema
 from vanguard.ste100_check import check_british_english, check_metric_si_units
 from vanguard.sysml import extract_block, has_direct_doc, mask_sysml_comments, strip_sysml_comments
 from vanguard.traceability import parse_attrs, trace_gtest
@@ -62,6 +63,27 @@ def _mutate(rng: random.Random, base: str) -> str:
     return "".join(chars[:512])
 
 
+def _fuzz_manifest_schema(rng: random.Random, sample: str) -> None:
+    """Fuzz validate_manifest_schema with mutated dictionaries expecting only ManifestSchemaError."""
+    scalar_pool: list[object] = [sample, 42, 3.14, True, False, None, [sample, 1], {"k": sample}]
+    section_pool = ("project", "sysml", "testing", "hooks", "custom", "dag", "abi", sample[:12] or "bad")
+    sec = rng.choice(section_pool)
+    payload: dict[str, object]
+    mode = rng.randint(0, 3)
+    if mode == 0:
+        payload = {sec: rng.choice(scalar_pool)}
+    elif mode == 1:
+        payload = {sec: {"name": rng.choice(scalar_pool), "gates": rng.choice(scalar_pool), sample[:8]: rng.choice(scalar_pool)}}
+    elif mode == 2:
+        payload = {"custom": {sample[:10] or "meta": rng.choice(scalar_pool)}}
+    else:
+        payload = {"hooks": {"pre_commit": rng.choice(scalar_pool), "pre-commit": rng.choice(scalar_pool)}}
+    try:
+        validate_manifest_schema(payload)
+    except ManifestSchemaError:
+        _ = 0  # Malformed fuzz manifests are expected to raise ManifestSchemaError.
+
+
 def run_fuzz_suite(*, iterations: int = 400, seed: int = 1337) -> dict[str, int]:
     """Run bounded property and mutation fuzzing over Vanguard parsers and style checks."""
     rng = random.Random(seed)
@@ -95,6 +117,7 @@ def run_fuzz_suite(*, iterations: int = 400, seed: int = 1337) -> dict[str, int]
                 trace_gtest(sample, "Walking.\n  Moves\n")
             except ValueError:
                 _ = 0  # Malformed fuzz samples are expected to raise ValueError.
+            _fuzz_manifest_schema(rng, sample)
         except Exception:
             crashes += 1
             raise

@@ -1,5 +1,5 @@
 BasedOnStyle: WebKit
-Standard: c++23
+Standard: Latest
 IndentWidth: 4
 TabWidth: 4
 UseTab: Never

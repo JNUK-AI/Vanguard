@@ -7,6 +7,8 @@ import pathlib
 import tomllib
 from typing import Any
 
+from .config_schema import validate_manifest_schema
+
 
 VANGUARD_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -177,4 +179,5 @@ def load_config(source_root: pathlib.Path, config_path: pathlib.Path | None = No
     if not target.is_file():
         raise RuntimeError(f"Missing Vanguard configuration file: {target}")
     raw = tomllib.loads(target.read_text(encoding="utf-8"))
+    validate_manifest_schema(raw)
     return VanguardConfig(source_root=resolved_root, config_path=target, raw=raw)

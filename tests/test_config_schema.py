@@ -1,0 +1,258 @@
+"""Unit, resilience, and performance tests for fail-closed vanguard.toml schema validation."""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+import tempfile
+import time
+import tomllib
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from vanguard.config import load_config
+from vanguard.config_schema import ManifestSchemaError, validate_manifest_schema
+
+
+_VALID_COMPREHENSIVE_MANIFEST = """
+[project]
+name = "demo"
+
+[toolchain]
+lock_file = "verification/toolchain.lock"
+
+[sysml]
+roots = ["models/sysml"]
+stdlib_mode = "none"
+include_vanguard_normative = true
+require_direct_doc = true
+require_wired_defs = true
+strict_hygiene = true
+
+[traceability]
+impl_roots = ["src"]
+extensions = [".py"]
+strict_symbol_component_match = true
+strict_tcb_paths = true
+[traceability.exclude_under]
+src = ["__pycache__"]
+
+[granularity]
+enabled = true
+max_sentences = 1
+max_words = 25
+max_symbols_per_leaf = 10
+
+[abi]
+[[abi.enums]]
+sysml_file = "m.sysml"
+sysml_part = "Codes"
+cpp_file = "h.hpp"
+cpp_enum = "Code"
+ordinal_fallback = false
+[[abi.constants]]
+sysml_file = "m.sysml"
+sysml_part = "Layout"
+cpp_file = "h.hpp"
+constexpr = ["kSize"]
+[abi.constants.sizeof]
+kHdr = "Hdr"
+[abi.constants.offsetof]
+kField = ["Hdr", "field"]
+[abi.constants.derived.kBody]
+lhs = "kHdr"
+rhs = "kField"
+op = "sub"
+
+[proofs]
+smt_dirs = ["verification/smt"]
+timeout_s = 30
+bmc_timeout_sec = 45  # si-compat
+
+[format]
+style = "file"
+forbid_using_namespace = true
+[[format.targets]]
+dir = "include"
+extensions = [".hpp"]
+
+[doxygen]
+doxyfile = "Doxyfile"
+project_roots = ["include"]
+[[doxygen.ast_profiles]]
+name = "core"
+flags = ["-std=c++23"]
+umbrella_header_dirs = ["include"]
+
+[ste100]
+markdown_files = ["README.md"]
+enforce_british_english = true
+enforce_metric_si_units = true
+[[ste100.comment_targets]]
+dir = "include"
+extensions = [".hpp"]
+
+[coverage]
+scope_dir = "include"
+min_line_pct = 90
+timeout_s = 60
+
+[sanitizers]  # uk-compat
+allow_empty = true
+require_all_glob = "tests/*.cpp"
+[[sanitizers.fuzz_targets]]  # uk-compat
+name = "fuzz_a"
+source = "fuzz.cpp"
+run_args = ["-runs=10"]
+[[sanitizers.test_suites]]  # uk-compat
+name = "suite_a"
+sources = ["t.cpp"]
+env = { ASAN_OPTIONS = "detect_leaks=0" }
+
+[testing]
+profile = "library"
+default_timeout_s = 30
+[[testing.waivers]]
+category = "usability"
+rationale = "Library only."
+[[testing.gates]]
+id = "perf"
+category = "performance"
+driver = "structured_report"
+format = "metrics_json"
+report_file = "m.json"
+[testing.gates.min_metrics]
+throughput = 10
+[testing.gates.max_metrics]
+latency_ms = 25.5
+
+[dag]
+sysml_file = "arch.sysml"
+[dag.library_isolation]
+lib_dir = "lib"
+extensions = [".hpp"]
+forbidden_prefixes = ["src/"]
+
+[hooks]
+build_dir = "build"
+[hooks.pre_commit]
+gates = ["ste100", "dag"]
+
+[commit_report]
+report_dir = "docs/reports/commits"
+min_visual_aides = 2
+
+[code_standards]
+python_roots = ["src"]
+py_max_file_lines = 800
+
+[gtest]
+model = "model/Game.sysml"
+single_host = false
+contracts = ["attribute x : ScalarValues::Integer;"]
+
+[custom]
+owner = "team-alpha"
+flags = [1, "two", true]
+[custom.nested]
+note = "Unrestricted downstream metadata."
+"""
+
+
+class ManifestSchemaTests(unittest.TestCase):
+    """Verify strict schema validation across all supported Vanguard manifest tables."""
+
+    def _assert_rejected(self, toml_text: str, pattern: str = "") -> None:
+        """Load toml_text and assert ManifestSchemaError inherits RuntimeError and ValueError."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text(toml_text, encoding="utf-8")
+            with self.assertRaises(ManifestSchemaError) as ctx:
+                load_config(root)
+            self.assertIsInstance(ctx.exception, RuntimeError)
+            self.assertIsInstance(ctx.exception, ValueError)
+            if pattern:
+                self.assertRegex(str(ctx.exception), pattern)
+
+    def test_valid_comprehensive_manifest_and_custom_table(self) -> None:
+        validate_manifest_schema(tomllib.loads(_VALID_COMPREHENSIVE_MANIFEST))
+
+    def test_dag_library_isolation_array_of_tables_accepted(self) -> None:
+        manifest = (
+            '[dag]\nsysml_file = "arch.sysml"\n'
+            '[[dag.library_isolation]]\nlib_dir = "lib/a"\nextensions = [".hpp"]\n'
+            '[[dag.library_isolation]]\nlib_dir = "lib/b"\nforbidden_substrings = ["/app/"]\n'
+        )
+        validate_manifest_schema(tomllib.loads(manifest))
+
+    def test_rejects_root_unknown_tables_non_tables_and_alias_conflicts(self) -> None:
+        with self.assertRaisesRegex(ManifestSchemaError, "Manifest root must be a TOML table"):
+            validate_manifest_schema([])  # type: ignore[arg-type]
+        self._assert_rejected('[code-standards]\npython_roots = ["src"]\n', "Unknown top-level")
+        self._assert_rejected('[unknown]\nflag = true\n', "Unknown top-level")
+        self._assert_rejected('project = "demo"\n', "must be a TOML table")
+        self._assert_rejected(
+            '[sanitisers]\nallow_empty = true\n[sanitizers]\nallow_empty = true\n',  # uk-compat
+            "Conflicting manifest tables",
+        )
+
+    def test_rejects_unrecognised_keys_across_sections(self) -> None:
+        cases = [
+            ('[traceability]\nstrict_symbol_component_matching = true\n', "Unrecognised key"),
+            ('[code_standards]\nbad_key = 1\n', "Unrecognised key"),
+            ('[hooks]\nbad_key = 1\n', "Unrecognised key"),
+            ('[hooks.pre_commit]\nbad_key = 1\n', "Unrecognised key"),
+            ('[[testing.gates]]\nid = "g"\nbogus = 1\n', "Unrecognised key"),
+            ('[[testing.waivers]]\ncategory = "fuzz"\nbogus = "x"\n', "Unrecognised key"),
+        ]
+        for toml_text, pattern in cases:
+            with self.subTest(toml_text=toml_text):
+                self._assert_rejected(toml_text, pattern)
+
+    def test_rejects_type_mismatches_and_bool_as_number(self) -> None:
+        cases = [
+            ('[project]\nname = 123\n', "must be a string"),
+            ('[sysml]\nstrict_hygiene = "yes"\n', "must be a boolean"),
+            ('[code_standards]\npy_max_file_lines = true\n', "must be an integer"),
+            ('[testing]\ndefault_timeout_s = false\n', "must be a number"),
+            ('[sysml]\nroots = "models/sysml"\n', "must be a list of strings"),
+            ('[sysml]\nroots = [123]\n', "must be a list of strings"),
+            ('[sanitisers]\nrequire_all_glob = 123\n', "must be a string or list of strings"),
+            ('[traceability]\nexclude_under = ["bad"]\n', "must be a TOML table"),
+            ('[traceability.exclude_under]\nsrc = "pycache"\n', "must be a list of strings"),
+            ('[[sanitisers.test_suites]]\nname = "s"\n[sanitisers.test_suites.env]\nK = 1\n', "must be a string"),
+            ('[[testing.gates]]\nid = "m"\n[testing.gates.min_metrics]\nx = true\n', "must be a number"),
+        ]
+        for toml_text, pattern in cases:
+            with self.subTest(toml_text=toml_text):
+                self._assert_rejected(toml_text, pattern)
+
+    def test_rejects_malformed_nested_tables_and_hooks(self) -> None:
+        cases = [
+            ('[testing]\ngates = "not-a-list"\n', "array of TOML tables"),
+            ('[testing]\ngates = ["bad"]\n', "must be a TOML table"),
+            ('[[abi.constants]]\nsysml_file = "a"\n[abi.constants.offsetof]\nk = ["only_one"]\n', "2-element list"),
+            ('[[abi.constants]]\nsysml_file = "a"\n[abi.constants.derived]\nk = "bad"\n', "must be a TOML table"),
+            ('[[abi.constants]]\nsysml_file = "a"\n[abi.constants.derived.k]\nbad = "x"\n', "Unrecognised key"),
+            ('[hooks.pre_commit]\ngates = ["ste100"]\n[hooks.pre-commit]\ngates = ["dag"]\n', "Conflicting hook tables"),
+            ('[hooks]\npre_commit = "bad"\n', "must be a TOML table"),
+            ('[hooks.pre_commit]\ngates = "ste100"\n', "must be a list"),
+            ('[hooks.pre_commit]\ngates = [123]\n', "non-empty strings"),
+            ('[hooks.pre_commit]\nbuild_dir = 99\n', "must be a string"),
+        ]
+        for toml_text, pattern in cases:
+            with self.subTest(toml_text=toml_text):
+                self._assert_rejected(toml_text, pattern)
+
+    def test_schema_validation_meets_performance_budget(self) -> None:
+        start = time.perf_counter()
+        load_config(ROOT)
+        elapsed_s = time.perf_counter() - start
+        self.assertLessEqual(elapsed_s, 0.050, f"load_config() took {elapsed_s * 1000:.2f} ms (limit 50 ms)")
+
+
+if __name__ == "__main__":
+    unittest.main()

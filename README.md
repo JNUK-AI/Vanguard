@@ -155,6 +155,8 @@ python3 vanguard.py init-project /path/to/repo --profile python --install-hooks
 python3 vanguard.py code-standards .
 ```
 
+`load_config()` validates every `vanguard.toml` manifest fail closed against Vanguard's schema. It rejects unknown tables, unrecognised keys, alias conflicts, and wrong value types. Store custom downstream metadata or local hook parameters inside `[custom]`. Both `init-project` profiles scaffold schema-valid manifests, atomic `SysML` models, `DAG` specs, `TCB` records, and library test matrices.
+
 ## Commit Engineering Reports
 
 Every substantive commit includes a versioned Markdown report at `docs/reports/commits/YYYY-MM-DD-<slug>.md` (configurable in `[commit_report]`). Prefix filenames with today's ISO date and exclude time. The `commit-msg` hook, `ENABLE_COMMIT_REPORT` CMake option, and `commit-report` subcommand enforce this rule fail closed.

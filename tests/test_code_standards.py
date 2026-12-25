@@ -288,6 +288,7 @@ class CodeStandardsTests(unittest.TestCase):
             self.assertIn("Bootstrapped", format_init_summary(target, "cpp23", created))
             with self.assertRaises(RuntimeError):
                 init_project(target, InitOptions(name="Alpha Core", profile="cpp23", force=False))
+            self.assertEqual(vanguard_main(["format", str(target)]), 0)
             self.assertEqual(vanguard_main(["code-standards", str(target)]), 0)
             self.assertEqual(vanguard_main(["dag", str(target)]), 0)
             self.assertEqual(run_ste100_check(load_config(target)), 0)
@@ -359,6 +360,7 @@ class CodeStandardsTests(unittest.TestCase):
                 0,
             )
             self.assertEqual(vanguard_main(["code-standards", str(target)]), 0)
+            self.assertEqual(vanguard_main(["dag", str(target)]), 0)
             self.assertEqual(run_ste100_check(load_config(target)), 0)
             for hook in ("pre-commit", "commit-msg", "pre-push"):
                 hp = target / ".git" / "hooks" / hook

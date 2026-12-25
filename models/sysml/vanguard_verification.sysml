@@ -382,8 +382,8 @@ package VanguardVerification {
             subsystem = "Core";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/cli.py, vanguard/config.py, vanguard.py";
-            smtProof = "";
+            component = "vanguard/cli.py, vanguard/config.py, vanguard/config_schema.py, vanguard.py";
+            smtProof = "verification/smt/manifest_schema_soundness.py";
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";
             runtimeTest = "tests/test_self_verification.py";
@@ -429,38 +429,38 @@ package VanguardVerification {
     }
 
     verification def VerifyCoreConfigManifestLoading {
-        doc /* Traces TOML manifest loading and core configuration accessors to unit and coverage tests. */
+        doc /* Traces TOML manifest schema validation and core configuration accessors to SMT, unit, and coverage tests. */
         @VerificationTrace {
             requirementId = "REQ-VG-006-03";
             parentRequirementId = "REQ-VG-006";
             subsystem = "Core";
-            status = "runtime";
+            status = "verified";
             targetPhase = "Phase 1";
             component = "vanguard/config.py";
-            smtProof = "";
+            smtProof = "verification/smt/manifest_schema_soundness.py";
             bmcProof = "";
-            tlaModel = "";
-            runtimeTest = "tests/test_vanguard.py";
-            testCategories = "unit, coverage";
-            testTargets = "unit_core, coverage_python";
+            tlaModel = "verification/tla/VanguardGatePipeline.tla";
+            runtimeTest = "tests/test_config_schema.py";
+            testCategories = "unit, coverage, resilience";
+            testTargets = "unit_core, coverage_python, resilience_faults";
         }
     }
 
     verification def VerifyQualityConfigSectionAccessors {
-        doc /* Traces quality, style, testing, and hook config accessors to unit and integration tests. */
+        doc /* Traces validated quality, style, testing, and hook config accessors to SMT, unit, and integration tests. */
         @VerificationTrace {
             requirementId = "REQ-VG-006-04";
             parentRequirementId = "REQ-VG-006";
             subsystem = "Core";
-            status = "runtime";
+            status = "verified";
             targetPhase = "Phase 1";
             component = "vanguard/config.py";
-            smtProof = "";
+            smtProof = "verification/smt/manifest_schema_soundness.py";
             bmcProof = "";
             tlaModel = "";
-            runtimeTest = "tests/test_vanguard.py";
-            testCategories = "unit, integration";
-            testTargets = "unit_core, integration_pipeline";
+            runtimeTest = "tests/test_config_schema.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
         }
     }
 
@@ -479,6 +479,42 @@ package VanguardVerification {
             runtimeTest = "tests/test_system_workflow.py";
             testCategories = "unit, integration, system, usability";
             testTargets = "unit_core, integration_pipeline, system_e2e, usability_cli";
+        }
+    }
+
+    verification def VerifyManifestTableAndKeyValidation {
+        doc /* Traces top-level manifest table, non-table section, and section key validation to SMT and schema tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-006-06";
+            parentRequirementId = "REQ-VG-006";
+            subsystem = "Core";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/config_schema.py";
+            smtProof = "verification/smt/manifest_schema_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_config_schema.py";
+            testCategories = "unit, fuzz, security, resilience";
+            testTargets = "unit_core, fuzz_parsers, security_static, resilience_faults";
+        }
+    }
+
+    verification def VerifyManifestValueTypeValidation {
+        doc /* Traces manifest scalar, list, mapping, and nested sub-table type checks to SMT and schema tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-006-07";
+            parentRequirementId = "REQ-VG-006";
+            subsystem = "Core";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/config_schema.py";
+            smtProof = "verification/smt/manifest_schema_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_config_schema.py";
+            testCategories = "unit, coverage, fuzz, resilience";
+            testTargets = "unit_core, coverage_python, fuzz_parsers, resilience_faults";
         }
     }
 
@@ -1488,51 +1524,69 @@ package VanguardVerification {
         @VerificationTrace {
             requirementId = "REQ-VG-014";
             subsystem = "Onboarding";
-            status = "runtime";
+            status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/project_init.py";
-            smtProof = "";
+            component = "vanguard/project_init.py, vanguard/project_init_templates.py";
+            smtProof = "verification/smt/project_init_soundness.py";
             bmcProof = "";
             tlaModel = "";
-            runtimeTest = "tests/test_code_standards.py";
-            testCategories = "unit, coverage, usability";
-            testTargets = "unit_core, coverage_python, usability_cli";
+            runtimeTest = "tests/test_system_workflow.py";
+            testCategories = "unit, integration, system, coverage, usability";
+            testTargets = "unit_core, integration_pipeline, system_e2e, coverage_python, usability_cli";
         }
     }
 
     verification def VerifyProjectTemplateRendering {
-        doc /* Traces starter manifest, CMake, agent guide, and source template rendering to unit tests. */
+        doc /* Traces complete project file map assembly and manifest schema validation to SMT and tests. */
         @VerificationTrace {
             requirementId = "REQ-VG-014-01";
             parentRequirementId = "REQ-VG-014";
             subsystem = "Onboarding";
-            status = "runtime";
+            status = "verified";
             targetPhase = "Phase 1";
             component = "vanguard/project_init.py";
-            smtProof = "";
+            smtProof = "verification/smt/project_init_soundness.py";
             bmcProof = "";
             tlaModel = "";
             runtimeTest = "tests/test_code_standards.py";
-            testCategories = "unit, coverage";
-            testTargets = "unit_core, coverage_python";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
         }
     }
 
     verification def VerifyProjectWorkspaceBootstrap {
-        doc /* Traces workspace scaffolding, overwrite guards, and Git hook installation to unit and CLI tests. */
+        doc /* Traces workspace scaffolding, atomic models, overwrite guards, and Git hooks to SMT and tests. */
         @VerificationTrace {
             requirementId = "REQ-VG-014-02";
             parentRequirementId = "REQ-VG-014";
             subsystem = "Onboarding";
-            status = "runtime";
+            status = "verified";
             targetPhase = "Phase 1";
             component = "vanguard/project_init.py";
-            smtProof = "";
+            smtProof = "verification/smt/project_init_soundness.py";
             bmcProof = "";
             tlaModel = "";
-            runtimeTest = "tests/test_code_standards.py";
-            testCategories = "unit, usability";
-            testTargets = "unit_core, usability_cli";
+            runtimeTest = "tests/test_system_workflow.py";
+            testCategories = "unit, system, resilience, usability";
+            testTargets = "unit_core, system_e2e, resilience_faults, usability_cli";
+        }
+    }
+
+    verification def VerifyProjectStarterArtefactTemplates {
+        doc /* Traces C++23 and Python starter manifests, models, sources, and test suite rendering to SMT and tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-014-03";
+            parentRequirementId = "REQ-VG-014";
+            subsystem = "Onboarding";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/project_init_templates.py";
+            smtProof = "verification/smt/project_init_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_system_workflow.py";
+            testCategories = "unit, integration, system, coverage";
+            testTargets = "unit_core, integration_pipeline, system_e2e, coverage_python";
         }
     }
 }
