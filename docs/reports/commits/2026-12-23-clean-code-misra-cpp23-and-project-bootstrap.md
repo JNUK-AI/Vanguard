@@ -7,7 +7,7 @@
 
 ## 1. Executive Summary
 
-This change establishes a single, uniform development standard across all current and new Vanguard-consuming repositories. It introduces the `code-standards` gate (`REQ-VG-013`) enforcing **Clean Code** metrics across Python and C++23 (`<= 50` body lines, `<= 5` parameters, `<= 4` nesting levels, `<= 12` McCabe cyclomatic complexity), **Object-Oriented Programming (`OOP`)** design guidance, architecture-defined module folders (`ARCH-001`), and twenty-two contiguous **MISRA C++:2023** lexical, structural, and real Clang 19 JSON-AST rules (`MISRA-M23-001`..`MISRA-M23-022`, including C-style casts, virtual destructors on non-`final` polymorphic bases, Rule of Zero or Five, `const`-by-default methods and pointer/reference parameters, obvious-only `auto`, and directory-matching namespaces). To preserve full C++23 expressiveness without weakening safety rules globally, Vanguard enforces an explicit register of 15 approved C++23 feature exemptions annotated inline with rationale. It also introduces the `init-project` scaffolder (`REQ-VG-014`), shared `rules/CODING_STANDARDS.md`, and starter `.clang-format`, `.clang-tidy`, and `AGENTS.md.in` templates so new C++23 and Python repositories start identically from day one. Across 23 files (`+2605` / `-14` lines, net `+2591` `LOC`), every new Python function passes Vanguard's own Clean Code limits with zero suppressions, and coverage rises to `85.0%` lines, `87.0%` functions, and `72.7%` branches.
+This change establishes a single, uniform development standard across all current and new Vanguard-consuming repositories. It introduces the `code-standards` gate (`REQ-VG-013`) enforcing **Clean Code** metrics across Python and C++23 (`<= 50` body lines, `<= 5` parameters, `<= 4` nesting levels, `<= 12` McCabe cyclomatic complexity), **Object-Oriented Programming (`OOP`)** design guidance, architecture-defined module folders (`ARCH-001`), and twenty-two contiguous **MISRA C++:2023** lexical, structural, and real Clang 19 JSON-AST rules (`MISRA-M23-001`..`MISRA-M23-022`, including C-style casts, virtual destructors on non-`final` polymorphic bases, Rule of Zero or Five, `const`-by-default methods and pointer/reference parameters, obvious-only `auto`, and directory-matching namespaces). To preserve full C++23 expressiveness without weakening safety rules globally, Vanguard enforces an explicit register of 15 approved C++23 feature exemptions annotated inline with rationale. It also introduces the `init-project` scaffolder (`REQ-VG-014`), shared `rules/CODING_STANDARDS.md`, and starter `.clang-format`, `.clang-tidy`, and `AGENTS.md.in` templates so new C++23 and Python repositories start identically from day one. Across 22 non-report files (`+2591` / `-14` lines, net `+2577` `LOC`), every new Python function passes Vanguard's own Clean Code limits with zero suppressions, and coverage rises to `85.0%` lines, `87.0%` functions, and `72.7%` branches.
 
 ## 2. Architectural and Behavioural Analysis
 
@@ -72,19 +72,19 @@ $$
 
 This guarantees strict fail-closed soundness: neither an unregistered C++23 feature key nor an under-justified rationale can silence any MISRA C++:2023 diagnostic.
 
-For this commit spanning 23 files across 9 top-level subsystems:
+For this commit spanning 22 non-report files across 9 top-level subsystems:
 
 $$
-\Delta L = L_{\text{added}} - L_{\text{deleted}} = 2605 - 14 = +2591\ \text{LOC}
+\Delta L = L_{\text{added}} - L_{\text{deleted}} = 2591 - 14 = +2577\ \text{LOC}
 $$
 
 $$
-\mu_{\text{sub}} = \frac{2619}{9} = 291.0\ \text{LOC/subsystem}, \qquad \sigma_{\text{sub}} = 447.9\ \text{LOC/subsystem}
+\mu_{\text{sub}} = \frac{2605}{9} = 289.4\ \text{LOC/subsystem}, \qquad \sigma_{\text{sub}} = 448.5\ \text{LOC/subsystem}
 $$
 
 ## 4. Quantitative Findings and Visualisations
 
-The vector `SVG` chart below shows line churn across all nine impacted subsystems (`57.7%` in `vanguard/`, `16.0%` in `tests/`, `9.2%` in `models/`).
+The vector `SVG` chart below shows line churn across all nine impacted subsystems (`58.0%` in `vanguard/`, `16.1%` in `tests/`, `9.3%` in `models/`).
 
 ![Subsystem diff profile for clean code misra cpp23 and project bootstrap](figures/2026-12-23-clean-code-misra-cpp23-and-project-bootstrap-diff-profile.svg)
 
@@ -115,8 +115,8 @@ xychart-beta
 | `vanguard` | 4 | +1511 | -0 | 1511 |
 | `tests` | 2 | +419 | -0 | 419 |
 | `models` | 3 | +242 | -0 | 242 |
-| `templates` | 5 | +129 | -4 | 133 |
 | `rules` | 2 | +126 | -1 | 127 |
+| `templates` | 4 | +115 | -4 | 119 |
 | `verification` | 1 | +117 | -0 | 117 |
 | `(root)` | 4 | +49 | -7 | 56 |
 | `cmake` | 1 | +8 | -1 | 9 |

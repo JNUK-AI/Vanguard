@@ -55,10 +55,10 @@ $$
 S_{\text{manifest}}(M) = \bigwedge_{e \in M} \bigl(\operatorname{isTable}(e) \land e \in K \cup \{\text{custom}\}\bigr) \land \neg(u_{\text{uk}} \land u_{\text{us}}) \land \bigwedge_{e \ne \text{custom}} \bigl(\operatorname{keys}(e) \subseteq \mathcal{K}_e \land \operatorname{typed}(e)\bigr)
 $$
 
-2. **Bootstrap Soundness (`project_init_soundness.py`):** Every accepted workspace selects exactly one profile $p \in \{\text{cpp23}, \text{python}\}$, produces a schema-valid manifest, traces non-requirement markers in `TCB.md`, satisfies leaf fan-out limits, covers all `8` `library` testing disciplines, and refuses unforced overwrites:
+2. **Bootstrap Soundness (`project_init_soundness.py`):** Every accepted workspace selects exactly one profile $p \in \{\text{cpp23}, \text{python}\}$, produces a schema-valid manifest, traces non-requirement markers in `TCB.md`, satisfies leaf fan-out limits, closes all `11` canonical testing disciplines via executed gates and justified waivers ($8 + 3$ for `python`, $5 + 6$ for `cpp23`), and refuses unforced overwrites:
 
 $$
-B_{\text{init}}(W) = (p_{\text{cpp}} \oplus p_{\text{py}}) \land S_{\text{manifest}}(M_W) \land (c_{\text{parent}} \ge 2) \land (f_{\text{leaf}} \le 1) \land (s_{\text{leaf}} \le 10) \land (d_{\text{lib}} = 8) \land \bigl(\operatorname{exists}(f) \implies \operatorname{force}\bigr)
+B_{\text{init}}(W) = (p_{\text{cpp}} \oplus p_{\text{py}}) \land S_{\text{manifest}}(M_W) \land (c_{\text{parent}} \ge 2) \land (f_{\text{leaf}} \le 1) \land (s_{\text{leaf}} \le 10) \land (g_{\text{exec}} \ge 5) \land (g_{\text{exec}} + w_{\text{waived}} = 11) \land w_{\text{just}} \land \bigl(\operatorname{exists}(f) \implies \operatorname{force}\bigr)
 $$
 
 Across the `24` non-report files, net line delta and per-file dispersion are:

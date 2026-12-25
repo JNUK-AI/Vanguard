@@ -161,8 +161,8 @@ def load_hook_module(config: VanguardConfig) -> ModuleType | None:
     return module
 
 
-def _install_hook_template(source_root: pathlib.Path, template_name: str) -> int:
-    """Copy one Vanguard Git hook template into .git/hooks/<template_name>.
+def _install_hook_template(source_root: pathlib.Path, template_name: str, vanguard_rel: str) -> int:
+    """Render and copy one Vanguard Git hook template into .git/hooks/<template_name>.
 
     @satisfies REQ-VG-010-01
     """
@@ -174,20 +174,29 @@ def _install_hook_template(source_root: pathlib.Path, template_name: str) -> int
     if not dst_hook.parent.is_dir():
         print(f"ERROR: Git hooks directory missing at {dst_hook.parent}", file=sys.stderr)
         return 1
-    shutil.copy2(src_hook, dst_hook)
+    rendered = src_hook.read_text(encoding="utf-8").replace("@VANGUARD_REL@", vanguard_rel.strip("/"))
+    dst_hook.write_text(rendered, encoding="utf-8")
     mode = dst_hook.stat().st_mode
     dst_hook.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-    print(f"Installed {template_name} hook: {dst_hook} -> copied from {src_hook}")
+    print(f"Installed {template_name} hook: {dst_hook} -> rendered from {src_hook}")
     return 0
 
 
-def install_pre_commit_hook(source_root: pathlib.Path) -> int:
-    """Copy Vanguard's pre-commit, commit-msg, and pre-push hook templates into .git/hooks/.
+def install_pre_commit_hook(source_root: pathlib.Path, vanguard_rel: str | None = None) -> int:
+    """Install Vanguard's pre-commit, commit-msg, and pre-push hook templates into .git/hooks/.
 
     @satisfies REQ-VG-010-01
     """
+    root = source_root.resolve()
+    vg_root = VANGUARD_ROOT.resolve()
+    if vanguard_rel is not None:
+        effective_rel = vanguard_rel
+    elif vg_root != root and vg_root.is_relative_to(root):
+        effective_rel = vg_root.relative_to(root).as_posix()
+    else:
+        effective_rel = "tools/vanguard"
     for template_name in SUPPORTED_GIT_HOOKS:
-        rc = _install_hook_template(source_root, template_name)
+        rc = _install_hook_template(root, template_name, effective_rel)
         if rc != 0:
             return rc
     return 0

@@ -21,7 +21,7 @@ Guide the user through Vanguard-aligned requirements capture for a feature or im
 - Do not write `docs/plans/YYYY-MM-DD-<slug>/PLAN.md` or any `phases/phase-***.MD` file until the user explicitly declares all requirements captured in Stage 4.
 - Name the plan directory `docs/plans/YYYY-MM-DD-<slug>/` with today's ISO date (no time) and a kebab-case `<slug>`.
 - Preserve exact uppercase `.MD` extensions for phase files (`phases/phase-001.MD`, `phases/phase-002.MD`, and so on).
-- Write all prose, requirements, plans, and diagrams in British English with metric `SI` units (`ms`, `s`, `KiB`, `MiB`, `m`, `kg`, `Hz`).
+- Write all prose, requirements, plans, and diagrams in British English with metric `SI` units (`ms`, `s`, `kB`, `MB`, `m`, `kg`, `Hz`).
 - Apply `ASD-STE100` clarity and brownfield change rules from [impact-and-change-checklist.md](./references/impact-and-change-checklist.md).
 
 ## Workflow

@@ -141,6 +141,18 @@ _GATE_SCHEMA: dict[str, str] = {
     "si_units_allowlist": "list_str",
     "stdout_path": "str",
     "stderr_path": "str",
+    "test_glob": "str",
+    "compiler": "str",
+    "gcov_bin": "str",
+    "flags": "list_str",
+    "include_dirs": "list_str",
+    "libs": "list_str",
+    "binary_name": "str",
+    "scope_dir": "str",
+    "require_all_glob": "str_or_list_str",
+    "require_all_globs": "str_or_list_str",
+    "fuzz_targets": "table_list:fuzz_targets",
+    "test_suites": "table_list:test_suites",
 }
 
 _LIB_ISOLATION_SCHEMA: dict[str, str] = {
@@ -236,6 +248,7 @@ _SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "timeout_s": "float",
         "timeout_sec": "float",  # si-compat
         "per_requirement": "bool",
+        "vacuity_macro": "str",
         "vacuity_probe_id": "str",
         "bmc_linkage_prefixes": "list_str",
         "bmc_static_harnesses": "list_str",
@@ -301,8 +314,11 @@ _SECTION_SCHEMAS: dict[str, dict[str, str]] = {
     "testing": {
         "profile": "str",
         "default_timeout_s": "float",
+        "default_timeout_sec": "float",  # si-compat
         "timeout_s": "float",
         "timeout_sec": "float",  # si-compat
+        "report_reuse_policy": "str",
+        "run_id": "str",
         "require_explicit_waivers": "bool",
         "waivers": "table_list:waivers",
         "gates": "table_list:gates",

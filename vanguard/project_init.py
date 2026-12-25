@@ -66,10 +66,15 @@ def build_project_files(
     )
     validate_manifest_schema(tomllib.loads(files["vanguard.toml"]))
     files["AGENTS.md"] = render_agents_md(project_name, slug, profile, vanguard_rel)
+    standards_desc = (
+        "`MISRA` C++:2023 compliance, and formal verification"
+        if profile == "cpp23"
+        else "strict traceability, and formal verification"
+    )
     files["README.md"] = (
         f"# {project_name}\n\n"
         f"{project_name} uses Vanguard (`{profile}` profile) for Clean Code, "
-        "`MISRA` C++:2023 compliance, and formal verification.\n\n"
+        f"{standards_desc}.\n\n"
         "Read `AGENTS.md` before contributing code.\n"
     )
     files["verification/TCB.md"] = render_tcb_md(project_name, slug, profile)
@@ -113,7 +118,7 @@ def init_project(
     files = build_project_files(opts.name or resolved.name, opts.profile, opts.vanguard_rel)
     resolved.mkdir(parents=True, exist_ok=True)
     created = _write_scaffold_files(resolved, files, force=opts.force)
-    if opts.install_hooks and install_pre_commit_hook(resolved) != 0:
+    if opts.install_hooks and install_pre_commit_hook(resolved, opts.vanguard_rel) != 0:
         raise RuntimeError("Failed to install Git hooks into target repository.")
     return created
 

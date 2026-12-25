@@ -27,7 +27,7 @@ Apply these style checks to every requirement, plan file, model `doc` block, and
 - **Omit contractions:** Write full forms (`do not`, `cannot`, `is not`).
 - **Omit Latin abbreviations:** Write `for example`, `that is`, and `and so on`.
 - **British English spellings:** Use forms like `behaviour`, `analyse`, `organise`, `summarise`, `artefact`, `catalogue`, `sanitise`, `customise`, `colour`, `centre`, `initialise`, `normalise`, `cancelled`, and `labelled`.
-- **Metric `SI` units:** Use metric `SI` symbols (`ns`, `ms`, `s`, `B`, `KiB`, `MiB`, `m`, `kg`, `Hz`, `W`, `K`).
+- **Metric `SI` units:** Use metric `SI` symbols (`ns`, `ms`, `s`, `B`, `kB`, `MB`, `m`, `kg`, `Hz`, `W`, `K`).
 - **Acronym hygiene:** Expand specialised acronyms on first use. For listed acronyms in `data/acronym-allowlist.json`, wrap them in backticks.
 
 ## 3. Code Standards Limits (For Phase Work Packages)
@@ -53,7 +53,7 @@ Map every requirement to executed verification categories from Vanguard's 11 dis
 | `system` | Verify end-to-end user workflows | Full system workflow tests |
 | `coverage` | Enforce line, function, and branch floors | Coverage summary (`python_coverage`, `gcov`) |
 | `fuzz` | Test parsers and inputs with mutated bytes | Bounded fuzz suite (`python_fuzz`, `libFuzzer`) |
-| `performance` | Enforce latency and memory `SI` budgets | Wall-time (`s`/`ms`) and `RSS` (`KiB`/`MiB`) benchmark |
+| `performance` | Enforce latency and memory `SI` budgets | Wall-time (`s`/`ms`) and `RSS` (`kB`/`MB`) benchmark |
 | `security` | Detect unsafe patterns and static flaws | Static security scan or sanitiser run |
 | `resilience` | Verify fault handling and failure isolation | Fault-injection and negative-path tests |
 | `usability` | Verify clear diagnostics and `CLI` workflows | `cli_ux_a11y` usability checks |

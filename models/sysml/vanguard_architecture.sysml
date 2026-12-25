@@ -74,7 +74,7 @@ package VanguardArchitecture {
     }
 
     action def RunSysmlVerifyPipeline {
-        doc /* Executes toolchain, model, ABI, traceability, granularity, orphan, formal proof, test-matrix, and closure stages. */
+        doc /* Executes toolchain, model, ABI, traceability, orphan, proof-hygiene, proof, proof-closure, test-matrix, and quality stages. */
     }
 
     part def ModuleDagSpec {

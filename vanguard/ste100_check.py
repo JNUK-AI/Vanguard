@@ -5,6 +5,7 @@ from __future__ import annotations
 import pathlib
 import re
 import sys
+import tokenize
 from typing import Any
 
 from .config import VanguardConfig
@@ -50,7 +51,7 @@ def _is_markdown_break_line(stripped: str) -> bool:
     """
     if not stripped:
         return True
-    prefixes = ("#", "|", "![", "**Date:**", "**Status:**", "**Target:**")
+    prefixes = ("#", "|", "![", "<!--", "**Date:**", "**Status:**", "**Target:**")
     return stripped.startswith(prefixes)
 
 
@@ -76,20 +77,20 @@ def _flush_markdown_paragraph(
     return len(sents)
 
 
-def _update_fence_state(stripped: str, fence_len: int) -> tuple[bool, int]:
-    """Return (handled_fence_line, new_fence_len) for a Markdown code fence boundary.
+def _update_fence_state(stripped: str, fence_state: str) -> tuple[bool, str]:
+    """Return (handled_fence_line, new_fence_marker) for a Markdown code fence boundary.
 
     @satisfies REQ-VG-008-03
     """
-    fence_match = re.match(r"^(`{3,})", stripped)
+    fence_match = re.match(r"^(`{3,}|~{3,})", stripped)
     if not fence_match:
-        return fence_len > 0, fence_len
-    ticks = len(fence_match.group(1))
-    if fence_len == 0:
-        return True, ticks
-    if ticks >= fence_len and not stripped[ticks:].strip():
-        return True, 0
-    return True, fence_len
+        return bool(fence_state), fence_state
+    marker = fence_match.group(1)
+    if not fence_state:
+        return True, marker
+    if marker[0] == fence_state[0] and len(marker) >= len(fence_state) and not stripped[len(marker) :].strip():
+        return True, ""
+    return True, fence_state
 
 
 def _check_markdown_file(
@@ -105,7 +106,7 @@ def _check_markdown_file(
     raw_text = path.read_text(encoding="utf-8")
     lines = raw_text.splitlines()
     start_idx = _frontmatter_end_line(lines)
-    fence_len = 0
+    fence_state = ""
     paragraph_lines: list[tuple[int, str, bool]] = []
     defined: set[str] = set()
     sentences_checked = 0
@@ -113,13 +114,13 @@ def _check_markdown_file(
         if idx <= start_idx:
             continue
         stripped = line.strip()
-        prev_fence = fence_len
-        handled, fence_len = _update_fence_state(stripped, fence_len)
+        prev_fence = fence_state
+        handled, fence_state = _update_fence_state(stripped, fence_state)
         if handled:
-            if prev_fence == 0 and fence_len > 0:
+            if not prev_fence and fence_state:
                 sentences_checked += _flush_markdown_paragraph(rel, paragraph_lines, violations)
             continue
-        if not stripped.startswith("!["):
+        if not stripped.startswith(("![", "<!--")):
             _check_line_acronyms((rel, idx), stripped, options, defined, violations)
         if _is_markdown_break_line(stripped):
             sentences_checked += _flush_markdown_paragraph(rel, paragraph_lines, violations)
@@ -210,7 +211,7 @@ def _scan_markdown_and_cpp_targets(
     for dir_rel in ste_cfg.get("markdown_dirs", []):
         base = options.root / dir_rel
         if base.exists():
-            for md in sorted(base.rglob("*.md")):
+            for md in sorted(base.rglob("*.[mM][dD]")):
                 files_checked += 1
                 sentences_checked += _check_markdown_file(md, options, violations)
     for entry in ste_cfg.get("comment_targets", []):

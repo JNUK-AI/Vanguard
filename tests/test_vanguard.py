@@ -16,7 +16,7 @@ if str(ROOT) not in sys.path:
 
 from vanguard.abi import compare_maps, parse_cpp_enum, parse_sysml_int_part, verify_abi_refinement
 from vanguard.config import load_config
-from vanguard.dag_check import check_library_isolation, load_allowed_edges
+from vanguard.dag_check import check_library_isolation, load_allowed_edges, run_dag_check
 from vanguard.hooks import (
     DEFAULT_HOOK_GATES,
     HookRunContext,
@@ -25,9 +25,14 @@ from vanguard.hooks import (
     run_hook_gates,
 )
 from vanguard.proofs import _make_rlimit_as_preexec, run_bmc_proofs, run_smt_proofs, run_tla_checks
-from vanguard.ste100_check import run_ste100_check
+from vanguard.ste100_check import _build_style_options, _check_markdown_file, run_ste100_check
 from vanguard.sysml import _check_syster_json_output, check_docs_and_wired_defs, check_strict_hygiene, has_direct_doc
-from vanguard.traceability import audit_requirements_and_traceability, audit_zero_orphan_code, trace_gtest
+from vanguard.traceability import (
+    audit_requirements_and_traceability,
+    audit_zero_orphan_code,
+    trace_gtest,
+    write_traceability_markdown,
+)
 
 MODEL = """
 requirement <R01> walking { subject system : Game; }
@@ -479,6 +484,60 @@ class HookPolicyTests(unittest.TestCase):
             )
             self.assertEqual(rc_fail, 2)
             self.assertEqual(seen, ["format", "ste100"])
+
+    def test_dag_enforces_array_library_isolation_extensions_and_cpp_cycles(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "arch.sysml").write_text(
+                'part def ModuleDagSpec {\n  attribute aDeps : String = "b";\n  attribute bDeps : String = "a";\n}\n',
+                encoding="utf-8",
+            )
+            (root / "vanguard.toml").write_text('[dag]\nsysml_file = "arch.sysml"\n', encoding="utf-8")
+            self.assertEqual(run_dag_check(load_config(root)), 1)
+
+            (root / "arch.sysml").write_text('part def ModuleDagSpec {\n  attribute coreDeps : String = "";\n}\n', encoding="utf-8")
+            (root / "lib_a").mkdir()
+            (root / "lib_b").mkdir()
+            (root / "lib_a" / "ok.h").write_text('#include <cstdint>\n', encoding="utf-8")
+            (root / "lib_b" / "bad.h").write_text('#include "app/secret.h"\n', encoding="utf-8")
+            (root / "vanguard.toml").write_text(
+                '[dag]\nsysml_file = "arch.sysml"\nextensions = [".h"]\n'
+                '[[dag.library_isolation]]\nlib_dir = "lib_a"\nextensions = [".h"]\nforbidden_prefixes = ["app/"]\n'
+                '[[dag.library_isolation]]\nlib_dir = "lib_b"\nextensions = [".h"]\nforbidden_prefixes = ["app/"]\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(run_dag_check(load_config(root)), 1)
+            (root / "lib_b" / "bad.h").write_text('#include <cstddef>\n', encoding="utf-8")
+            self.assertEqual(run_dag_check(load_config(root)), 0)
+
+    def test_ste100_scans_uppercase_md_four_backtick_fences_and_traceability_matrix(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            plans = root / "docs" / "plans" / "phases"
+            plans.mkdir(parents=True)
+            (plans / "phase-001.MD").write_text(
+                "# Phase 001\n\n````markdown\n```mermaid\nflowchart LR\n  A[color] --> B[512 KiB]\n```\n````\n\n"  # uk-compat # si-compat
+                "Active British prose checks colour within `5 MB`.\n",
+                encoding="utf-8",
+            )
+            (root / "vanguard.toml").write_text('[ste100]\nmarkdown_dirs = ["docs/plans"]\n', encoding="utf-8")
+            self.assertEqual(run_ste100_check(load_config(root)), 0)
+
+            (plans / "phase-002.MD").write_text("# Phase 002\n\nCheck color in 512 KiB.\n", encoding="utf-8")  # uk-compat # si-compat
+            self.assertEqual(run_ste100_check(load_config(root)), 1)
+
+            matrix_md = root / "traceability_matrix.md"
+            rows = [{
+                "id": "REQ-VG-003-01", "subsystem": "Traceability", "standard": "DO-330",
+                "clause": "Citation Bijection", "component": "vanguard/traceability.py",
+                "proofs": ["verification/smt/p.py"], "runtime_test": "tests/t.py",
+                "test_categories": ["unit"], "test_targets": ["unit_core"],
+                "status": "verified", "target_phase": "Phase 1",
+            }]
+            write_traceability_markdown(matrix_md, rows, {"verified": 1, "audited_tcb": 0, "planned": 0})
+            viols: list[str] = []
+            _check_markdown_file(matrix_md, _build_style_options(load_config(root)), viols)
+            self.assertEqual(viols, [])
 
 
 if __name__ == "__main__":

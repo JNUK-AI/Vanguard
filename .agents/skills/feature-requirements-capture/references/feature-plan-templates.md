@@ -8,7 +8,7 @@ Keep all prose in British English with metric `SI` units. Omit forbidden modals,
 
 ## Template A — `docs/plans/YYYY-MM-DD-<slug>/PLAN.md` (Master Feature Plan Index)
 
-```markdown
+````markdown
 # <Feature Title> — Multi-Phase Change Plan
 
 ## Metadata
@@ -88,13 +88,13 @@ python3 vanguard.py test-matrix . build
 python3 vanguard.py sysml-verify . build
 python3 vanguard.py commit-report . --init --staged --slug <slug>
 ```
-```
+````
 
 ---
 
 ## Template B — `docs/plans/YYYY-MM-DD-<slug>/phases/phase-NNN.MD` (Individual Feature Phase Specification)
 
-```markdown
+````markdown
 # Phase <NNN>: <Phase Title>
 
 [Back to Plan Index](../PLAN.md) | Previous: [Phase <NNN-1>](./phase-<NNN-1>.MD) | Next: [Phase <NNN+1>](./phase-<NNN+1>.MD)
@@ -188,4 +188,4 @@ Record explicit waivers with rationale for any of the 11 testing disciplines (`u
 - [ ] All new tests and existing regression suites pass with non-zero executed tests.
 - [ ] `ste100`, `code-standards`, `test-matrix`, and `sysml-verify` pass with exit code `0`.
 - [ ] Commit engineering report saved at `docs/reports/commits/YYYY-MM-DD-<slug>.md` (when substantive).
-```
+````

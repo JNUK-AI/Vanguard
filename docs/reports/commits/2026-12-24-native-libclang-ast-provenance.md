@@ -4,7 +4,7 @@
 
 This change resolves two C++23 static analysis defects in Vanguard. First, it replaces `-ast-dump=json` as the default backend with direct native `libclang` AST traversal via Python `ctypes` inside isolated, memory-bounded worker subprocesses. Second, it unifies spelling-location and expansion-location source provenance across all AST-based `MISRA` C++:2023 rules and repairs delta-encoded `spellingLoc` tracking in the explicit JSON fallback.
 
-On a representative dependency-heavy C++23 benchmark with four translation units and four headers, the native `libclang` backend reduces wall-clock time from `36.253 s` (with four timeouts) to `1.968 s` (`18.4` times faster) and reduces output volume from `1,180.47 MiB` to `1,816` bytes. All `20` AST rule identifiers match between both backends, and `MAP_FAILED` no longer triggers false positives.
+On a representative dependency-heavy C++23 benchmark with four translation units and four headers, the native `libclang` backend reduces wall-clock time from `36.253 s` (with four timeouts) to `1.968 s` (`18.4` times faster) and reduces output volume from `1,237.82 MB` to `1,816` bytes (`1.82 kB`). All `20` AST rule identifiers match between both backends, and `MAP_FAILED` no longer triggers false positives.
 
 ## Architecture and Data Flow
 
@@ -15,8 +15,8 @@ flowchart LR
     AST -->|default: auto / libclang| W["python3 -m vanguard.libclang_ast"]
     W --> LC["libclang shared library (ctypes)"]
     W --> PROV["CursorProvenance (spelling + expansion)"]
-    PROV --> RULES["vanguard/libclang_rules.py (19 AST rules)"]
-    RULES --> OUT["Compact JSON findings (< 2 KiB / TU)"]
+    PROV --> RULES["vanguard/libclang_rules.py (20 AST rules)"]
+    RULES --> OUT["Compact JSON findings (< 2 kB / TU)"]
     AST -->|explicit: json| JS["Streaming JSON AST fallback"]
 ```
 
@@ -27,16 +27,16 @@ flowchart LR
 
 ## Performance and Coverage Results
 
-![Benchmark comparison between JSON AST dump and native libclang](2026-12-24-native-libclang-ast-provenance-benchmark.svg)
+![Benchmark comparison between JSON AST dump and native libclang](figures/2026-12-24-native-libclang-ast-provenance-benchmark.svg)
 
 | Metric | `json` Backend | `libclang` Backend | Improvement |
 | :--- | ---: | ---: | :--- |
 | Wall-clock time | `36.253 s` | `1.968 s` | `18.4x` faster |
 | Sources completed | `0 / 4` (4 timeouts) | `4 / 4` | Full completion |
 | Headers covered by TU | `0 / 4` | `4 / 4` | Full coverage |
-| Serialised AST JSON | `1,180.47 MiB` | `0.00 MiB` | Eliminated |
+| Serialised AST JSON | `1,237.82 MB` | `0.00 MB` | Eliminated |
 | Total IPC output | `1,237,816,125` bytes | `1,816` bytes | `681,617x` smaller |
-| Peak worker RSS | Not bounded | `194.2 MiB` | Isolated per worker |
+| Peak worker RSS | Not bounded | `203.6 MB` | Isolated per worker |
 | Genuine `MISRA-M23-001` detected | `0 / 4` (timed out) | `4 / 4` | Complete detection |
 | Repeated `MAP_FAILED` false positives | `0` | `0` | Zero false positives |
 

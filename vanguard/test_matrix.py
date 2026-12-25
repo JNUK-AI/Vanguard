@@ -180,8 +180,9 @@ def run_test_matrix(config: VanguardConfig, build_dir: pathlib.Path | None = Non
     @satisfies REQ-VG-011-01
     """
     profile, gates, waivers = resolve_test_matrix_plan(config)
+    fallback_timeout = config.testing.get("timeout_s", config.testing.get("timeout_sec", 60.0))  # si-compat
     default_timeout = float(
-        config.testing.get("default_timeout_s", config.testing.get("default_timeout_sec", 60.0))  # si-compat
+        config.testing.get("default_timeout_s", config.testing.get("default_timeout_sec", fallback_timeout))  # si-compat
     )
     results: list[dict[str, Any]] = []
     for gate in gates:

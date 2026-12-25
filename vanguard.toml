@@ -56,8 +56,9 @@ markdown_files = [
     "rules/CODING_STANDARDS.md",
     "verification/TCB.md",
     "templates/AGENTS.md.in",
+    "templates/commit_report.md",
 ]
-markdown_dirs = [".agents/skills"]
+markdown_dirs = [".agents/skills", "docs/plans"]
 project_identifiers = ["Vanguard"]
 enforce_british_english = true
 enforce_metric_si_units = true

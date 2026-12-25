@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 484" width="820" height="484" role="img" aria-label="Diff Profile: documentation-and-gate-audit-remediation">
+  <title>Diff Profile: documentation-and-gate-audit-remediation</title>
+  <rect x="0" y="0" width="820" height="484" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="410" y="28" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="700" fill="#0f172a">Diff Profile: documentation-and-gate-audit-remediation</text>
+  <text x="410" y="48" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">Total +417 / -147 LOC | mean = 62.7 LOC | sigma = 57.5 LOC</text>
+  <rect x="165" y="58" width="12" height="10" fill="#15803d"/>
+  <text x="183" y="67" font-family="sans-serif" font-size="11" fill="#1e293b">Added lines</text>
+  <rect x="273" y="58" width="12" height="10" fill="#b91c1c"/>
+  <text x="291" y="67" font-family="sans-serif" font-size="11" fill="#1e293b">Deleted lines</text>
+  <line x1="165" y1="78" x2="165" y2="420" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="165" y="438" text-anchor="middle" font-family="monospace" font-size="10" fill="#475569">0</text>
+  <line x1="277" y1="78" x2="277" y2="420" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="277" y="438" text-anchor="middle" font-family="monospace" font-size="10" fill="#475569">26</text>
+  <line x1="389" y1="78" x2="389" y2="420" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="389" y="438" text-anchor="middle" font-family="monospace" font-size="10" fill="#475569">52</text>
+  <line x1="501" y1="78" x2="501" y2="420" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="501" y="438" text-anchor="middle" font-family="monospace" font-size="10" fill="#475569">78</text>
+  <line x1="613" y1="78" x2="613" y2="420" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="613" y="438" text-anchor="middle" font-family="monospace" font-size="10" fill="#475569">104</text>
+  <line x1="725" y1="78" x2="725" y2="420" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="725" y="438" text-anchor="middle" font-family="monospace" font-size="10" fill="#475569">130</text>
+  <line x1="165" y1="78" x2="165" y2="420" stroke="#334155" stroke-width="1.2"/>
+  <text x="445" y="466" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#334155">Lines Changed (LOC)</text>
+  <text x="155" y="100" text-anchor="end" font-family="monospace" font-size="11" fill="#0f172a">verification (4f)</text>
+  <rect x="165" y="84" width="470" height="12" fill="#15803d" rx="2"/>
+  <text x="641" y="94" font-family="monospace" font-size="10" fill="#166534">+109</text>
+  <rect x="165" y="99" width="185" height="12" fill="#b91c1c" rx="2"/>
+  <text x="356" y="109" font-family="monospace" font-size="10" fill="#991b1b">-43</text>
+  <text x="155" y="138" text-anchor="end" font-family="monospace" font-size="11" fill="#0f172a">tests (4f)</text>
+  <rect x="165" y="122" width="560" height="12" fill="#15803d" rx="2"/>
+  <text x="731" y="132" font-family="monospace" font-size="10" fill="#166534">+130</text>
+  <rect x="165" y="137" width="13" height="12" fill="#b91c1c" rx="2"/>
+  <text x="184" y="147" font-family="monospace" font-size="10" fill="#991b1b">-3</text>
+  <text x="155" y="176" text-anchor="end" font-family="monospace" font-size="11" fill="#0f172a">vanguard (10f)</text>
+  <rect x="165" y="160" width="353" height="12" fill="#15803d" rx="2"/>
+  <text x="524" y="170" font-family="monospace" font-size="10" fill="#166534">+82</text>
+  <rect x="165" y="175" width="164" height="12" fill="#b91c1c" rx="2"/>
+  <text x="335" y="185" font-family="monospace" font-size="10" fill="#991b1b">-38</text>
+  <text x="155" y="214" text-anchor="end" font-family="monospace" font-size="11" fill="#0f172a">(root) (5f)</text>
+  <rect x="165" y="198" width="237" height="12" fill="#15803d" rx="2"/>
+  <text x="408" y="208" font-family="monospace" font-size="10" fill="#166534">+55</text>
+  <rect x="165" y="213" width="151" height="12" fill="#b91c1c" rx="2"/>
+  <text x="322" y="223" font-family="monospace" font-size="10" fill="#991b1b">-35</text>
+  <text x="155" y="252" text-anchor="end" font-family="monospace" font-size="11" fill="#0f172a">templates (5f)</text>
+  <rect x="165" y="236" width="99" height="12" fill="#15803d" rx="2"/>
+  <text x="270" y="246" font-family="monospace" font-size="10" fill="#166534">+23</text>
+  <rect x="165" y="251" width="43" height="12" fill="#b91c1c" rx="2"/>
+  <text x="214" y="261" font-family="monospace" font-size="10" fill="#991b1b">-10</text>
+  <text x="155" y="290" text-anchor="end" font-family="monospace" font-size="11" fill="#0f172a">.agents (6f)</text>
+  <rect x="165" y="274" width="56" height="12" fill="#15803d" rx="2"/>
+  <text x="227" y="284" font-family="monospace" font-size="10" fill="#166534">+13</text>
+  <rect x="165" y="289" width="56" height="12" fill="#b91c1c" rx="2"/>
+  <text x="227" y="299" font-family="monospace" font-size="10" fill="#991b1b">-13</text>
+  <text x="155" y="328" text-anchor="end" font-family="monospace" font-size="11" fill="#0f172a">models (2f)</text>
+  <rect x="165" y="312" width="9" height="12" fill="#15803d" rx="2"/>
+  <text x="180" y="322" font-family="monospace" font-size="10" fill="#166534">+2</text>
+  <rect x="165" y="327" width="9" height="12" fill="#b91c1c" rx="2"/>
+  <text x="180" y="337" font-family="monospace" font-size="10" fill="#991b1b">-2</text>
+  <text x="155" y="366" text-anchor="end" font-family="monospace" font-size="11" fill="#0f172a">docs (1f)</text>
+  <rect x="165" y="350" width="9" height="12" fill="#15803d" rx="2"/>
+  <text x="180" y="360" font-family="monospace" font-size="10" fill="#166534">+2</text>
+  <rect x="165" y="365" width="9" height="12" fill="#b91c1c" rx="2"/>
+  <text x="180" y="375" font-family="monospace" font-size="10" fill="#991b1b">-2</text>
+  <text x="155" y="404" text-anchor="end" font-family="monospace" font-size="11" fill="#0f172a">rules (1f)</text>
+  <rect x="165" y="388" width="4" height="12" fill="#15803d" rx="2"/>
+  <text x="175" y="398" font-family="monospace" font-size="10" fill="#166534">+1</text>
+  <rect x="165" y="403" width="4" height="12" fill="#b91c1c" rx="2"/>
+  <text x="175" y="413" font-family="monospace" font-size="10" fill="#991b1b">-1</text>
+</svg>

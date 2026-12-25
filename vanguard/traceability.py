@@ -332,9 +332,10 @@ def _format_trace_markdown_row(row: dict[str, Any]) -> str:
     cats = ", ".join(f"`{c}`" for c in row.get("test_categories", []))
     tgts = ", ".join(f"`{t}`" for t in row.get("test_targets", []))
     test_col = f"{cats}<br>({tgts})" if cats and tgts else (cats or tgts or "none")
-    status_label = f"{row['status']} ({row['target_phase']})"
+    std_col = f"`{row['standard']}` `{row['clause']}`" if row["standard"] else f"`{row['clause']}`"
+    status_label = f"`{row['status']}` ({row['target_phase']})"
     return (
-        f"| `{row['id']}` | {row['subsystem']} | {row['standard']} `{row['clause']}` | "
+        f"| `{row['id']}` | {row['subsystem']} | {std_col} | "
         f"`{row['component']}` | {proofs} | {test_col} | {runtime} | {status_label} |"
     )
 

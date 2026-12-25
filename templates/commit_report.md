@@ -7,7 +7,7 @@
 
 ## 1. Executive Summary
 
-State the engineering problem, architectural change, quantitative impact, and verification outcome in active British English sentences. Keep this opening summary self-contained and at least 25 words long.
+<!-- FILL: Replace with a concise technical summary (>= 25 words) covering problem statement, architectural change, quantitative impact, and verification outcome in active British English sentences. -->
 
 ## 2. Architectural and Behavioural Analysis
 
@@ -32,7 +32,7 @@ sequenceDiagram
 
 ## 3. Mathematical and Scientific Formulation
 
-Define formal invariants, governing equations, asymptotic time and space complexity bounds, and statistical estimators. State units in metric SI symbols with spaces.
+<!-- FILL: Define formal invariants, governing equations, asymptotic time and space complexity bounds, and statistical estimators in metric SI units. -->
 
 $$
 \Delta L = L_{\text{added}} - L_{\text{deleted}}
@@ -44,7 +44,7 @@ $$
 
 ## 4. Quantitative Findings and Visualisations
 
-Include at least one quantitative chart (`xychart-beta`, `pie`, or linked vector `SVG` plot) alongside summary statistics ($\mu$, $\sigma$, quantiles, or deltas).
+Include at least one quantitative chart (`xychart-beta`, `pie`, or linked vector `SVG` plot) alongside summary statistics.
 
 ![Subsystem diff profile](figures/YYYY-MM-DD-slug-diff-profile.svg)
 
@@ -63,7 +63,7 @@ xychart-beta
 
 ## 5. Verification Evidence
 
-Record exact commands, exit codes, proof queries, and coverage figures.
+<!-- FILL: Record exact commands, exit codes, proof queries, durations (s), RSS (kB), and coverage figures. -->
 
 - Formal proofs (`SMT` / `TLA+` / `BMC`): command and result.
 - Test matrix disciplines: executed gates, checks, durations (`s`), and `RSS` (`kB`).
@@ -71,4 +71,4 @@ Record exact commands, exit codes, proof queries, and coverage figures.
 
 ## 6. Risks, Limitations, and Trade-Offs
 
-Document remaining soundness limits, failure modes, sensitivity to input scale, and rollback strategy.
+<!-- FILL: Document remaining soundness limits, failure modes, sensitivity to input scale, and rollback strategy. -->

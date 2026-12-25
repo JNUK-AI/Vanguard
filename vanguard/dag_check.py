@@ -92,13 +92,14 @@ def _check_module_dag(root: pathlib.Path, dag_cfg: dict[str, Any]) -> list[str]:
     allowed = load_allowed_edges(root / str(dag_cfg["sysml_file"]), spec_name)
     inc_re = re.compile(str(dag_cfg.get("include_regex", r'^\s*#\s*include\s+"([^/]+)/[^"]+"')))
     mod_re = re.compile(str(dag_cfg.get("module_path_regex", r"(?:^|/)(?:include|src)/([a-z0-9_]+)/")))
-    violations: list[str] = []
+    exts = set(dag_cfg.get("extensions", [".hpp", ".cpp"]))
+    violations = _find_dag_cycles(allowed)
     for scan_root in dag_cfg.get("scan_roots", ["include", "src"]):
         base = root / scan_root
         if not base.exists():
             continue
         for path in sorted(base.rglob("*")):
-            if path.suffix not in {".hpp", ".cpp"}:
+            if path.suffix not in exts:
                 continue
             rel_str = str(path.relative_to(root)).replace("\\", "/")
             mm = mod_re.search(rel_str)
@@ -200,8 +201,11 @@ def run_dag_check(config: VanguardConfig) -> int:
     elif dag_cfg.get("sysml_file"):
         violations.extend(_check_module_dag(root, dag_cfg))
 
-    iso_cfg = dag_cfg.get("library_isolation")
-    if isinstance(iso_cfg, dict):
+    raw_iso = dag_cfg.get("library_isolation")
+    iso_entries = [raw_iso] if isinstance(raw_iso, dict) else (raw_iso if isinstance(raw_iso, list) else [])
+    for iso_cfg in iso_entries:
+        if not isinstance(iso_cfg, dict):
+            continue
         exts = set(iso_cfg.get("extensions", [".h", ".hpp", ".cpp", ".cc", ".cl"]))
         violations.extend(
             check_library_isolation(

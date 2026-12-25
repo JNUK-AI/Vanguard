@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="300" viewBox="0 0 760 300" role="img" aria-label="JSON AST dump vs native libclang benchmark comparison">
   <rect width="760" height="300" fill="#0f172a" rx="10"/>
   <text x="24" y="34" fill="#f8fafc" font-family="sans-serif" font-size="16" font-weight="bold">Heavy C++23 Benchmark (4 TUs + 4 Headers, 4 Workers, 30 s Timeout)</text>
-  <text x="24" y="54" fill="#94a3b8" font-family="sans-serif" font-size="12">Wall-clock time (s) and serialised output volume (MiB)</text>
+  <text x="24" y="54" fill="#94a3b8" font-family="sans-serif" font-size="12">Wall-clock time (s) and serialised output volume (MB)</text>
 
   <!-- Panel 1: Wall-clock time -->
   <text x="24" y="92" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="bold">Wall-Clock Time (s)</text>
@@ -14,14 +14,14 @@
   <text x="116" y="157" fill="#86efac" font-family="sans-serif" font-size="11">1.97 s (18.4x faster)</text>
 
   <!-- Panel 2: Output volume -->
-  <text x="24" y="198" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="bold">Serialised Output Volume (MiB)</text>
+  <text x="24" y="198" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="bold">Serialised Output Volume (MB)</text>
   <text x="24" y="228" fill="#cbd5e1" font-family="sans-serif" font-size="12">json</text>
   <rect x="95" y="214" width="460" height="20" fill="#f97316" rx="3"/>
-  <text x="562" y="229" fill="#fdba74" font-family="sans-serif" font-size="11">1,180.47 MiB</text>
+  <text x="562" y="229" fill="#fdba74" font-family="sans-serif" font-size="11">1,237.82 MB</text>
 
   <text x="24" y="262" fill="#cbd5e1" font-family="sans-serif" font-size="12">libclang</text>
   <rect x="95" y="248" width="2" height="20" fill="#38bdf8" rx="1"/>
-  <text x="106" y="263" fill="#7dd3fc" font-family="sans-serif" font-size="11">0.0017 MiB (1,816 bytes)</text>
+  <text x="106" y="263" fill="#7dd3fc" font-family="sans-serif" font-size="11">0.0018 MB (1,816 bytes)</text>
 
-  <text x="24" y="287" fill="#64748b" font-family="sans-serif" font-size="10">Peak RSS (libclang worker): 194.2 MiB | AST findings parity: 20/20 rule IDs | MAP_FAILED false positives: 0</text>
+  <text x="24" y="287" fill="#64748b" font-family="sans-serif" font-size="10">Peak RSS (libclang worker): 203.6 MB | AST findings parity: 20/20 rule IDs | MAP_FAILED false positives: 0</text>
 </svg>

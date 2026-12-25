@@ -2,7 +2,7 @@
 
 # Vanguard
 
-**Vanguard** is a config-driven formal verification and quality-gate suite for `SysML` v2 projects. It uses only Python 3.11+ standard library modules (`ast`, `hashlib`, `json`, `re`, `resource`, `subprocess`, `tokenize`, `tomllib`, `xml.etree`).
+**Vanguard** is a config-driven formal verification and quality-gate suite for `SysML` v2 projects. It uses only Python 3.11+ standard library modules (`ast`, `ctypes`, `decimal`, `hashlib`, `importlib`, `json`, `re`, `resource`, `runpy`, `subprocess`, `tokenize`, `tomllib`, `xml.etree`).
 
 Vanguard drives `toolchain.lock` pinning, `SysML` v2 validation, `@NormativeRef` and `@VerificationTrace` traceability, and ABI refinement checks. It also runs `Z3` `SMT`, `TLA+`/`TLC`, and `ESBMC` bounded model checking with vacuity probes. Quality gates cover WebKit formatting, Doxygen AST coverage, `ASD-STE100`, British English, metric SI units, `gcov` branch coverage, `ASan`/`UBSan`/`libFuzzer`, and full-spectrum test matrices.
 
@@ -32,7 +32,7 @@ C++23 AST analysis in `code-standards` loads `libclang` directly through Python 
 
 **Formal verification tools:**
 
-Install the pinned `syster` `SysML` v2 validator with `--locked` (required on Debian Trixie `rustc 1.85`) and add Cargo binaries to `PATH`. Then provision `Z3` and `TLA+`/`TLC` (`v1.7.4`) into `${VANGUARD_TOOLS_DIR}` (default `.cache/verify-tools`):
+Install the pinned `syster` `SysML` v2 validator with `--locked` (required on Debian Trixie `rustc 1.85`) and add Cargo binaries to `PATH`. Then provision `Z3` and `TLA+` tools `v1.7.4` (`TLC` `2.19`) into `${VANGUARD_TOOLS_DIR}` (default `.cache/verify-tools`):
 
 ```bash
 cargo install --locked syster-cli --version 0.5.1-alpha
@@ -80,22 +80,22 @@ vanguard_register_gates(
 
 ## CLI Subcommands
 
-Invoke directly with `python3 tools/vanguard/vanguard.py <subcommand> <source_root> [build_dir]`:
+Invoke subcommands directly through `python3 tools/vanguard/vanguard.py`:
 
-- `gtest-trace`: Check allocations and verification objectives against active suites in compiled GoogleTest executables.
-- `sysml-verify`: Validate toolchain pins, `SysML` v2 models, ABI refinement, strict file/symbol traceability, requirement granularity, proofs, test matrices, and closure.
-- `test-matrix`: Execute all configured domain-profile testing gates, explicit waivers, resource budgets, and executed-test closure.
-- `format`: Verify WebKit formatting with `clang-format --dry-run --Werror`.
-- `doxygen`: Run `doxygen` and verify 100% Clang JSON-AST comment coverage.
-- `ste100`: Check `ASD-STE100`, British English, and metric SI unit rules across Markdown, `SysML`, Python, C++ `///` comments, and optional Doxygen XML.
-- `coverage`: Compile host tests with `g++ --coverage` and check aggregate and optional per-file (`min_file_line_pct`, `min_file_branch_pct`) `gcov` thresholds.
-- `sanitisers`: Build and run `libFuzzer` and `ASan`/`UBSan` host test suites, checking optional `require_all_glob` completeness.
-- `dag`: Check module include Directed Acyclic Graph (DAG) rules and reusable-library isolation.
-- `commit-report`: Classify commits and validate or scaffold scientific Markdown engineering reports with Executive Summaries, diagrams, SVG charts, and LaTeX mathematics.
-- `code-standards`: Enforce Clean Code metrics and MISRA C++:2023 static rules with audited C++23 feature exemptions.
-- `init-project`: Bootstrap new C++23 and Python repositories with uniform Vanguard standards, models, configs, and Git hooks.
-- `hook-run`: Execute manifest-configured quality gates for `pre-commit`, `commit-msg`, or `pre-push` Git hooks.
-- `install-hooks`: Install the Git `pre-commit`, `commit-msg`, and `pre-push` hook templates.
+- `gtest-trace <source_root> <executables>...`: Check allocations and verification objectives against active suites in compiled GoogleTest executables.
+- `sysml-verify <source_root> [build_dir]`: Validate toolchain pins, `SysML` v2 models, ABI refinement, traceability, granularity, proofs, test matrices, and closure.
+- `test-matrix <source_root> [build_dir]`: Execute all configured domain-profile testing gates, explicit waivers, resource budgets, and executed-test closure.
+- `format <source_root>`: Verify WebKit formatting with `clang-format --dry-run --Werror`.
+- `doxygen <source_root> <build_dir>`: Run `doxygen` and verify 100% Clang JSON-AST declaration comment coverage.
+- `ste100 <source_root> [build_dir]`: Check `ASD-STE100`, British English, and metric SI unit rules across Markdown, `SysML`, Python, C++ `///` comments, and optional Doxygen XML.
+- `coverage <source_root> <build_dir>`: Compile host tests with `g++ --coverage` and check aggregate and per-file `gcov` thresholds.
+- `sanitisers <source_root> <build_dir>`: Build and run `libFuzzer` and `ASan`/`UBSan` host test suites, checking optional `require_all_glob` completeness.
+- `dag <source_root>`: Check module include or Python import Directed Acyclic Graph (DAG) rules and reusable-library isolation.
+- `commit-report <source_root> [build_dir]`: Classify commits and validate or scaffold scientific Markdown engineering reports with diagrams, SVG charts, and LaTeX mathematics.
+- `code-standards <source_root> [build_dir]`: Enforce Clean Code metrics and MISRA C++:2023 static rules with audited C++23 feature exemptions.
+- `init-project <target_dir>`: Bootstrap new C++23 and Python repositories with uniform Vanguard standards, models, configs, and Git hooks.
+- `hook-run <hook_name> [source_root] [build_dir]`: Execute manifest-configured quality gates for `pre-commit`, `commit-msg`, or `pre-push` Git hooks.
+- `install-hooks <source_root>`: Install the Git `pre-commit`, `commit-msg`, and `pre-push` hook templates.
 
 ## Resource Limits and Memory Safety
 
@@ -109,6 +109,7 @@ Vanguard applies default memory and time caps to every solver subprocess in `sys
 | `tla_timeout_s` | `120.0` | Wall-clock timeout (`120 s`, falls back to `timeout_s`) on each `TLA+` check. |
 | `bmc_max_mem_mb` | `6144` | `ESBMC` `--memlimit` flag and kernel `RLIMIT_AS` cap (`6144 MB`). |
 | `bmc_timeout_s` | `120.0` | `ESBMC` `--timeout` flag (falls back to `timeout_s`) plus a `15 s` outer kill grace. |
+| `vacuity_macro` | `"BMC_VACUITY_PROBE"` | Preprocessor macro passed as `-D<macro>` during the second `BMC` vacuity run. |
 | `vacuity_probe_id` | `"VANGUARD_VACUITY_PROBE"` | Required violated property identifier during `BMC` vacuity probe runs. |
 
 `TLC` uses `-Xmx` instead of `ulimit -v`. OpenJDK reserves large uncommitted virtual address ranges at startup even when resident memory stays small.
@@ -121,7 +122,9 @@ bash -c "ulimit -v 4194304 && esbmc --memlimit 4g --timeout 60s --z3 ..."
 
 Add `// @esbmc-extra-flags: --memlimit ... --timeout ...` to override the default caps for one harness.
 
-Give each `BMC` vacuity probe assertion the configured identifier, such as `__ESBMC_assert(0, "VANGUARD_VACUITY_PROBE");`. Add `// @esbmc-vacuity-probe-id: <ID>` to override the identifier for one harness. Vanguard rejects unrelated property failures, solver errors, crashes, and timeouts as inconclusive.
+Guard each `BMC` vacuity probe assertion with `vacuity_macro` (`#ifdef BMC_VACUITY_PROBE`) and pass the configured identifier (`__ESBMC_assert(0, "VANGUARD_VACUITY_PROBE");`). Add `// @esbmc-vacuity-probe-id: <ID>` to override the identifier for one harness. Vanguard rejects unrelated property failures, solver errors, crashes, and timeouts as inconclusive.
+
+Under `[proofs]`, Vanguard also enforces `BMC` and `TLA+` hygiene flags (`forbid_bmc_silent_assume_return`, `require_bmc_symbolic_inputs`, `bmc_static_harnesses`, `forbid_no_unwinding_assertions`, `unwinding_waivers`, `require_bmc_component_linkage`, `bmc_linkage_prefixes`, `forbid_tla_tautology_invariants`, `require_all_tla_liveness`, `require_liveness_for_named_tla`).
 
 ## Full-Spectrum Testing Taxonomy
 
@@ -191,6 +194,15 @@ build_dir = "build"
 
 Set `build_dir` in a hook table or `[hooks]` when a hook executes build-dependent gates.
 Run a hook policy manually with `python3 vanguard.py hook-run pre-commit`.
+Set `module = "path/to/hooks.py"` under `[hooks]` to register optional Python callbacks (`extra_abi_checks`, `post_traceability_audit`, `extra_sysml_audits`) during `sysml-verify`.
+
+## Additional Manifest Sections
+
+Configure declarative ABI equivalence, Doxygen AST profiles, and module `DAG` isolation in `vanguard.toml`:
+
+- `[abi]`: Declare `[[abi.enums]]` (`sysml_file`, `sysml_part`, `cpp_file`, `cpp_enum`, `ordinal_fallback`, `group`) and `[[abi.constants]]` (`constexpr`, `sizeof`, `offsetof`, and `derived` `add`/`sub` expressions).
+- `[doxygen]`: Set `doxyfile`, `project_roots`, and `[[doxygen.ast_profiles]]` (`name`, `flags` supporting `{source_root}` and `{clang_resource_dir}`, `umbrella_header_dirs`, `tu_dirs`).
+- `[dag]`: Set `sysml_file`, `spec_name` (`ModuleDagSpec`), and `python_package` for Python import checks. For C++ modules, configure `scan_roots`, `extensions`, `include_regex`, `module_path_regex`, and `[[dag.library_isolation]]`.
 
 ## Self-Hosting Verification
 
@@ -200,8 +212,10 @@ Vanguard verifies its own models, traceability bijection, Python AST symbols, `Z
 python3 scripts/provision_tools.py --write-lock
 python3 vanguard.py install-hooks .
 python3 -m unittest discover -s tests -v
+python3 vanguard.py dag .
 python3 vanguard.py ste100 .
 python3 vanguard.py code-standards .
+python3 vanguard.py commit-report . --rev HEAD
 python3 vanguard.py test-matrix . build
 python3 vanguard.py sysml-verify . build
 ```

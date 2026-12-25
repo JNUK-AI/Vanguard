@@ -265,6 +265,32 @@ class SystemWorkflowTests(unittest.TestCase):
             self.assertEqual(report["orphan_code_audit"]["component_mismatches"], 0)
             self.assertGreater(report["orphan_code_audit"]["symbols_checked"], 0)
 
+    def test_init_project_custom_vanguard_rel_hooks_and_python_readme(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "custom_py"
+            root.mkdir(parents=True)
+            subprocess.run(["git", "init", str(root)], capture_output=True, check=True)
+            (root / "vendor").mkdir()
+            (root / "vendor" / "vanguard").symlink_to(ROOT)
+            self._run_cli_ok([
+                sys.executable, str(CLI), "init-project", str(root),
+                "--name", "Custom Py", "--profile", "python",
+                "--vanguard-rel", "vendor/vanguard", "--install-hooks",
+            ])
+            readme_text = (root / "README.md").read_text(encoding="utf-8")
+            self.assertNotIn("MISRA", readme_text)
+            self.assertIn("strict traceability", readme_text)
+            hook_text = (root / ".git" / "hooks" / "pre-commit").read_text(encoding="utf-8")
+            self.assertIn("vendor/vanguard/vanguard.py", hook_text)
+            hook_proc = subprocess.run(
+                [str(root / ".git" / "hooks" / "pre-commit")],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(hook_proc.returncode, 0, hook_proc.stderr + hook_proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

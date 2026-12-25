@@ -188,6 +188,25 @@ class ManifestSchemaTests(unittest.TestCase):
         )
         validate_manifest_schema(tomllib.loads(manifest))
 
+    def test_accepts_vacuity_macro_testing_provenance_and_cpp_gate_overlays(self) -> None:
+        manifest = (
+            '[proofs]\nvacuity_macro = "CUSTOM_VACUITY_MACRO"\n'
+            '[testing]\nprofile = "library"\ndefault_timeout_sec = 45.0\n'  # si-compat
+            'report_reuse_policy = "cached"\nrun_id = "ci-42"\n'
+            '[[testing.gates]]\nid = "cov_cpp"\ncategory = "coverage"\ndriver = "cpp_coverage"\n'
+            'test_glob = "tests/*.cpp"\ncompiler = "g++"\ngcov_bin = "gcov"\n'
+            'flags = ["-std=c++23", "--coverage"]\ninclude_dirs = ["include"]\n'
+            'libs = ["-lpthread"]\nbinary_name = "cov_bin"\nscope_dir = "include"\n'
+            '[[testing.gates]]\nid = "san_cpp"\ncategory = "security"\ndriver = "cpp_sanitisers"\n'
+            'compiler = "clang++"\ninclude_dirs = ["include"]\nrequire_all_glob = "tests/*.cpp"\n'
+            '[[testing.gates.fuzz_targets]]\nname = "f1"\nsource = "fuzz.cpp"\n'
+            '[[testing.gates.test_suites]]\nname = "s1"\nsources = ["tests/t1.cpp"]\n'
+        )
+        validate_manifest_schema(tomllib.loads(manifest))
+        self._assert_rejected('[proofs]\nvacuity_macro = 99\n', "must be a string")
+        self._assert_rejected('[testing]\nreport_reuse_policy = true\n', "must be a string")
+        self._assert_rejected('[[testing.gates]]\nid = "s"\ntest_suites = "bad"\n', "array of TOML tables")
+
     def test_rejects_root_unknown_tables_non_tables_and_alias_conflicts(self) -> None:
         with self.assertRaisesRegex(ManifestSchemaError, "Manifest root must be a TOML table"):
             validate_manifest_schema([])  # type: ignore[arg-type]
@@ -252,6 +271,12 @@ class ManifestSchemaTests(unittest.TestCase):
         load_config(ROOT)
         elapsed_s = time.perf_counter() - start
         self.assertLessEqual(elapsed_s, 0.050, f"load_config() took {elapsed_s * 1000:.2f} ms (limit 50 ms)")
+
+    def test_package_version_matches_pyproject_toml(self) -> None:
+        import vanguard
+
+        pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        self.assertEqual(vanguard.__version__, pyproject["project"]["version"])
 
 
 if __name__ == "__main__":

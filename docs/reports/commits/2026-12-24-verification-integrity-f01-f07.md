@@ -93,11 +93,11 @@ $$
 ### 3.6 Diff Churn Statistics
 
 $$
-\Delta L = L_{\text{added}} - L_{\text{deleted}} = 1641 - 220 = 1421
+\Delta L = L_{\text{added}} - L_{\text{deleted}} = 1643 - 222 = 1421
 $$
 
 $$
-\mu_L = 143.15\ \text{LOC/file}, \qquad \sigma_L = 224.76\ \text{LOC/file}
+\mu_L = 124.33\ \text{LOC/file}, \qquad \sigma_L = 214.67\ \text{LOC/file}
 $$
 
 ## 4. Quantitative Findings and Visualisations
@@ -109,16 +109,16 @@ xychart-beta
     title "Total Line Churn by Subsystem (LOC)"
     x-axis ["vanguard", "tests", "models", "verification", "(root)"]
     y-axis "Changed Lines" 0 --> 1150
-    bar [1144, 402, 145, 133, 37]
+    bar [1146, 402, 145, 133, 39]
 ```
 
 | Subsystem | Files | Added | Deleted | Total Churn |
 | :--- | ---: | ---: | ---: | ---: |
-| `vanguard` | 4 | +972 | -172 | 1144 |
+| `vanguard` | 5 | +973 | -173 | 1146 |
 | `tests` | 3 | +396 | -6 | 402 |
 | `models` | 2 | +145 | -0 | 145 |
 | `verification` | 2 | +95 | -38 | 133 |
-| `(root)` | 2 | +33 | -4 | 37 |
+| `(root)` | 3 | +34 | -5 | 39 |
 
 ## 5. Verification Evidence
 

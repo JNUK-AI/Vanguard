@@ -7,7 +7,7 @@
 
 ## 1. Executive Summary
 
-This change introduces a fail-closed, configuration-driven **Commit Engineering Report** subsystem (`REQ-VG-012`) across Vanguard and every downstream repository that consumes it. Substantive commits must now include a versioned Markdown report under `docs/reports/commits/` that opens with an Executive Summary, provides architectural and sequence diagrams alongside quantitative visualisations (`SVG` figures and Mermaid `xychart-beta` plots), and expresses technical findings with formal LaTeX mathematics. A hybrid classifier exempts report-only edits, repository chore paths, conventional chore prefixes without substantive triggers, small trivial fixes (`<= 15` changed lines across `<= 2` files), and explicit `Report-Exempt:` trailers carrying at least three rationale words. Across 18 changed files (`+2215` / `-16` lines, net `+2199` `LOC`), the implementation adds zero external runtime dependencies, stays inside Vanguard's 10-symbol leaf granularity cap, and achieves `81.8%` line, `84.0%` function, and `68.7%` branch coverage across all eleven testing disciplines.
+This change introduces a fail-closed, configuration-driven **Commit Engineering Report** subsystem (`REQ-VG-012`) across Vanguard and every downstream repository that consumes it. Substantive commits must now include a versioned Markdown report under `docs/reports/commits/` that opens with an Executive Summary, provides architectural and sequence diagrams alongside quantitative visualisations (`SVG` figures and Mermaid `xychart-beta` plots), and expresses technical findings with formal LaTeX mathematics. A hybrid classifier exempts report-only edits, repository chore paths, conventional chore prefixes without substantive triggers, small trivial fixes (`<= 15` changed lines across `<= 2` files), and explicit `Report-Exempt:` trailers carrying at least three rationale words. Across 18 non-report files (`+2305` / `-16` lines, net `+2289` `LOC`), the implementation adds zero external runtime dependencies, stays inside Vanguard's 10-symbol leaf granularity cap, and achieves `81.8%` line, `84.0%` function, and `68.7%` branch coverage across all eleven testing disciplines.
 
 ## 2. Architectural and Behavioural Analysis
 
@@ -89,19 +89,19 @@ $$
 
 where report validity $V(r)$ is the conjunction of ordered Executive Summary placement ($w_{\text{exec}}(r) \ge 25$), required thematic sections, visual count $v(r) \ge 2$, architectural or sequence diagram presence, quantitative chart presence, LaTeX mathematical expression count $\mu_{\text{math}}(r) \ge 1$, zero placeholder tokens, and British English plus metric SI unit compliance on non-math prose.
 
-All validation stages execute in linear time $T(|r|, |F|) = O(|r| + |F| \log |F|)$ (dominated by sorting subsystem buckets by churn), with peak auxiliary space $S(|r|, |F|) = O(|r| + |F|)$. Across the 18 modified and added files of this commit:
+All validation stages execute in linear time $T(|r|, |F|) = O(|r| + |F| \log |F|)$ (dominated by sorting subsystem buckets by churn), with peak auxiliary space $S(|r|, |F|) = O(|r| + |F|)$. Across the 18 non-report files of this commit:
 
 $$
-\Delta L = L_{\text{added}} - L_{\text{deleted}} = 2215 - 16 = +2199\ \text{LOC}
+\Delta L = L_{\text{added}} - L_{\text{deleted}} = 2305 - 16 = +2289\ \text{LOC}
 $$
 
 $$
-\mu_{\text{sub}} = \frac{2231}{8} = 278.9\ \text{LOC/subsystem}, \qquad \sigma_{\text{sub}} = 423.8\ \text{LOC/subsystem}
+\mu_{\text{sub}} = \frac{2321}{8} = 290.1\ \text{LOC/subsystem}, \qquad \sigma_{\text{sub}} = 435.2\ \text{LOC/subsystem}
 $$
 
 ## 4. Quantitative Findings and Visualisations
 
-The vector `SVG` chart below compares added versus deleted lines across all eight impacted top-level subsystems, highlighting that `60%` of total churn sits inside `vanguard/` (`1326` of `2231` changed lines) and `21%` sits inside automated tests (`458` lines).
+The vector `SVG` chart below compares added versus deleted lines across all eight impacted top-level subsystems, highlighting that `59.2%` of total churn sits inside `vanguard/` (`1374` of `2321` changed lines) and `21.3%` sits inside automated tests (`494` lines).
 
 ![Subsystem diff profile for commit engineering report gate](figures/2026-12-23-commit-engineering-report-gate-diff-profile.svg)
 
@@ -129,12 +129,12 @@ xychart-beta
 
 | Subsystem | Files | Added (`LOC`) | Deleted (`LOC`) | Total Churn (`LOC`) |
 | :--- | ---: | ---: | ---: | ---: |
-| `vanguard` | 4 | +1320 | -6 | 1326 |
-| `tests` | 2 | +458 | -0 | 458 |
-| `verification` | 1 | +171 | -0 | 171 |
+| `vanguard` | 4 | +1368 | -6 | 1374 |
+| `tests` | 2 | +494 | -0 | 494 |
+| `verification` | 1 | +175 | -0 | 175 |
 | `models` | 3 | +121 | -0 | 121 |
 | `templates` | 2 | +88 | -0 | 88 |
-| `(root)` | 4 | +48 | -9 | 57 |
+| `(root)` | 4 | +50 | -9 | 59 |
 | `cmake` | 1 | +8 | -1 | 9 |
 | `rules` | 1 | +1 | -0 | 1 |
 

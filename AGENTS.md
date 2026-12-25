@@ -5,7 +5,7 @@ This guide defines the mandatory rules for agents and contributors working in Va
 ## Core Principles
 
 - **Model First:** Update `models/sysml/*.sysml` before changing requirements, modules, or verification logic.
-- **Strict Zero-Orphan Traceability:** Trace every Python file in `vanguard/`, `scripts/`, and `vanguard.py` to a requirement or `verification/TCB.md`.
+- **Strict Zero-Orphan Traceability:** Trace every Python file in `vanguard/`, `scripts/`, `vanguard.py`, and `verification/check_obligation.py` to a requirement or `verification/TCB.md`.
 - **Leaf Symbol Binding:** Add `@satisfies REQ-VG-XXX-YY` (or standalone `REQ-VG-004`/`REQ-VG-007`) to every top-level function, class, and method docstring.
 - **Granular Requirements:** Keep every requirement to one `shall` sentence of `<= 25` words with bounded leaf fan-out (`<= 1` file, `<= 10` symbols).
 - **Standard Library Only:** Keep `vanguard/` strictly on Python 3.11+ standard library modules.
@@ -41,6 +41,9 @@ python3 scripts/provision_tools.py --write-lock
 
 # Run unit tests, parser regressions, integration, system, and mutation tests
 python3 -m unittest discover -s tests -v
+
+# Check module include and Python import DAG rules
+python3 vanguard.py dag .
 
 # Check ASD-STE100, British English, and metric SI units across docs, models, and source code
 python3 vanguard.py ste100 .

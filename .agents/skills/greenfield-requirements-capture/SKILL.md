@@ -18,7 +18,7 @@ Guide the user through structured, Vanguard-aligned requirements capture for a g
 - Run one stage at a time. Ask focused questions and wait for user answers before advancing.
 - Do not write `PLAN.md` or any `phases/phase-***.MD` file until the user explicitly declares all requirements captured in Stage 4.
 - Confirm the target output directory for `PLAN.md` and `phases/phase-***.MD`. Default to the greenfield project root.
-- Write all prose, requirements, plans, and diagrams in British English with metric `SI` units (`ms`, `s`, `KiB`, `MiB`, `m`, `kg`, `Hz`).
+- Write all prose, requirements, plans, and diagrams in British English with metric `SI` units (`ms`, `s`, `kB`, `MB`, `m`, `kg`, `Hz`).
 - Apply `ASD-STE100` clarity and Vanguard requirement granularity rules from [vanguard-requirements-checklist.md](./references/vanguard-requirements-checklist.md).
 - Preserve exact uppercase `.MD` extensions for phase files (`phases/phase-001.MD`, `phases/phase-002.MD`, and so on).
 

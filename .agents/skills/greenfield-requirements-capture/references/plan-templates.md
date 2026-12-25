@@ -8,7 +8,7 @@ Keep all prose in British English with metric `SI` units. Omit forbidden modals,
 
 ## Template A — `PLAN.md` (Master Plan Index)
 
-```markdown
+````markdown
 # <Project Name> — Multi-Phase Implementation Plan
 
 ## Metadata
@@ -91,13 +91,13 @@ Translate the Master Requirements Traceability Registry into:
 - `models/sysml/<slug>_requirements.sysml`
 - `models/sysml/<slug>_architecture.sysml` (mandatory for `cpp23` `DAG` checks)
 - `models/sysml/<slug>_verification.sysml`
-```
+````
 
 ---
 
 ## Template B — `phases/phase-NNN.MD` (Individual Phase Specification)
 
-```markdown
+````markdown
 # Phase <NNN>: <Phase Title>
 
 [Back to Plan Index](../PLAN.md) | Previous: [Phase <NNN-1>](./phase-<NNN-1>.MD) | Next: [Phase <NNN+1>](./phase-<NNN+1>.MD)
@@ -172,4 +172,4 @@ Record explicit waivers with rationale for any of the 11 testing disciplines (`u
 - [ ] All planned testing matrix gates pass with non-zero executed tests (or explicit waivers recorded).
 - [ ] `ste100`, `code-standards`, and `sysml-verify` pass with exit code `0`.
 - [ ] Phase commit engineering report saved at `docs/reports/commits/YYYY-MM-DD-<slug>.md` (when substantive).
-```
+````

@@ -3,5 +3,9 @@ set -euo pipefail
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
 VANGUARD_CLI="vanguard.py"
-[[ -f "tools/vanguard/vanguard.py" ]] && VANGUARD_CLI="tools/vanguard/vanguard.py"
+if [[ -f "@VANGUARD_REL@/vanguard.py" ]]; then
+    VANGUARD_CLI="@VANGUARD_REL@/vanguard.py"
+elif [[ -f "tools/vanguard/vanguard.py" ]]; then
+    VANGUARD_CLI="tools/vanguard/vanguard.py"
+fi
 exec python3 "$VANGUARD_CLI" hook-run pre-commit "$REPO_ROOT"

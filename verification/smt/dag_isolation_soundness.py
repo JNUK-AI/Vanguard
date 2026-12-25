@@ -6,7 +6,8 @@ import sys
 import z3
 
 NUM_MODULES = 4
-NUM_LIB_INCLUDES = 4
+NUM_LIBS = 2
+NUM_LIB_INCLUDES = 3
 
 
 def _build_dag_terms() -> dict[str, z3.BoolRef]:
@@ -49,13 +50,21 @@ def _build_dag_terms() -> dict[str, z3.BoolRef]:
 
 
 def _check_library_isolation() -> z3.BoolRef:
-    """Prove library isolation rejects forbidden prefix and substring includes."""
-    lib_prefix = [z3.Bool(f"lib_forb_prefix_{k}") for k in range(NUM_LIB_INCLUDES)]
-    lib_sub = [z3.Bool(f"lib_forb_sub_{k}") for k in range(NUM_LIB_INCLUDES)]
-    lib_iso_pass = z3.And(*[z3.Not(z3.Or(lib_prefix[k], lib_sub[k])) for k in range(NUM_LIB_INCLUDES)])
+    """Prove single and multi-entry library isolation rejects forbidden includes."""
+    per_lib_pass: list[z3.BoolRef] = []
+    per_lib_bad: list[z3.BoolRef] = []
+    for lib_idx in range(NUM_LIBS):
+        lib_prefix = [z3.Bool(f"lib_{lib_idx}_prefix_{k}") for k in range(NUM_LIB_INCLUDES)]
+        lib_sub = [z3.Bool(f"lib_{lib_idx}_sub_{k}") for k in range(NUM_LIB_INCLUDES)]
+        per_lib_pass.append(z3.And(*[z3.Not(z3.Or(lib_prefix[k], lib_sub[k])) for k in range(NUM_LIB_INCLUDES)]))
+        per_lib_bad.append(z3.Or(*[z3.Or(lib_prefix[k], lib_sub[k]) for k in range(NUM_LIB_INCLUDES)]))
+    lib_iso_pass = z3.And(*per_lib_pass)
     sound_iso = z3.Solver()
-    sound_iso.add(lib_iso_pass, z3.Or(*[z3.Or(lib_prefix[k], lib_sub[k]) for k in range(NUM_LIB_INCLUDES)]))
+    sound_iso.add(lib_iso_pass, z3.Or(*per_lib_bad))
     assert sound_iso.check() == z3.unsat, "Soundness check failed: forbidden library include passed"
+    mut_array = z3.Solver()
+    mut_array.add(per_lib_pass[0], per_lib_bad[1])
+    assert mut_array.check() == z3.sat, "Mutation check failed: skipping array entry admitted no counterexample"
     return lib_iso_pass
 
 

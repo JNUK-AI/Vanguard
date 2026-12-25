@@ -125,6 +125,7 @@ _PLACEHOLDER_PATTERNS = (
     ("tbd-token", re.compile(r"\bTBD\b")),
     ("replace-me", re.compile(r"<replace-me>", re.IGNORECASE)),
     ("placeholder-word", re.compile(r"\bPLACEHOLDER\b")),
+    ("template-title", re.compile(r"(?m)^#\s+Engineering Report:\s*<Title>\s*$")),
 )
 
 

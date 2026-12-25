@@ -330,12 +330,18 @@ def _iter_markdown_prose_lines(text: str, marker: str) -> list[tuple[int, str]]:
     @satisfies REQ-VG-008-02
     """
     results: list[tuple[int, str]] = []
-    in_fence = False
+    fence_state = ""
     for idx, line in enumerate(text.splitlines(), start=1):
-        if line.strip().startswith("```"):
-            in_fence = not in_fence
+        stripped = line.lstrip()
+        f_match = re.match(r"^(`{3,}|~{3,})", stripped)
+        if f_match:
+            tok = f_match.group(1)
+            if not fence_state:
+                fence_state = tok
+            elif tok[0] == fence_state[0] and len(tok) >= len(fence_state) and not stripped[len(tok) :].strip():
+                fence_state = ""
             continue
-        if in_fence or marker in line:
+        if fence_state or marker in line:
             continue
         results.append((idx, _INLINE_CODE_RE.sub(" ", line)))
     return results

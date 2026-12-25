@@ -41,7 +41,7 @@ Apply these rules to every `ADD` and `MODIFY` requirement, plan file, model `doc
 - **Conjunction ceiling:** Use `<= 2` conjunctions and zero `and/or`.
 - **Active voice:** Omit passive auxiliaries, forbidden modals, contractions, and Latin abbreviations.
 - **British English spellings:** Use forms like `behaviour`, `analyse`, `organise`, `summarise`, `artefact`, `catalogue`, `sanitise`, `customise`, `colour`, `centre`, `initialise`, `normalise`, `cancelled`, and `labelled`.
-- **Metric `SI` units:** Express budgets and thresholds with metric `SI` symbols (`ns`, `ms`, `s`, `B`, `KiB`, `MiB`, `mm`, `m`, `g`, `kg`, `Hz`, `kHz`, `W`, `K`).
+- **Metric `SI` units:** Express budgets and thresholds with metric `SI` symbols (`ns`, `ms`, `s`, `B`, `kB`, `MB`, `mm`, `m`, `g`, `kg`, `Hz`, `kHz`, `W`, `K`).
 - **Acronym hygiene:** Expand specialised acronyms on first use. For listed acronyms in `data/acronym-allowlist.json`, wrap them in backticks.
 
 ## 5. Testing Matrix, Formal Proofs, and Commit Report Gate

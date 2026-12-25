@@ -25,6 +25,7 @@ from vanguard.commit_report import (
     render_diff_profile_svg,
     run_commit_report_check,
     scaffold_commit_report,
+    validate_report_file,
     validate_report_text,
 )
 from vanguard.config import load_config
@@ -263,6 +264,22 @@ class CommitReportTests(unittest.TestCase):
             self.assertEqual(vanguard_main(["commit-report", str(root), "--init", "--rev", "HEAD", "--slug", "cli-init"]), 0)
             self.assertEqual(len(list(rep_dir.glob("*-cli-init.md"))), 1)
             self.assertEqual(vanguard_main(["commit-report", str(root), "--report-file", str(rep_file)]), 0)
+
+    def test_unfilled_commit_report_template_rejected_and_repo_reports_valid(self) -> None:
+        cfg = load_config(ROOT)
+        tmpl_text = (ROOT / "templates" / "commit_report.md").read_text(encoding="utf-8")
+        res = validate_report_text(
+            tmpl_text,
+            ROOT / "docs" / "reports" / "commits" / "2026-12-25-unfilled.md",
+            cfg,
+        )
+        self.assertFalse(res.passed)
+        self.assertTrue(any("html-fill-comment" in e for e in res.errors))
+        self.assertTrue(any("template-title" in e for e in res.errors))
+        for report_path in sorted((ROOT / "docs" / "reports" / "commits").glob("*.md")):
+            with self.subTest(report=report_path.name):
+                verdict = validate_report_file(report_path, cfg)
+                self.assertTrue(verdict.passed, f"{report_path.name}: {verdict.errors}")
 
 
 if __name__ == "__main__":

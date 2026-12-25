@@ -17,14 +17,16 @@ Vanguard is a config-driven formal verification and quality-gate suite for `SysM
 INIT
   -> toolchain.lock SHA-256 & version pin check
   -> SysML v2 validation (syster or syside, optional LSP)
-  -> Declarative ABI refinement check (C++ enums, constexpr, sizeof, offsetof)
+  -> Declarative ABI refinement check (C++ enums, constexpr, sizeof, offsetof, optional extra_abi_checks hook)
   -> @NormativeRef / @VerificationTrace bijection + granularity + direct docs + wired defs + hygiene
-  -> Strict zero-orphan-code audit (files, TCB paths, AST symbols, leaf fan-out, component binding)
-  -> Z3 SMT proofs
+  -> Strict zero-orphan-code audit (files, TCB paths, AST symbols, leaf fan-out, component binding, post-trace hooks)
+  -> Proof hygiene & semantic header-linkage audit (BMC assumptions/inputs/waivers/includes, TLA+ tautologies/liveness)
+  -> Z3 SMT proofs (+ optional per-requirement obligation coverage)
   -> TLA+ / TLC model checks
   -> ESBMC bounded model checks + mandatory vacuity probes
-  -> Full-spectrum test matrix (11 disciplines, budgets, timeouts, waivers)
-  -> Executed-proof & executed-test closure checks
+  -> Executed-proof closure check
+  -> Full-spectrum test matrix (11 disciplines, budgets, timeouts, waivers) + executed-test closure
+  -> Optional code-standards & HEAD commit-report enforcement gates
   -> Report & traceability matrix emission (PASS)
 ```
 
@@ -35,11 +37,11 @@ Any stage failure transitions immediately to `FAIL` and returns exit status `1`.
 | Layer | Files | Responsibility |
 | :--- | :--- | :--- |
 | Entry & Config | `vanguard.py`, `vanguard/__init__.py`, `vanguard/cli.py`, `vanguard/config.py`, `vanguard/config_schema.py`, `vanguard/hooks.py` | CLI dispatch, fail-closed `vanguard.toml` schema validation and loading, optional project hooks, manifest-driven Git hook dispatch, and hook installation. |
-| Formal Gates | `vanguard/toolchain.py`, `vanguard/sysml.py`, `vanguard/traceability.py`, `vanguard/abi.py`, `vanguard/proofs.py` | Tool pinning, comment-safe `SysML` v2 checks, traceability/orphan audits, ABI equivalence, bounded proof runners (`RLIMIT_AS`, `-Xmx`, `--memlimit`, timeouts). |
-| Testing Matrix | `vanguard/test_matrix.py` | Eleven-discipline taxonomy, domain profiles, waivers, resource budgets, 10 stdlib drivers, executed-test closure. |
-| Quality Gates | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/ste100_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py`, `vanguard/dag_check.py`, `vanguard/commit_report.py`, `vanguard/code_standards.py`, `vanguard/misra_extra.py`, `vanguard/libclang_ast.py`, `vanguard/libclang_rules.py` | WebKit formatting, Doxygen AST coverage, `ASD-STE100`, British English, SI units, `gcov`, `ASan`/`UBSan`/`libFuzzer`, module `DAG` isolation, commit reports, Clean Code, native `libclang` AST analysis, and MISRA C++:2023. |
-| Consumer Assets | `sysml/vanguard_normative.sysml`, `cmake/VanguardGates.cmake`, `data/acronym-allowlist.json`, `templates/`, `rules/VERIFICATION_RULES.md`, `rules/CODING_STANDARDS.md`, `vanguard/project_init.py`, `vanguard/project_init_templates.py` | Shared metadata definitions, CTest registration, base allowlist, formatter/tidy/doc/hook/report templates, baseline rules, and full-fidelity project bootstrapper. |
-| Self-Verification | `models/sysml/`, `verification/TCB.md`, `verification/toolchain.lock`, `verification/smt/`, `verification/tla/`, `scripts/provision_tools.py`, `tests/` | Level 1 self-hosting models, TCB boundary, pinned tool lock, 12 `Z3` proofs, `TLA+` spec, provisioner, and compiled C++23 and Python tests. |
+| Formal Gates | `vanguard/toolchain.py`, `vanguard/sysml.py`, `vanguard/traceability.py`, `vanguard/traceability_audit.py`, `vanguard/traceability_granularity.py`, `vanguard/abi.py`, `vanguard/proofs.py`, `vanguard/proof_hygiene.py`, `verification/check_obligation.py` | Tool pinning, comment-safe `SysML` v2 checks, traceability, granularity and orphan audits, ABI equivalence, proof hygiene, and bounded proof runners. |
+| Testing Matrix | `vanguard/test_matrix.py`, `vanguard/test_matrix_drivers.py`, `vanguard/test_matrix_audit.py`, `vanguard/test_matrix_runtime.py` | Eleven-discipline taxonomy, domain profiles, waivers, isolated `wait4` resource budgets, 10 stdlib drivers, report provenance, and executed-test closure. |
+| Quality Gates | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/ste100_check.py`, `vanguard/ste100_prose.py`, `vanguard/ste100_uk_si.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py`, `vanguard/dag_check.py`, `vanguard/commit_report.py`, `vanguard/commit_report_validate.py`, `vanguard/commit_report_scaffold.py`, `vanguard/code_standards.py`, `vanguard/code_standards_misra.py`, `vanguard/code_standards_const.py`, `vanguard/cpp_parser.py`, `vanguard/clang_ast.py`, `vanguard/misra_extra.py`, `vanguard/libclang_abi.py`, `vanguard/libclang_ast.py`, `vanguard/libclang_rules.py` | WebKit formatting, Doxygen AST coverage, `ASD-STE100`, British English, SI units, `gcov`, `ASan`/`UBSan`/`libFuzzer`, module `DAG` isolation, commit reports, Clean Code, native `libclang` AST analysis, and MISRA C++:2023. |
+| Consumer Assets | `sysml/vanguard_normative.sysml`, `cmake/VanguardGates.cmake`, `data/acronym-allowlist.json`, `templates/`, `rules/VERIFICATION_RULES.md`, `rules/CODING_STANDARDS.md`, `.agents/skills/`, `vanguard/project_init.py`, `vanguard/project_init_templates.py` | Shared metadata definitions, CTest registration, base allowlist, formatter/tidy/doc/hook/report templates, baseline rules, requirements-capture skills, and project bootstrapper. |
+| Self-Verification | `models/sysml/`, `verification/TCB.md`, `verification/toolchain.lock`, `verification/smt/`, `verification/tla/`, `scripts/provision_tools.py`, `tests/`, `docs/plans/`, `docs/reports/commits/` | Level 1 self-hosting models, TCB boundary, pinned tool lock, 12 `Z3` proofs, `TLA+` spec, provisioner, compiled C++23 and Python tests, plans, and commit reports. |
 
 ## Strict Zero-Orphan-Code Traceability
 
@@ -82,11 +84,11 @@ Twelve `Z3` `SMT` scripts verify core gate invariants with both soundness (`unsa
 - `abi_refinement_soundness.py`: Proves bidirectional key-set and value equality plus derived `add`/`sub` constants.
 - `proof_vacuity_soundness.py`: Rejects vacuous `BMC` harnesses and crashes lacking `VERIFICATION FAILED`.
 - `proof_hygiene_soundness.py`: Rejects unsound `BMC` assumption macros, unwaived unwinding flags, unlinked headers, and weak `TLA+` specs.
-- `dag_isolation_soundness.py`: Proves per-edge `DAG` compliance eliminates 2-cycles and 3-cycles and blocks forbidden library includes.
+- `dag_isolation_soundness.py`: Proves per-edge `DAG` compliance eliminates 2-cycles and 3-cycles and blocks forbidden single or array library includes.
 - `test_taxonomy_soundness.py`: Rejects unwaived omissions, vacuous zero-test gates, unjustified waivers, and unexecuted requirement test bindings.
 - `commit_report_soundness.py`: Rejects substantive commits lacking valid scientific reports, substantive triggers disguised as chores, and incomplete report structures.
 - `code_standards_soundness.py`: Rejects unexempted MISRA C++:2023 violations, unregistered C++23 exemptions, unjustified rationales, and unsuppressed Clean Code breaches.
 - `manifest_schema_soundness.py`: Rejects unknown manifest tables, non-table sections, unrecognised keys outside `[custom]`, alias conflicts, and value-type mismatches.
-- `project_init_soundness.py`: Enforces valid bootstrap profiles, schema-valid manifests, `TCB` coverage, leaf fan-out caps, library discipline closure, and overwrite guards.
+- `project_init_soundness.py`: Enforces valid bootstrap profiles, schema-valid manifests, `TCB` coverage, leaf fan-out caps, 11-discipline taxonomy closure, and overwrite guards.
 
-`verification/tla/VanguardGatePipeline.tla` proves `TypeOK`, `SoundPassInvariant`, `FailClosedInvariant`, and `Termination` including `TEST_MATRIX`. See [verification/TCB.md](verification/TCB.md) for the exact Trusted Computing Base (`TCB`) boundary and Level 1 soundness limits.
+`verification/tla/VanguardGatePipeline.tla` proves `TypeOK`, `SoundPassInvariant`, `FailClosedInvariant`, and `Termination` across all twelve pipeline stages. See [verification/TCB.md](verification/TCB.md) for the exact Trusted Computing Base (`TCB`) boundary and Level 1 soundness limits.

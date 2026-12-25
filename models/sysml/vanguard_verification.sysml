@@ -785,7 +785,7 @@ package VanguardVerification {
     }
 
     verification def AuditPackageMarkerTcb {
-        doc /* Audits empty package initialisation marker inside the TCB. */
+        doc /* Audits package version initialisation marker inside the TCB. */
         @VerificationTrace {
             requirementId = "REQ-VG-010-02";
             parentRequirementId = "REQ-VG-010";
