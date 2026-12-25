@@ -30,6 +30,7 @@ package VanguardArchitecture {
 
     part def ProofOrchestrator {
         doc /* Runs Z3 SMT proofs, TLA+ model checks, and ESBMC harnesses with vacuity probes.
+            Enforces BMC harness hygiene, traced header linkage, and TLA+ specification hygiene.
             In per-requirement mode, matches each obligation to its declared scope and records
             replayable queries for counterexamples, reachable witnesses, and faulty variants. */
         port reportIn : VerificationReportPort;

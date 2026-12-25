@@ -488,7 +488,11 @@ def run_bmc_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
     ]
 
 
-def verify_executed_proofs(trace_rows: list[dict[str, Any]], executed_files: set[str]) -> None:
+def verify_executed_proofs(
+    trace_rows: list[dict[str, Any]],
+    executed_files: set[str],
+    allow_proofless: bool = False,
+) -> None:
     """Verify every requirement's proof artefacts actually executed.
 
     @satisfies REQ-VG-005-01
@@ -496,6 +500,9 @@ def verify_executed_proofs(trace_rows: list[dict[str, Any]], executed_files: set
     missing: list[str] = []
     for row in trace_rows:
         if row["status"] != "verified":
+            continue
+        if not allow_proofless and not row["proofs"]:
+            missing.append(f"{row['id']}: verified trace lists no formal proof artefact")
             continue
         for proof_file in row["proofs"]:
             if proof_file not in executed_files:

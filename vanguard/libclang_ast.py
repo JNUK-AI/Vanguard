@@ -432,6 +432,24 @@ def _walk_project_cursors(
         stack.extend((c, next_ns, next_explicit) for c in reversed(api.children(cursor)))
 
 
+def _resolve_tu_flags(job: dict[str, Any]) -> list[str]:
+    """Resolve translation-unit compiler flags including clang's resource directory.
+
+    @satisfies REQ-VG-013-13
+    """
+    flags = list(job.get("flags", ()))
+    if "-resource-dir" not in flags:
+        from .clang_ast import _probe_resource_dir
+
+        clang_bin = str(job.get("clang_bin") or "clang++")
+        res_dir, _ = _probe_resource_dir(clang_bin, 5.0)
+        if res_dir:
+            flags.extend(["-resource-dir", res_dir])
+    if bool(job.get("is_header", False)):
+        flags = ["-x", "c++-header", *flags]
+    return flags
+
+
 def analyse_tu_with_libclang(job: dict[str, Any]) -> dict[str, Any]:
     """Parse one C++23 translation unit with libclang and return compact structured findings.
 
@@ -446,9 +464,7 @@ def analyse_tu_with_libclang(job: dict[str, Any]) -> dict[str, Any]:
     idx = api.create_index(0, 0)
     if not idx:
         return {"visited": [], "findings": [], "error": "clang_createIndex returned null.", "nodes_visited": 0, "peak_rss_kb": 0}
-    flags = list(job.get("flags", ()))
-    if bool(job.get("is_header", False)):
-        flags = ["-x", "c++-header", *flags]
+    flags = _resolve_tu_flags(job)
     encoded_flags = [f.encode("utf-8") for f in flags]
     argv = (ctypes.c_char_p * len(encoded_flags))(*encoded_flags)
     tu = ctypes.c_void_p()

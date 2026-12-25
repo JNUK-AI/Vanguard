@@ -211,6 +211,28 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-005-05'> BmcHarnessHygieneAndLinkage :> ProofClosureAndVacuity {
+        doc /* Vanguard shall audit BMC harnesses for symbolic inputs, sound assumptions, unwinding waivers, and traced header linkage. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "BMC Harness Hygiene and Linkage";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-005-06'> TlaSpecificationHygiene :> ProofClosureAndVacuity {
+        doc /* Vanguard shall reject TLA+ specifications with tautological invariants or missing configured temporal properties. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "TLA+ Specification Hygiene";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-006'> FailClosedCliAndConfig {
         doc /* Vanguard shall load TOML configuration deterministically and fail closed on verification errors. */
         @NormativeRef {

@@ -257,7 +257,7 @@ package VanguardVerification {
             subsystem = "Proofs";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/proofs.py, verification/check_obligation.py";
+            component = "vanguard/proofs.py, vanguard/proof_hygiene.py, verification/check_obligation.py";
             smtProof = "verification/smt/proof_vacuity_soundness.py";
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";
@@ -339,6 +339,42 @@ package VanguardVerification {
         }
     }
 
+    verification def VerifyBmcHarnessHygieneAndLinkage {
+        doc /* Traces BMC symbolic input, assumption, unwinding waiver, and header linkage audits to SMT and tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-005-05";
+            parentRequirementId = "REQ-VG-005";
+            subsystem = "Proofs";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/proof_hygiene.py";
+            smtProof = "verification/smt/proof_hygiene_soundness.py";
+            bmcProof = "";
+            tlaModel = "verification/tla/VanguardGatePipeline.tla";
+            runtimeTest = "tests/test_self_verification.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyTlaSpecificationHygiene {
+        doc /* Traces TLA+ tautology invariant rejection and liveness property checks to SMT and tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-005-06";
+            parentRequirementId = "REQ-VG-005";
+            subsystem = "Proofs";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/proof_hygiene.py";
+            smtProof = "verification/smt/proof_hygiene_soundness.py";
+            bmcProof = "";
+            tlaModel = "verification/tla/VanguardGatePipeline.tla";
+            runtimeTest = "tests/test_self_verification.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
     verification def VerifyCliAndConfig {
         doc /* Parent trace for fail-closed CLI orchestration and TOML config loading. */
         @VerificationTrace {
@@ -398,7 +434,7 @@ package VanguardVerification {
             requirementId = "REQ-VG-006-03";
             parentRequirementId = "REQ-VG-006";
             subsystem = "Core";
-            status = "verified";
+            status = "runtime";
             targetPhase = "Phase 1";
             component = "vanguard/config.py";
             smtProof = "";
@@ -416,7 +452,7 @@ package VanguardVerification {
             requirementId = "REQ-VG-006-04";
             parentRequirementId = "REQ-VG-006";
             subsystem = "Core";
-            status = "verified";
+            status = "runtime";
             targetPhase = "Phase 1";
             component = "vanguard/config.py";
             smtProof = "";

@@ -254,6 +254,183 @@ class SelfVerificationMutationTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             verify_executed_proofs(rows, set())
         verify_executed_proofs(rows, {"verification/smt/toolchain_pin_soundness.py"})
+        import contextlib, io
+
+        proofless = [{"id": "REQ-VG-002", "status": "verified", "proofs": []}]
+        err_buf = io.StringIO()
+        with contextlib.redirect_stderr(err_buf), self.assertRaisesRegex(RuntimeError, "unexecuted proof artefacts"):
+            verify_executed_proofs(proofless, set())
+        self.assertIn("no formal proof artefact", err_buf.getvalue())
+        verify_executed_proofs(proofless, set(), allow_proofless=True)
+
+    def test_proof_hygiene_bmc_and_tla_checks(self) -> None:
+        from vanguard.proof_hygiene import audit_proof_hygiene
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            inc = root / "include" / "core"
+            bmc = root / "bmc"
+            tla = root / "tla"
+            inc.mkdir(parents=True)
+            bmc.mkdir()
+            tla.mkdir()
+            (inc / "math.hpp").write_text("// math\n", encoding="utf-8")
+            (inc / "extra.hpp").write_text("// extra\n", encoding="utf-8")
+            (root / "vanguard.toml").write_text(
+                '[proofs]\nbmc_dirs = ["bmc"]\ntla_dirs = ["tla"]\n'
+                'bmc_include_dirs = ["include"]\nforbid_no_unwinding_assertions = true\n',
+                encoding="utf-8",
+            )
+            good_bmc = (
+                '#include "core/math.hpp"\n'
+                'extern unsigned nondet_uint(void);\n'
+                '#define VERIFY_ASSUME(c) __ESBMC_assume(c)\n'
+                'int main() { return (int)nondet_uint(); }\n'
+            )
+            (bmc / "good_bmc.cpp").write_text(good_bmc, encoding="utf-8")
+            (tla / "FutexLiveness.tla").write_text(
+                "---- MODULE FutexLiveness ----\n"
+                "VARIABLE x\n"
+                "SafeInv == x >= 0\n"
+                "Prog == <>(x = 1)\n"
+                "====\n",
+                encoding="utf-8",
+            )
+            (tla / "FutexLiveness.cfg").write_text(
+                "SPECIFICATION Spec\nINVARIANTS\n  SafeInv\nPROPERTIES\n  Prog\n",
+                encoding="utf-8",
+            )
+            rows = [
+                {
+                    "id": "REQ-P",
+                    "status": "verified",
+                    "is_parent": True,
+                    "component": "include/core/math.hpp, include/core/extra.hpp",
+                    "proofs": ["bmc/good_bmc.cpp"],
+                },
+                {
+                    "id": "REQ-L",
+                    "status": "verified",
+                    "is_parent": False,
+                    "component": "include/core/math.hpp",
+                    "proofs": ["bmc/good_bmc.cpp"],
+                },
+            ]
+            cfg = load_config(root)
+            res = audit_proof_hygiene(cfg, rows)
+            self.assertEqual(res, {"bmc_harnesses_audited": 1, "tla_specs_audited": 1})
+
+            # 1. Orphan BMC harness fails.
+            (bmc / "orphan_bmc.cpp").write_text(good_bmc, encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "Proof hygiene audit failed"):
+                audit_proof_hygiene(cfg, rows)
+            (bmc / "orphan_bmc.cpp").unlink()
+
+            # 2. Prototype-only nondet declaration fails.
+            (bmc / "good_bmc.cpp").write_text(
+                '#include "core/math.hpp"\nextern unsigned nondet_uint(void);\nint main() { return 0; }\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(RuntimeError, "Proof hygiene audit failed"):
+                audit_proof_hygiene(cfg, rows)
+
+            # 3. Silent returning assume macro fails.
+            (bmc / "good_bmc.cpp").write_text(
+                '#include "core/math.hpp"\nextern unsigned nondet_uint(void);\n'
+                '#define MY_ASSUME(c) do { if (!(c)) return; } while (0)\n'
+                'int main() { return (int)nondet_uint(); }\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(RuntimeError, "Proof hygiene audit failed"):
+                audit_proof_hygiene(cfg, rows)
+
+            # 4. Unwaived --no-unwinding-assertions fails, waived passes.
+            (bmc / "good_bmc.cpp").write_text(
+                "// @esbmc-extra-flags: --unwind 4 --no-unwinding-assertions\n" + good_bmc,
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(RuntimeError, "Proof hygiene audit failed"):
+                audit_proof_hygiene(cfg, rows)
+            (root / "vanguard.toml").write_text(
+                '[proofs]\nbmc_dirs = ["bmc"]\ntla_dirs = ["tla"]\n'
+                'bmc_include_dirs = ["include"]\nforbid_no_unwinding_assertions = true\n'
+                'unwinding_waivers = ["bmc/good_bmc.cpp"]\n',
+                encoding="utf-8",
+            )
+            audit_proof_hygiene(load_config(root), rows)
+
+            # 5. Leaf missing traced header fails.
+            (bmc / "good_bmc.cpp").write_text(good_bmc, encoding="utf-8")
+            bad_rows = [
+                *rows,
+                {
+                    "id": "REQ-L2",
+                    "status": "verified",
+                    "is_parent": False,
+                    "component": "include/core/extra.hpp",
+                    "proofs": ["bmc/good_bmc.cpp"],
+                },
+            ]
+            with self.assertRaisesRegex(RuntimeError, "Proof hygiene audit failed"):
+                audit_proof_hygiene(cfg, bad_rows)
+
+            # 6. TLA+ tautology invariant fails.
+            (tla / "FutexLiveness.tla").write_text(
+                "---- MODULE FutexLiveness ----\n"
+                "VARIABLE x\n"
+                "SafeInv == TRUE\n"
+                "Prog == <>(x = 1)\n"
+                "====\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(RuntimeError, "Proof hygiene audit failed"):
+                audit_proof_hygiene(cfg, rows)
+
+            # 7. Liveness-named TLA+ spec without PROPERTY fails.
+            (tla / "FutexLiveness.tla").write_text(
+                "---- MODULE FutexLiveness ----\n"
+                "VARIABLE x\n"
+                "SafeInv == x >= 0\n"
+                "====\n",
+                encoding="utf-8",
+            )
+            (tla / "FutexLiveness.cfg").write_text(
+                "SPECIFICATION Spec\nINVARIANTS\n  SafeInv\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(RuntimeError, "Proof hygiene audit failed"):
+                audit_proof_hygiene(cfg, rows)
+
+    def test_proofless_verified_trace_rejected_by_default(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            model = root / "m.sysml"
+            (root / "a.py").write_text("# mod\n", encoding="utf-8")
+            (root / "vanguard.toml").write_text('[traceability]\nextensions = [".py"]\n', encoding="utf-8")
+            model.write_text(
+                "package P { doc /* Doc. */\n"
+                '  requirement def <\'R1\'> Req1 {\n'
+                '    @NormativeRef { \'standard\' = "S"; volume = "1"; clause = "1"; normType = "shall"; }\n'
+                '    doc /* System shall check input. */\n'
+                "  }\n"
+                "  verification def V1 { doc /* Trace. */\n"
+                '    @VerificationTrace { requirementId = "R1"; status = "verified"; component = "a.py"; smtProof = ""; bmcProof = ""; tlaModel = ""; runtimeTest = ""; }\n'
+                "  }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            import contextlib, io
+
+            err_buf = io.StringIO()
+            with contextlib.redirect_stderr(err_buf), self.assertRaisesRegex(RuntimeError, "traceability audit failed"):
+                audit_requirements_and_traceability(load_config(root), [model])
+            self.assertIn("no formal proof artefact", err_buf.getvalue())
+            (root / "vanguard.toml").write_text(
+                '[traceability]\nextensions = [".py"]\nallow_proofless_verified = true\n',
+                encoding="utf-8",
+            )
+            _, rows = audit_requirements_and_traceability(load_config(root), [model])
+            self.assertEqual(len(rows), 1)
 
     def test_symbolic_obligation_queries(self):
         tools = pathlib.Path(os.environ.get("VANGUARD_TOOLS_DIR", ROOT / ".cache/verify-tools"))

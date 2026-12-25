@@ -378,23 +378,26 @@ def _validate_trace_evidence(
     require_planned_evidence = bool(trace_cfg.get("require_planned_evidence", True))
 
     if status == "verified":
+        proof_present = any(map(attrs.get, ("smtProof", "bmcProof", "tlaModel")))
+        if all((not trace_cfg.get("allow_proofless_verified", False), not proof_present)):
+            errors.append(f"{rel}: verified trace for '{req_id}' lists no formal proof artefact")
         for key in ("smtProof", "bmcProof", "tlaModel", "runtimeTest"):
             ref = attrs.get(key, "")
-            if ref and not (source_root / ref).exists():
+            if all((ref, not (source_root / ref).exists())):
                 errors.append(f"{rel}: verified trace for '{req_id}' references missing {key}: {ref}")
         return
     if status == "runtime":
         if not (source_root / attrs.get("runtimeTest", "")).is_file():
             errors.append(f"{rel}: missing runtime test for '{req_id}'")
-        if any(attrs.get(k) for k in ("smtProof", "bmcProof", "tlaModel")):
+        if any(map(attrs.get, ("smtProof", "bmcProof", "tlaModel"))):
             errors.append(f"{rel}: runtime-only trace '{req_id}' lists formal proofs")
         return
     if status == "planned":
         target_phase = attrs.get("targetPhase", "")
         if target_phase not in valid_planned_phases:
             errors.append(f"{rel}: planned trace for '{req_id}' has invalid targetPhase '{target_phase}'")
-        has_evidence = any(attrs.get(k, "") for k in ("smtProof", "bmcProof", "tlaModel", "runtimeTest"))
-        if require_planned_evidence and not has_evidence:
+        has_evidence = any(map(attrs.get, ("smtProof", "bmcProof", "tlaModel", "runtimeTest")))
+        if all((require_planned_evidence, not has_evidence)):
             errors.append(f"{rel}: planned trace for '{req_id}' lists no proof or runtime test target")
 
 

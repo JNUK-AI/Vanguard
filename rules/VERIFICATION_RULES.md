@@ -9,6 +9,7 @@ Projects consuming Vanguard follow these baseline rules. Each repository configu
 - **Zero Orphan Code:** Every implementation file traces to a requirement or a documented `TCB` assumption.
 - **Requirement Granularity:** Write each requirement as one `shall` sentence of `<= 25` words with acyclic decomposition and leaf-only symbol bindings.
 - **Formal Proofs and Vacuity Checks:** Pair state-transition logic with `Z3` `SMT`, `TLA+`/`TLC`, or `ESBMC` harnesses. Every `BMC` harness must fail under its vacuity probe macro.
+- **Proof Hygiene and Semantic Linkage:** Reject silent returning `BMC` assumption macros, unwaived `--no-unwinding-assertions` flags, and unlinked `BMC` headers. Reject tautological `TLA+` invariants and missing liveness properties.
 - **Bounded Solver Memory and Unwinding:** Add `// @esbmc-extra-flags: --unwind <K>` when loop or recursion bounds are not compile-time constants. Avoid filling byte buffers through `reinterpret_cast` before `__builtin_bit_cast`. Run manual `ESBMC` commands with `--memlimit` and `ulimit -v` caps.
 - **Full-Spectrum Testing Matrix:** Satisfy `unit`, `smoke`, `integration`, `system`, `coverage`, `fuzz`, `performance`, `security`, `resilience`, `usability`, and `accessibility` gates or record explicit waivers with rationale.
 - **Executed-Test Closure:** Bind requirements with `testCategories` and `testTargets`. Reject zero-test runs and unexecuted targets.

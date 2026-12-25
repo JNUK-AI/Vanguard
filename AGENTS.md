@@ -20,8 +20,8 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-002` | `REQ-VG-002-01`..`REQ-VG-002-03` | `vanguard/sysml.py` | `verified` |
 | `REQ-VG-003` | `REQ-VG-003-01`..`REQ-VG-003-05` | `vanguard/traceability.py` | `verified` |
 | `REQ-VG-004` | standalone leaf | `vanguard/abi.py` | `verified` |
-| `REQ-VG-005` | `REQ-VG-005-01`..`REQ-VG-005-04` | `vanguard/proofs.py`, `verification/check_obligation.py` | `verified` |
-| `REQ-VG-006` | `REQ-VG-006-01`..`REQ-VG-006-05` | `vanguard/cli.py`, `vanguard.py`, `vanguard/config.py` | `verified` |
+| `REQ-VG-005` | `REQ-VG-005-01`..`REQ-VG-005-06` | `vanguard/proofs.py`, `vanguard/proof_hygiene.py`, `verification/check_obligation.py` | `verified` |
+| `REQ-VG-006` | `REQ-VG-006-01`..`REQ-VG-006-05` | `vanguard/cli.py`, `vanguard.py`, `vanguard/config.py` | `verified` / `runtime` |
 | `REQ-VG-007` | standalone leaf | `vanguard/dag_check.py` | `verified` |
 | `REQ-VG-008` | `REQ-VG-008-01`..`REQ-VG-008-05` | `vanguard/ste100_check.py` | `audited_tcb` |
 | `REQ-VG-009` | `REQ-VG-009-01`..`REQ-VG-009-05` | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py` | `audited_tcb` |

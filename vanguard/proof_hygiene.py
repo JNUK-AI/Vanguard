@@ -1,0 +1,361 @@
+"""Static hygiene and semantic linkage audits for `BMC` harnesses and `TLA+` specifications."""
+
+from __future__ import annotations
+
+import pathlib
+import re
+import sys
+from typing import Any
+
+from .config import VanguardConfig
+from .proofs import _collect_files, _parse_bmc_directives
+
+_C_COMMENT_RE = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
+_NONDET_CALL_RE = re.compile(r"\b(?:__VERIFIER_|__ESBMC_|__CPROVER_)?nondet_[A-Za-z0-9_]*\s*\(|\b__ESBMC_nondet\b")
+_ASSUME_MACRO_RE = re.compile(r"#define\s+[A-Za-z_][A-Za-z0-9_]*ASSUME[A-Za-z0-9_]*\b[^\n]*(?:\\\n[^\n]*)*", re.IGNORECASE)
+_INCLUDE_RE = re.compile(r'#include\s+"([^"]+)"')
+_HEADER_EXTS = (".hpp", ".h", ".hh", ".hxx")
+_LIVENESS_NAME_RE = re.compile(r"(?:liveness|progress|starvation)", re.IGNORECASE)
+_TLA_DEF_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*==\s*(.+?)(?=\n[A-Za-z_][A-Za-z0-9_]*\s*==|\n====|\Z)", re.MULTILINE | re.DOTALL)
+_TLA_TAUTOLOGY_RE = re.compile(r"^(?:\(\s*)?(?:TRUE|1\s*=\s*1)(?:\s*\))?\.?$", re.DOTALL)
+
+
+def _strip_c_comments(text: str) -> str:
+    """Strip C and C++ line and block comments while keeping line structure.
+
+    @satisfies REQ-VG-005-05
+    """
+    return _C_COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
+
+
+def _has_symbolic_bmc_call(text: str) -> bool:
+    """Return True when a harness invokes a symbolic generator outside prototypes.
+
+    @satisfies REQ-VG-005-05
+    """
+    cleaned = _strip_c_comments(text)
+    for line in cleaned.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith(("extern ", "#")):
+            continue
+        if _NONDET_CALL_RE.search(stripped):
+            return True
+    return False
+
+
+def _has_silent_assume_return(text: str) -> bool:
+    """Return True when an assume macro expansion contains an early return statement.
+
+    @satisfies REQ-VG-005-05
+    """
+    cleaned = _strip_c_comments(text)
+    for match in _ASSUME_MACRO_RE.finditer(cleaned):
+        if re.search(r"\breturn\b", match.group(0)):
+            return True
+    return False
+
+
+def _has_unwinding_override(harness: pathlib.Path, source_root: pathlib.Path) -> bool:
+    """Return True when a harness passes `--no-unwinding-assertions` in its header flags.
+
+    @satisfies REQ-VG-005-05
+    """
+    _, extra_flags, _ = _parse_bmc_directives(harness, source_root)
+    return "--no-unwinding-assertions" in extra_flags
+
+
+def _collect_transitive_includes(
+    source_root: pathlib.Path,
+    entry: pathlib.Path,
+    include_dirs: list[pathlib.Path],
+) -> set[str]:
+    """Collect project-relative headers transitively included by a `BMC` harness.
+
+    @satisfies REQ-VG-005-05
+    """
+    root_resolved = source_root.resolve()
+    seen: set[str] = set()
+    stack = [entry.resolve()]
+    while stack:
+        cur = stack.pop()
+        if not cur.is_file():
+            continue
+        content = cur.read_text(encoding="utf-8", errors="ignore")
+        for match in _INCLUDE_RE.finditer(content):
+            raw_hdr = match.group(1)
+            candidates = [(cur.parent / raw_hdr).resolve(), *((d / raw_hdr).resolve() for d in include_dirs)]
+            cand = next((c for c in candidates if c.is_file()), None)
+            if cand is None:
+                continue
+            try:
+                rel_hdr = cand.relative_to(root_resolved).as_posix()
+            except ValueError:
+                continue
+            if rel_hdr in seen:
+                continue
+            seen.add(rel_hdr)
+            stack.append(cand)
+    return seen
+
+
+def _resolve_linkage_prefixes(source_root: pathlib.Path, proofs_cfg: dict[str, Any], harness: pathlib.Path) -> list[pathlib.Path]:
+    """Return include search directories for one harness including component-local roots.
+
+    @satisfies REQ-VG-005-05
+    """
+    raw_dirs = list(proofs_cfg.get("bmc_include_dirs", ["include"]))
+    dirs = [(source_root / inc).resolve() for inc in raw_dirs]
+    if len(harness.parts) >= 4 and harness.parent.name == "bmc" and harness.parent.parent.name == "verification":
+        comp_root = harness.parent.parent.parent.resolve()
+        if comp_root != source_root.resolve():
+            comp_inc = comp_root / "include"
+            if comp_inc.is_dir():
+                dirs.append(comp_inc)
+            dirs.append(comp_root)
+    return dirs
+
+
+def _check_single_bmc_harness(
+    harness: pathlib.Path,
+    source_root: pathlib.Path,
+    referenced: set[str],
+    policies: dict[str, Any],
+) -> list[str]:
+    """Run orphan, symbolic, assume-safety, and unwinding checks on one `BMC` harness.
+
+    @satisfies REQ-VG-005-05
+    """
+    rel = harness.relative_to(source_root).as_posix()
+    text = harness.read_text(encoding="utf-8")
+    checks = (
+        (policies["orphans"] and rel not in referenced, f"Unreferenced BMC harness: {rel}"),
+        (policies["sym"] and rel not in policies["static"] and not _has_symbolic_bmc_call(text),
+         f"BMC harness lacks symbolic nondet call: {rel}"),
+        (policies["assume"] and _has_silent_assume_return(text),
+         f"BMC harness defines returning assume macro: {rel}"),
+        (policies["unwind"] and rel not in policies["waivers"] and _has_unwinding_override(harness, source_root),
+         f"Unwaived --no-unwinding-assertions in BMC harness: {rel}"),
+    )
+    return [msg for failed, msg in checks if failed]
+
+
+def _audit_bmc_harnesses(
+    config: VanguardConfig,
+    harnesses: list[pathlib.Path],
+    trace_rows: list[dict[str, Any]],
+) -> list[str]:
+    """Check `BMC` harnesses for orphan files, symbolic calls, assume safety, and unwinding waivers.
+
+    @satisfies REQ-VG-005-05
+    """
+    proofs_cfg = config.proofs
+    referenced = {p for row in trace_rows for p in row.get("proofs", ()) if p.endswith(".cpp")}
+    policies: dict[str, Any] = {
+        "orphans": bool(proofs_cfg.get("forbid_orphan_bmc", True)) and bool(trace_rows),
+        "sym": bool(proofs_cfg.get("require_bmc_symbolic_inputs", True)),
+        "assume": bool(proofs_cfg.get("forbid_bmc_silent_assume_return", True)),
+        "unwind": bool(proofs_cfg.get("forbid_no_unwinding_assertions", False)) or ("unwinding_waivers" in proofs_cfg),
+        "static": set(proofs_cfg.get("bmc_static_harnesses", [])),
+        "waivers": set(proofs_cfg.get("unwinding_waivers", [])),
+    }
+    findings: list[str] = []
+    for harness in harnesses:
+        findings.extend(_check_single_bmc_harness(harness, config.source_root, referenced, policies))
+    return findings
+
+
+def _check_row_bmc_linkage(
+    row: dict[str, Any],
+    prefixes: tuple[str, ...],
+    inc_cache: dict[str, set[str]],
+    findings: list[str],
+) -> None:
+    """Verify traced header components are transitively included by referenced `BMC` harnesses.
+
+    @satisfies REQ-VG-005-05
+    """
+    bmc_refs = [p for p in row.get("proofs", ()) if p.endswith(".cpp")]
+    if not bmc_refs:
+        return
+    comps = [
+        c.strip()
+        for c in row.get("component", "").split(",")
+        if c.strip().endswith(_HEADER_EXTS) and c.strip().startswith(prefixes)
+    ]
+    if not comps:
+        return
+    covered: set[str] = set()
+    for ref in bmc_refs:
+        covered |= inc_cache.get(ref, set())
+    if row.get("is_parent"):
+        if not (set(comps) & covered):
+            findings.append(f"BMC linkage mismatch: {row['id']}: parent has no header included by {bmc_refs}")
+        return
+    for hdr in comps:
+        if hdr not in covered:
+            findings.append(f"BMC linkage mismatch: {row['id']}: {hdr} not included by {bmc_refs}")
+
+
+def _audit_bmc_component_linkage(
+    config: VanguardConfig,
+    harnesses: list[pathlib.Path],
+    trace_rows: list[dict[str, Any]],
+) -> list[str]:
+    """Verify every verified trace's `BMC` proof transitively includes its header components.
+
+    @satisfies REQ-VG-005-05
+    """
+    proofs_cfg = config.proofs
+    if not trace_rows or not bool(proofs_cfg.get("require_bmc_component_linkage", True)):
+        return []
+    source_root = config.source_root
+    raw_prefixes = list(proofs_cfg.get("bmc_linkage_prefixes", proofs_cfg.get("bmc_include_dirs", ["include"])))
+    prefix_list = [p.rstrip("/") + "/" for p in raw_prefixes if p]
+    inc_cache: dict[str, set[str]] = {}
+    for harness in harnesses:
+        rel = harness.relative_to(source_root).as_posix()
+        inc_dirs = _resolve_linkage_prefixes(source_root, proofs_cfg, harness)
+        inc_cache[rel] = _collect_transitive_includes(source_root, harness, inc_dirs)
+    prefixes = tuple(prefix_list)
+    findings: list[str] = []
+    for row in trace_rows:
+        if row.get("status") == "verified":
+            _check_row_bmc_linkage(row, prefixes, inc_cache, findings)
+    return findings
+
+
+def _strip_tla_comments(text: str) -> str:
+    """Strip `TLA+` line comments and nested block comments.
+
+    @satisfies REQ-VG-005-06
+    """
+    out: list[str] = []
+    idx = 0
+    depth = 0
+    length = len(text)
+    while idx < length:
+        if text[idx : idx + 2] == "(*":
+            depth += 1
+            idx += 2
+            continue
+        if depth > 0 and text[idx : idx + 2] == "*)":
+            depth -= 1
+            idx += 2
+            continue
+        if depth == 0 and text[idx : idx + 2] == "\\*":
+            nl = text.find("\n", idx)
+            idx = length if nl == -1 else nl
+            continue
+        if depth == 0:
+            out.append(text[idx])
+        idx += 1
+    return "".join(out)
+
+
+def _parse_tla_cfg_lists(cfg_text: str) -> tuple[list[str], list[str]]:
+    """Extract configured invariant and temporal property names from a `TLC` `.cfg` file.
+
+    @satisfies REQ-VG-005-06
+    """
+    cleaned = _strip_tla_comments(cfg_text)
+    stop_words = {
+        "SPECIFICATION", "INIT", "NEXT", "CONSTANTS", "CONSTANT",
+        "INVARIANT", "INVARIANTS", "PROPERTY", "PROPERTIES",
+        "CONSTRAINT", "CONSTRAINTS", "ACTION_CONSTRAINT", "SYMMETRY",
+        "VIEW", "CHECK_DEADLOCK", "ALIAS", "POSTCONDITION",
+    }
+    invariants: list[str] = []
+    properties: list[str] = []
+    section = ""
+    for line in cleaned.splitlines():
+        tokens = line.split()
+        if not tokens:
+            continue
+        head = tokens[0]
+        if head in stop_words:
+            section = "inv" if head in ("INVARIANT", "INVARIANTS") else "prop" if head in ("PROPERTY", "PROPERTIES") else ""
+            tokens = tokens[1:]
+        if section == "inv":
+            invariants.extend(tokens)
+        elif section == "prop":
+            properties.extend(tokens)
+    return invariants, properties
+
+
+def _find_tautology_invariants(rel: str, spec_text: str, invariants: list[str]) -> list[str]:
+    """Reject configured `TLA+` invariants whose definition is trivially true.
+
+    @satisfies REQ-VG-005-06
+    """
+    cleaned = _strip_tla_comments(spec_text)
+    defs = {m.group(1): m.group(2).strip() for m in _TLA_DEF_RE.finditer(cleaned)}
+    findings: list[str] = []
+    for inv in invariants:
+        body = defs.get(inv, "")
+        if body and _TLA_TAUTOLOGY_RE.fullmatch(body):
+            findings.append(f"Tautological TLA+ invariant '{inv}' in {rel}: {body}")
+    return findings
+
+
+def _audit_tla_hygiene(config: VanguardConfig, specs: list[pathlib.Path]) -> list[str]:
+    """Check `TLA+` specs and sibling `.cfg` files for tautologies and missing liveness properties.
+
+    @satisfies REQ-VG-005-06
+    """
+    proofs_cfg = config.proofs
+    check_taut = bool(proofs_cfg.get("forbid_tla_tautology_invariants", True))
+    req_all = bool(proofs_cfg.get("require_all_tla_liveness", False))
+    req_named = bool(proofs_cfg.get("require_liveness_for_named_tla", True))
+    findings: list[str] = []
+    for spec in specs:
+        cfg_path = spec.with_suffix(".cfg")
+        if not cfg_path.exists():
+            continue
+        rel = spec.relative_to(config.source_root).as_posix()
+        invariants, properties = _parse_tla_cfg_lists(cfg_path.read_text(encoding="utf-8"))
+        if check_taut:
+            findings.extend(_find_tautology_invariants(rel, spec.read_text(encoding="utf-8"), invariants))
+        needs_liveness = req_all or (req_named and bool(_LIVENESS_NAME_RE.search(spec.stem)))
+        if needs_liveness and not properties:
+            findings.append(f"TLA+ specification lacks configured temporal PROPERTY: {rel}")
+    return findings
+
+
+def _fail_if_findings(findings: list[str]) -> None:
+    """Print every hygiene finding to stderr and raise `RuntimeError` when non-empty.
+
+    @satisfies REQ-VG-005-06
+    """
+    if not findings:
+        return
+    for item in findings:
+        print(f"[FAIL] {item}", file=sys.stderr)
+    raise RuntimeError(f"Proof hygiene audit failed ({len(findings)} findings)")
+
+
+def audit_proof_hygiene(config: VanguardConfig, trace_rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Audit configured `BMC` harnesses and `TLA+` specifications before solver execution.
+
+    @satisfies REQ-VG-005-06
+    """
+    proofs_cfg = config.proofs
+    harnesses = _collect_files(
+        config.source_root,
+        list(proofs_cfg.get("bmc_dirs", [])),
+        list(proofs_cfg.get("bmc_globs", [])),
+        ".cpp",
+    )
+    specs = _collect_files(
+        config.source_root,
+        list(proofs_cfg.get("tla_dirs", [])),
+        list(proofs_cfg.get("tla_globs", [])),
+        ".tla",
+    )
+    findings = [
+        *_audit_bmc_harnesses(config, harnesses, trace_rows),
+        *_audit_bmc_component_linkage(config, harnesses, trace_rows),
+        *_audit_tla_hygiene(config, specs),
+    ]
+    _fail_if_findings(findings)
+    print(f"[PASS] Proof hygiene verified ({len(harnesses)} BMC harnesses, {len(specs)} TLA+ specs)")
+    return {"bmc_harnesses_audited": len(harnesses), "tla_specs_audited": len(specs)}

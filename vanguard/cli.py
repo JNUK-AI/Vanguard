@@ -19,6 +19,7 @@ from .doxygen_check import run_doxygen_check
 from .format_check import run_format_check
 from .hooks import HookRunContext, install_pre_commit_hook, load_hook_module, run_hook_gates
 from .project_init import InitOptions, format_init_summary, init_project
+from .proof_hygiene import audit_proof_hygiene
 from .proofs import check_smt_coverage, run_bmc_proofs, run_smt_proofs, run_tla_checks, verify_executed_proofs
 from .sanitisers_check import run_sanitisers_check
 from .ste100_check import run_ste100_check
@@ -66,6 +67,7 @@ def _run_sysml_proofs_and_gates(
 
     @satisfies REQ-VG-006-01
     """
+    audit_proof_hygiene(config, trace_rows)
     smt_results = run_smt_proofs(config, tools)
     if config.proofs.get("per_requirement", False):
         check_smt_coverage(trace_rows, smt_results)
@@ -73,7 +75,11 @@ def _run_sysml_proofs_and_gates(
     bmc_results = run_bmc_proofs(config, tools)
 
     executed_files = {r["file"] for r in (*smt_results, *tla_results, *bmc_results)}
-    verify_executed_proofs(trace_rows, executed_files)
+    verify_executed_proofs(
+        trace_rows,
+        executed_files,
+        allow_proofless=bool(config.traceability.get("allow_proofless_verified", False)),
+    )
 
     test_matrix_report: dict[str, Any] | None = None
     if config.testing or any(r.get("test_categories") or r.get("test_targets") for r in trace_rows):

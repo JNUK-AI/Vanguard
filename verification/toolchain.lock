@@ -5,19 +5,19 @@
     "sysml_validator": {
       "executable": "${VANGUARD_TOOLS_DIR}/bin/syster",
       "version": "syster 0.5.1-alpha",
-      "sha256": "e8993d3d6652013abedd8ccb5c379e6445757f5bf202809647a3ee67b37ea741"
+      "sha256": "73f5125181fbfd92a3ec5fa3182bf12d068548b92e8043ae2b89833ce755a5d8"
     },
     "z3": {
       "python": "${VANGUARD_TOOLS_DIR}/z3-venv/bin/python",
-      "lib_path": "${VANGUARD_TOOLS_DIR}/z3-venv/lib/python3.13/site-packages/z3/lib/libz3.so",
+      "lib_path": "${VANGUARD_TOOLS_DIR}/z3-venv/lib/python3.14/site-packages/z3/lib/libz3.so",
       "version": "4.13.4",
       "sha256": "89456c35d2deb579a6a73f012d366148baa54d750f547069b89d86ee616d89cb"
     },
     "tlc": {
       "java": "${VANGUARD_TOOLS_DIR}/bin/java",
       "jar": "${VANGUARD_TOOLS_DIR}/tlc/tla2tools.jar",
-      "version": "2.19",
-      "sha256": "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+      "version": "2026.12.16.022133",
+      "sha256": "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
     }
   }
 }

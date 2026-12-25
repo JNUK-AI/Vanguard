@@ -46,7 +46,7 @@ def main() -> int:
     )
     req_audit_pass = z3.And(*[z3.And(has_norm[r], has_trace[r]) for r in range(NUM_REQS)], no_orphan_traces)
     closure_pass = z3.And(
-        *[z3.Implies(z3.And(verified[r], has_proof[r]), proof_executed[r]) for r in range(NUM_REQS)]
+        *[z3.Implies(verified[r], z3.And(has_proof[r], proof_executed[r])) for r in range(NUM_REQS)]
     )
     full_pass = z3.And(orphan_audit_pass, req_audit_pass, closure_pass, strict_sym_pass)
 
@@ -55,7 +55,7 @@ def main() -> int:
         *[z3.Implies(z3.And(in_impl[i], z3.Not(excluded[i])), file_covered[i]) for i in range(NUM_FILES)],
         *[z3.And(has_norm[r], has_trace[r]) for r in range(NUM_REQS)],
         *[z3.Implies(trace_present[t], trace_matches_req[t]) for t in range(NUM_TRACES)],
-        *[z3.Implies(z3.And(verified[r], has_proof[r]), proof_executed[r]) for r in range(NUM_REQS)],
+        *[z3.Implies(verified[r], z3.And(has_proof[r], proof_executed[r])) for r in range(NUM_REQS)],
         *[z3.And(sym_has_satisfies[s], sym_req_known[s], sym_component_covers[s]) for s in range(NUM_SYMBOLS)],
     )
     sound = z3.Solver()
@@ -88,6 +88,14 @@ def main() -> int:
     mut_binding = z3.Solver()
     mut_binding.add(weak_sym_pass, z3.Not(strict_sym_pass))
     assert mut_binding.check() == z3.sat, "Mutation check failed: relaxing component binding admitted no mismatch"
+
+    # 6. Non-vacuity: dropping has_proof requirement admits a proofless verified requirement.
+    weak_closure_pass = z3.And(
+        *[z3.Implies(z3.And(verified[r], has_proof[r]), proof_executed[r]) for r in range(NUM_REQS)]
+    )
+    mut_proofless = z3.Solver()
+    mut_proofless.add(weak_closure_pass, verified[0], z3.Not(has_proof[0]))
+    assert mut_proofless.check() == z3.sat, "Mutation check failed: relaxing has_proof admitted no proofless trace"
 
     print("PASS: traceability_orphan_soundness (unsat soundness, sat model, sat mutants)")
     return 0
