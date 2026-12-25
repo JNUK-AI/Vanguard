@@ -6,6 +6,12 @@
 
 Vanguard drives `toolchain.lock` pinning, `SysML` v2 validation, `@NormativeRef` and `@VerificationTrace` traceability, and ABI refinement checks. It also runs `Z3` `SMT`, `TLA+`/`TLC`, and `ESBMC` bounded model checking with vacuity probes. Quality gates cover WebKit formatting, Doxygen AST coverage, `ASD-STE100`, British English, metric SI units, `gcov` branch coverage, `ASan`/`UBSan`/`libFuzzer`, and full-spectrum test matrices.
 
+## Motivation and Philosophy
+
+**Vanguard** distils personal practices from safety-critical aerospace, defence, embedded, and broadcast quality-control engineering. Artificial Intelligence (AI) agent behaviour, coding style, and output quality vary across harnesses, models, and sessions. Unchecked output drifts from specifications, introduces unfamiliar patterns, and slows code review. Vanguard enforces strict, fail-closed rules so every file follows one consistent structure and style.
+
+This uniformity prevents surprises during inspection and speeds up context retrieval across any part of the codebase. Every change traces to `SysML` v2 requirements and models, passes automated checks and formal proofs, and includes a written engineering report. This project stays deliberately opinionated, single-maintainer, and `MIT`-licensed. If the rules do not fit your workflow, fork the repository.
+
 ## Prerequisites and Tool Setup
 
 Install system packages before running Vanguard quality gates or provisioning formal solvers.
