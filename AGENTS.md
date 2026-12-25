@@ -66,3 +66,10 @@ python3 vanguard.py sysml-verify . build
 - **Parser Hygiene:** Strip or mask `SysML` v2 comments while preserving quoted strings before matching keywords, braces, or annotations.
 - **Commit Engineering Reports:** Scaffold substantive commit reports with `python3 vanguard.py commit-report . --init --staged --slug <topic>`. Name each report `YYYY-MM-DD-<slug>.md` with today's ISO date and no time. Open with an Executive Summary, include Mermaid diagrams and SVG charts, and include LaTeX mathematical analysis.
 - **Clean Code, OOP, and MISRA C++:2023:** Apply OOP where suitable, keep functions concise under `rules/CODING_STANDARDS.md`, and run `python3 vanguard.py code-standards .`. Bootstrap new repositories with `python3 vanguard.py init-project <dir> --profile cpp23|python --install-hooks`.
+
+## Agent Skills
+
+Discover workspace skills under `.agents/skills/*/SKILL.md`:
+
+- **Greenfield Requirements Capture (`greenfield-requirements-capture`):** Read `.agents/skills/greenfield-requirements-capture/SKILL.md` when starting a greenfield project, scoping requirements, or creating a phased plan. The skill captures the concept brief, splits regions of effort, records atomic `shall` requirements, and writes `PLAN.md` with `phases/phase-***.MD`.
+- **Feature Requirements Capture (`feature-requirements-capture`):** Read `.agents/skills/feature-requirements-capture/SKILL.md` when adding a feature or improvement to an existing project. The skill inspects the baseline, splits impacted regions, records requirement deltas, and writes `docs/plans/YYYY-MM-DD-<slug>/PLAN.md` with `phases/phase-***.MD`.
