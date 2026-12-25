@@ -40,8 +40,8 @@ Present the consolidated Concept Brief back to the user in a short table. Obtain
 
 Decompose the confirmed concept into distinct, non-overlapping regions of effort or solution areas:
 
-1. Propose a mutually exclusive, collectively exhaustive list of regions tailored to the concept. Typical regions include Core Domain Logic, Interfaces (`CLI` or `API`), Persistence and Data, Formal Verification and Testing Matrix, and Build, Packaging, and Operations.
-2. Assign each region a short title, a clear boundary of responsibility, and a parent requirement range (`REQ-<PREFIX>-001`, `REQ-<PREFIX>-002`, and so on).
+1. Propose distinct regions tailored to the concept. Common regions cover Core Domain, Interfaces (`CLI` or `API`), Persistence, Verification, and Build or Operations.
+2. Give each region a title, responsibility boundary, and parent ID range (`REQ-<PREFIX>-001`, `REQ-<PREFIX>-002`).
 3. Exclude overlapping responsibilities and note explicit out-of-scope boundaries for each region.
 4. Ask the user to add, split, merge, rename, or remove regions.
 5. Record the finalised region list and obtain explicit confirmation before Stage 3.
@@ -52,7 +52,7 @@ Iterate through each confirmed region one by one. Display progress across region
 
 For each region:
 
-1. Ask focused questions covering functional behaviour, input and output boundaries, error and failure modes, interfaces, quantitative `SI` budgets, security or safety invariants, and verification methods.
+1. Ask focused questions on behaviour, boundaries, failure modes, interfaces, `SI` budgets, safety or security invariants, and verification methods.
 2. Convert raw user statements into atomic Vanguard requirements following [vanguard-requirements-checklist.md](./references/vanguard-requirements-checklist.md):
    - Use a parent requirement (`REQ-<PREFIX>-NNN`) decomposed into at least two leaf requirements (`REQ-<PREFIX>-NNN-MM`), or a standalone leaf when indivisible.
    - Write each requirement as one active `shall` sentence of at most 25 words, with at most 2 conjunctions and zero `and/or`.
@@ -63,7 +63,7 @@ For each region:
    - Parent ID (or `standalone`).
    - Normative `shall` statement.
    - Target file or component path.
-   - Verification category from the 11 Vanguard testing disciplines (`unit`, `smoke`, `integration`, `system`, `coverage`, `fuzz`, `performance`, `security`, `resilience`, `usability`, `accessibility`) plus formal methods (`Z3` `SMT`, `TLA+`, `ESBMC`) where applicable.
+   - Verification categories from the 11 Vanguard disciplines (`unit`, `smoke`, `integration`, `system`, `coverage`, `fuzz`, `performance`, `security`, `resilience`, `usability`, `accessibility`). Add formal proofs (`Z3` `SMT`, `TLA+`, `ESBMC`) where applicable.
    - Normative source or rationale.
 4. Present the region table to the user. Confirm the region is complete before advancing to the next region.
 
@@ -99,7 +99,7 @@ Read [plan-templates.md](./references/plan-templates.md) before writing files. S
    - Mermaid `flowchart LR` phase dependency diagram.
    - Ordered Phase Index linking to `./phases/phase-001.MD`, `./phases/phase-002.MD`, and so on.
    - Optional Vanguard bootstrap and `SysML` v2 handoff commands.
-2. **Second**, write each phase file at `<target-root>/phases/phase-NNN.MD` using a zero-padded three-digit index and uppercase `.MD` extension (`phase-001.MD`, `phase-002.MD`, and so on). Include:
+2. **Second**, write each phase file at `<target-root>/phases/phase-NNN.MD` with an uppercase `.MD` extension (`phase-001.MD`, `phase-002.MD`). Include:
    - Navigation links back to `../PLAN.md` and adjacent phases.
    - Phase metadata, objective, and entry criteria.
    - Covered regions and verbatim assigned `REQ-*` `shall` statements.

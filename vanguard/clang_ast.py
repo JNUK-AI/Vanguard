@@ -16,7 +16,7 @@ import tempfile
 import threading
 from typing import Any, Callable
 
-from .libclang_ast import find_libclang_path
+from .libclang_abi import find_libclang_path, probe_resource_dir as _probe_resource_dir
 
 _VALUE_FLAGS = frozenset({
     "-I",
@@ -310,7 +310,7 @@ def _stream_project_ast_nodes(
                 state["limit_hit"] = True
                 proc.kill()
                 break
-            if all((state["buf"] is None, state["collecting"], not state["in_inc"])) and not _DROPPED_INTEREST_RE(raw_line):
+            if state["buf"] is None and state["collecting"] and not state["in_inc"] and not _DROPPED_INTEREST_RE(raw_line):
                 prev_line = raw_line
                 continue
             _update_stream_state(raw_line, state, kept)
@@ -322,10 +322,8 @@ def _stream_project_ast_nodes(
     finally:
         timer.cancel()
         stderr_bytes = proc.stderr.read() if proc.stderr is not None else b""
-        if proc.stdout is not None:
-            proc.stdout.close()
-        if proc.stderr is not None:
-            proc.stderr.close()
+        for stream in filter(None, (proc.stdout, proc.stderr)):
+            stream.close()
         rc = proc.wait()
     meta = {
         "returncode": rc, "stderr": stderr_bytes.decode("utf-8", errors="replace"),
@@ -384,27 +382,6 @@ def _walk_clang_ast_iterative(
             continue
         next_scope = "local" if node.get("kind") in ("CXXRecordDecl", "CXXMethodDecl", "FunctionDecl") else scope
         stack.extend((c, active_file, active_line, next_scope) for c in reversed(node.get("inner", ())) if isinstance(c, dict))
-
-
-def _probe_resource_dir(clang_bin: str, timeout_s: float) -> tuple[str | None, bool]:
-    """Query clang_bin for its resource directory with a hard timeout.
-
-    @satisfies REQ-VG-013-07
-    """
-    try:
-        proc = subprocess.run(
-            [clang_bin, "-print-resource-dir"],
-            capture_output=True,
-            text=True,
-            timeout=max(0.01, timeout_s),
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
-        return None, True
-    if proc.returncode != 0:
-        return None, False
-    out = proc.stdout.strip()
-    return (out if out else None), False
 
 
 def _run_libclang_subprocess(

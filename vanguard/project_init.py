@@ -32,6 +32,8 @@ use_clang_ast = true
 enforce_namespace_matches_directory = true
 namespace_strip_prefix = "{slug}"
 architecture_sysml = "models/sysml/{slug}_architecture.sysml"
+py_max_file_lines = 800
+cpp_max_file_lines = 800
 py_max_function_lines = 50
 cpp_max_function_lines = 50
 cpp_max_parameters = 5
@@ -178,6 +180,7 @@ strict_hygiene = true
 
 [code_standards]
 python_roots = ["src"]
+py_max_file_lines = 800
 py_max_function_lines = 50
 py_max_parameters = 5
 py_max_nesting_depth = 4

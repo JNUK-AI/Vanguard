@@ -94,7 +94,7 @@ def run_fuzz_suite(*, iterations: int = 400, seed: int = 1337) -> dict[str, int]
             try:
                 trace_gtest(sample, "Walking.\n  Moves\n")
             except ValueError:
-                pass
+                _ = 0  # Malformed fuzz samples are expected to raise ValueError.
         except Exception:
             crashes += 1
             raise

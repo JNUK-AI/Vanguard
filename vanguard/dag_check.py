@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import pathlib
 import re
 import sys
@@ -111,6 +112,80 @@ def _check_module_dag(root: pathlib.Path, dag_cfg: dict[str, Any]) -> list[str]:
     return violations
 
 
+def _find_dag_cycles(allowed: dict[str, set[str]]) -> list[str]:
+    """Detect cycles in the declared module dependency graph.
+
+    @satisfies REQ-VG-007
+    """
+    colour: dict[str, int] = {}
+    violations: list[str] = []
+
+    def _visit(node: str, stack: list[str]) -> None:
+        colour[node] = 1
+        for dep in sorted(allowed.get(node, ())):
+            if colour.get(dep, 0) == 1:
+                cycle = " -> ".join([*stack[stack.index(dep) :], dep])
+                violations.append(f"Cycle in ModuleDagSpec: {cycle}")
+            elif colour.get(dep, 0) == 0 and dep in allowed:
+                _visit(dep, [*stack, dep])
+        colour[node] = 2
+
+    for mod in sorted(allowed):
+        if colour.get(mod, 0) == 0:
+            _visit(mod, [mod])
+    return violations
+
+
+def _extract_python_imports(path: pathlib.Path, pkg_name: str) -> list[tuple[int, str]]:
+    """Return intra-package (lineno, module) imports from a Python source file.
+
+    @satisfies REQ-VG-007
+    """
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    imports: list[tuple[int, str]] = []
+    prefix = f"{pkg_name}."
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module:
+            if node.level == 1:
+                imports.append((node.lineno, node.module.split(".", 1)[0]))
+            elif node.level == 0 and node.module.startswith(prefix):
+                imports.append((node.lineno, node.module[len(prefix) :].split(".", 1)[0]))
+            continue
+        if not isinstance(node, ast.Import):
+            continue
+        for alias in node.names:
+            if alias.name.startswith(prefix):
+                imports.append((node.lineno, alias.name[len(prefix) :].split(".", 1)[0]))
+    return imports
+
+
+def _check_python_import_dag(root: pathlib.Path, dag_cfg: dict[str, Any]) -> list[str]:
+    """Scan a configured Python package for intra-package import DAG violations.
+
+    @satisfies REQ-VG-007
+    """
+    pkg_rel = str(dag_cfg["python_package"]).strip().strip("/")
+    spec_name = str(dag_cfg.get("spec_name", "ModuleDagSpec"))
+    allowed = load_allowed_edges(root / str(dag_cfg["sysml_file"]), spec_name)
+    violations = _find_dag_cycles(allowed)
+    pkg_dir = root / pkg_rel
+    if not pkg_dir.is_dir():
+        return [*violations, f"Missing Python package directory: {pkg_rel}"]
+    pkg_name = pkg_dir.name
+    for path in sorted(pkg_dir.rglob("*.py")):
+        if "__pycache__" in path.parts or path.stem == "__init__":
+            continue
+        rel_str = path.relative_to(root).as_posix()
+        src_mod = path.stem
+        if src_mod not in allowed:
+            violations.append(f"Unknown Python module '{src_mod}' in {rel_str}")
+            continue
+        for lineno, dst_mod in _extract_python_imports(path, pkg_name):
+            if dst_mod != src_mod and dst_mod not in allowed[src_mod]:
+                violations.append(f"{rel_str}:{lineno}: disallowed Python import '{src_mod}' -> '{dst_mod}'")
+    return violations
+
+
 def run_dag_check(config: VanguardConfig) -> int:
     """Run configured module DAG and reusable-library isolation checks.
 
@@ -120,7 +195,9 @@ def run_dag_check(config: VanguardConfig) -> int:
     dag_cfg = config.dag
     violations: list[str] = []
 
-    if dag_cfg.get("sysml_file"):
+    if dag_cfg.get("sysml_file") and dag_cfg.get("python_package"):
+        violations.extend(_check_python_import_dag(root, dag_cfg))
+    elif dag_cfg.get("sysml_file"):
         violations.extend(_check_module_dag(root, dag_cfg))
 
     iso_cfg = dag_cfg.get("library_isolation")

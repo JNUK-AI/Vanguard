@@ -75,14 +75,14 @@ def _check_else_if_chains(
         base_depth = depth - int(masked.lstrip().startswith("}"))
         if _ELSE_IF_RE.search(masked):
             chain_line, chain_depth = lineno, base_depth
-        elif all((_ELSE_RE.search(masked) is not None, chain_depth == base_depth)):
+        elif _ELSE_RE.search(masked) is not None and chain_depth == base_depth:
             chain_line, chain_depth = 0, -1
         depth += masked.count("{") - masked.count("}")
-        if not all((chain_line > 0, "}" in masked, depth == chain_depth)):
+        if chain_line <= 0 or "}" not in masked or depth != chain_depth:
             continue
         cur_raw, next_raw = padded_raw[lineno - 1], padded_raw[lineno]
-        has_comment = any(("//" in cur_raw, "/*" in cur_raw, "//" in next_raw))
-        if not any((_ELSE_RE.search(next_raw) is not None, has_comment)):
+        has_comment = "//" in cur_raw or "/*" in cur_raw or "//" in next_raw
+        if _ELSE_RE.search(next_raw) is None and not has_comment:
             findings.append((chain_line, "MISRA-M23-025", "End if-else-if chain with an else branch or explanatory comment."))
         chain_line, chain_depth = 0, -1
     return findings
@@ -104,14 +104,14 @@ def _check_switch_fallthrough(
         stripped = masked.strip()
         is_case = bool(re.match(r"^(?:case\b.*:|default\s*:)", stripped))
         if is_case:
-            if all((case_line > 0, has_stmt, not terminated)):
+            if case_line > 0 and has_stmt and not terminated:
                 findings.append((case_line, "MISRA-M23-026", "Non-empty switch case requires break, return, throw, or [[fallthrough]]."))
             case_line, has_stmt, terminated = lineno, False, False
             continue
         if case_line == 0:
             continue
         if stripped == "}":
-            if all((has_stmt, not terminated)):
+            if has_stmt and not terminated:
                 findings.append((case_line, "MISRA-M23-026", "Non-empty switch case requires break, return, throw, or [[fallthrough]]."))
             case_line, has_stmt, terminated = 0, False, False
             continue
@@ -132,7 +132,7 @@ def _check_lexical_statements(masked_lines: list[str]) -> list[tuple[int, str, s
             findings.append((lineno, "MISRA-M23-027", "Disallow assignment inside an if or while condition."))
         if _OCTAL_LITERAL_RE.search(masked) and not re.search(r"\b0\.\d+", masked):
             findings.append((lineno, "MISRA-M23-028", "Disallow octal integer literal; use decimal or hexadecimal."))
-        if all((_MULTI_DECL_RE.match(masked) is not None, "(" not in masked)):
+        if _MULTI_DECL_RE.match(masked) is not None and "(" not in masked:
             findings.append((lineno, "MISRA-M23-030", "Declare only one variable per statement."))
     return findings
 
@@ -164,13 +164,12 @@ def _check_explicit_conversion_op(node: dict[str, Any], ctx: dict[str, Any]) -> 
 
     @satisfies REQ-VG-013-12
     """
-    if any((node.get("kind") != "CXXConversionDecl", bool(node.get("isImplicit")))):
+    if node.get("kind") != "CXXConversionDecl" or node.get("isImplicit"):
         return []
     b_off = node.get("range", {}).get("begin", {}).get("offset", 0)
     l_off = node.get("loc", {}).get("offset", b_off)
     prefix = ctx.get("raw_text", "")[b_off:l_off] if l_off > b_off else ""
-    is_explicit = any((bool(node.get("explicit")), bool(re.search(r"\bexplicit\b", prefix))))
-    if is_explicit:
+    if node.get("explicit") or re.search(r"\bexplicit\b", prefix):
         return []
     return [(0, "MISRA-M23-031", f"Conversion operator '{node.get('name', '?')}' must be explicit.")]
 
@@ -180,14 +179,28 @@ def _check_uninitialised_local(node: dict[str, Any], in_ns_scope: bool) -> list[
 
     @satisfies REQ-VG-013-12
     """
-    if any((in_ns_scope, node.get("kind") != "VarDecl", bool(node.get("isImplicit")))):
+    if in_ns_scope or node.get("kind") != "VarDecl" or node.get("isImplicit"):
         return []
-    if any((node.get("storageClass") in ("extern", "static"), bool(node.get("init")))):
+    if node.get("storageClass") in ("extern", "static") or node.get("init"):
         return []
     qtype = _desugared_type(node.get("type", {}))
-    is_builtin_or_ptr = any((qtype in _SIGNED_INT_TYPES, qtype in _FLOAT_TYPES, qtype.startswith("unsigned "), qtype == "bool", "*" in qtype))
+    is_builtin_or_ptr = qtype in _SIGNED_INT_TYPES or qtype in _FLOAT_TYPES or qtype.startswith("unsigned ") or qtype == "bool" or "*" in qtype
     if is_builtin_or_ptr:
         return [(0, "MISRA-M23-032", f"Initialise local variable '{node.get('name', '?')}' at declaration.")]
+    return []
+
+
+def _check_binary_operator_safety(opcode: str, operands: list[dict[str, Any]]) -> list[tuple[int, str, str]]:
+    """Flag float equality comparisons and signed bitwise binary operators.
+
+    @satisfies REQ-VG-013-24
+    """
+    lhs_t = _desugared_type(operands[0].get("type", {}))
+    rhs_t = _desugared_type(operands[1].get("type", {}))
+    if opcode in ("==", "!=") and (lhs_t in _FLOAT_TYPES or rhs_t in _FLOAT_TYPES):
+        return [(0, "MISRA-M23-029", f"Disallow direct floating-point '{opcode}' comparison.")]
+    if opcode in _BITWISE_OPCODES and (lhs_t in _SIGNED_INT_TYPES or rhs_t in _SIGNED_INT_TYPES):
+        return [(0, "MISRA-M23-033", f"Disallow bitwise '{opcode}' on signed integral operand.")]
     return []
 
 
@@ -196,10 +209,10 @@ def _check_signed_bitwise_and_float_eq(node: dict[str, Any], ctx: dict[str, Any]
 
     @satisfies REQ-VG-013-12
     """
-    kind = node.get("kind", "")
-    opcode = str(node.get("opcode", ""))
     if _is_external_node(node, ctx):
         return []
+    kind = node.get("kind", "")
+    opcode = str(node.get("opcode", ""))
     if kind == "UnaryOperator" and opcode == "~":
         inner = node.get("inner", ())[0] if node.get("inner") else {}
         if _desugared_type(inner.get("type", {})) in _SIGNED_INT_TYPES:
@@ -209,15 +222,7 @@ def _check_signed_bitwise_and_float_eq(node: dict[str, Any], ctx: dict[str, Any]
     if opcode == ",":
         return [(0, "MISRA-M23-035", "Disallow comma operator expression.")]
     operands = [c for c in node.get("inner", ()) if isinstance(c, dict)]
-    if len(operands) != 2:
-        return []
-    lhs_t = _desugared_type(operands[0].get("type", {}))
-    rhs_t = _desugared_type(operands[1].get("type", {}))
-    if all((opcode in ("==", "!="), any((lhs_t in _FLOAT_TYPES, rhs_t in _FLOAT_TYPES)))):
-        return [(0, "MISRA-M23-029", f"Disallow direct floating-point '{opcode}' comparison.")]
-    if all((opcode in _BITWISE_OPCODES, any((lhs_t in _SIGNED_INT_TYPES, rhs_t in _SIGNED_INT_TYPES)))):
-        return [(0, "MISRA-M23-033", f"Disallow bitwise '{opcode}' on signed integral operand.")]
-    return []
+    return _check_binary_operator_safety(opcode, operands) if len(operands) == 2 else []
 
 
 def _check_noexcept_lifetime(node: dict[str, Any]) -> list[tuple[int, str, str]]:
@@ -226,20 +231,13 @@ def _check_noexcept_lifetime(node: dict[str, Any]) -> list[tuple[int, str, str]]
     @satisfies REQ-VG-013-12
     """
     kind = node.get("kind", "")
-    if any((
-        kind not in ("CXXDestructorDecl", "CXXConstructorDecl", "CXXMethodDecl"),
-        bool(node.get("isImplicit")),
-        node.get("explicitlyDefaulted") in ("default", "deleted"),
-        bool(node.get("explicitlyDeleted")),
-    )):
+    if kind not in ("CXXDestructorDecl", "CXXConstructorDecl", "CXXMethodDecl") or node.get("isImplicit"):
+        return []
+    if node.get("explicitlyDefaulted") in ("default", "deleted") or node.get("explicitlyDeleted"):
         return []
     qtype = str(node.get("type", {}).get("qualType", ""))
-    is_target = any((
-        kind == "CXXDestructorDecl",
-        bool(node.get("isMoveConstructor")),
-        all((kind == "CXXMethodDecl", node.get("name") == "operator=", "&&" in qtype)),
-    ))
-    if not is_target:
+    is_move_assign = kind == "CXXMethodDecl" and node.get("name") == "operator=" and "&&" in qtype
+    if kind != "CXXDestructorDecl" and not node.get("isMoveConstructor") and not is_move_assign:
         return []
     is_bad = "noexcept(false)" in qtype if kind == "CXXDestructorDecl" else "noexcept" not in qtype
     return [(0, "MISRA-M23-034", f"Mark '{node.get('name', '?')}' noexcept.")] if is_bad else []
@@ -278,6 +276,20 @@ def _check_shadowing_and_ambiguous_names(node: dict[str, Any], ctx: dict[str, An
     return hits
 
 
+def _has_sizeof_side_effect(node: dict[str, Any]) -> bool:
+    """Return True when a sizeof operand subtree contains a call or mutating operator.
+
+    @satisfies REQ-VG-013-24
+    """
+    stack = [c for c in node.get("inner", ()) if isinstance(c, dict)]
+    while stack:
+        cur = stack.pop()
+        if cur.get("kind") in ("CallExpr", "CXXMemberCallExpr") or str(cur.get("opcode", "")) in _SIDE_EFFECT_OPCODES:
+            return True
+        stack.extend(c for c in cur.get("inner", ()) if isinstance(c, dict))
+    return False
+
+
 def _check_direct_recursion_and_sizeof(node: dict[str, Any], ctx: dict[str, Any]) -> list[tuple[int, str, str]]:
     """Flag side effects inside sizeof and direct recursion inside function bodies.
 
@@ -286,20 +298,15 @@ def _check_direct_recursion_and_sizeof(node: dict[str, Any], ctx: dict[str, Any]
     if _is_external_node(node, ctx):
         return []
     kind = node.get("kind", "")
-    if all((kind == "UnaryExprOrTypeTraitExpr", node.get("name") == "sizeof")):
-        stack = [c for c in node.get("inner", ()) if isinstance(c, dict)]
-        while stack:
-            cur = stack.pop()
-            if any((cur.get("kind") in ("CallExpr", "CXXMemberCallExpr"), str(cur.get("opcode", "")) in _SIDE_EFFECT_OPCODES)):
-                return [(0, "MISRA-M23-036", "Disallow side effects inside sizeof operand.")]
-            stack.extend(c for c in cur.get("inner", ()) if isinstance(c, dict))
-    if not all((kind in ("FunctionDecl", "CXXMethodDecl"), bool(node.get("id")))):
+    if kind == "UnaryExprOrTypeTraitExpr" and node.get("name") == "sizeof" and _has_sizeof_side_effect(node):
+        return [(0, "MISRA-M23-036", "Disallow side effects inside sizeof operand.")]
+    if kind not in ("FunctionDecl", "CXXMethodDecl") or not node.get("id"):
         return []
     fn_id = str(node["id"])
-    stack = [c for c in node.get("inner", ()) if all((isinstance(c, dict), c.get("kind") == "CompoundStmt"))]
+    stack = [c for c in node.get("inner", ()) if isinstance(c, dict) and c.get("kind") == "CompoundStmt"]
     while stack:
         cur = stack.pop()
-        if all((cur.get("kind") == "DeclRefExpr", str(cur.get("referencedDecl", {}).get("id", "")) == fn_id)):
+        if cur.get("kind") == "DeclRefExpr" and str(cur.get("referencedDecl", {}).get("id", "")) == fn_id:
             return [(cur.get("range", {}).get("begin", {}).get("line", 0), "MISRA-M23-038", f"Direct recursion detected in '{node.get('name', '?')}'.")]
         stack.extend(c for c in cur.get("inner", ()) if isinstance(c, dict))
     return []

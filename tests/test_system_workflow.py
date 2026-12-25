@@ -14,7 +14,8 @@ CLI = ROOT / "vanguard.py"
 
 
 class SystemWorkflowTests(unittest.TestCase):
-    def _stage_project(self, root: pathlib.Path) -> None:
+    def _stage_project_files(self, root: pathlib.Path) -> None:
+        """Create starter source, test, and documentation files for a demo repository."""
         (root / "models").mkdir()
         (root / "app").mkdir()
         (root / "app" / "core.py").write_text(
@@ -34,6 +35,9 @@ class SystemWorkflowTests(unittest.TestCase):
             "# Demo\n\nThis package checks colour and behaviour with active documentation.\n",
             encoding="utf-8",
         )
+
+    def _stage_project(self, root: pathlib.Path) -> None:
+        self._stage_project_files(root)
         (root / "models" / "demo.sysml").write_text(
             "package DemoModel {\n"
             "  doc /* Demo normative model. */\n"
@@ -44,17 +48,10 @@ class SystemWorkflowTests(unittest.TestCase):
             "  verification def VerifyGreet {\n"
             "    doc /* Trace greeting requirement to executed unit evidence. */\n"
             "    @VerificationTrace {\n"
-            '      requirementId = "REQ-DEMO-001";\n'
-            '      subsystem = "Core";\n'
-            '      status = "runtime";\n'
-            '      targetPhase = "Phase 1";\n'
-            '      component = "app/core.py";\n'
-            '      smtProof = "";\n'
-            '      bmcProof = "";\n'
-            '      tlaModel = "";\n'
-            '      runtimeTest = "test_core.py";\n'
-            '      testCategories = "unit, coverage";\n'
-            '      testTargets = "unit_demo, cov_demo";\n'
+            '      requirementId = "REQ-DEMO-001"; subsystem = "Core"; status = "runtime";\n'
+            '      targetPhase = "Phase 1"; component = "app/core.py";\n'
+            '      smtProof = ""; bmcProof = ""; tlaModel = ""; runtimeTest = "test_core.py";\n'
+            '      testCategories = "unit, coverage"; testTargets = "unit_demo, cov_demo";\n'
             "    }\n"
             "  }\n"
             "}\n",
@@ -63,25 +60,15 @@ class SystemWorkflowTests(unittest.TestCase):
         waivers = "\n".join(
             f'[[testing.waivers]]\ncategory = "{cat}"\nrationale = "Not applicable to minimal demo."\n'
             for cat in (
-                "smoke",
-                "integration",
-                "system",
-                "fuzz",
-                "performance",
-                "security",
-                "resilience",
-                "usability",
-                "accessibility",
+                "smoke", "integration", "system", "fuzz", "performance",
+                "security", "resilience", "usability", "accessibility",
             )
         )
         (root / "vanguard.toml").write_text(
             '[project]\nname = "demo"\n\n'
-            '[ste100]\nmarkdown_files = ["README.md"]\n'
-            'sysml_doc_roots = ["models"]\n'
-            'python_roots = ["app"]\n'
-            'enforce_british_english = true\n\n'
-            '[testing]\nprofile = "library"\n'
-            f"{waivers}\n\n"
+            '[ste100]\nmarkdown_files = ["README.md"]\nsysml_doc_roots = ["models"]\n'
+            'python_roots = ["app"]\nenforce_british_english = true\n\n'
+            f'[testing]\nprofile = "library"\n{waivers}\n\n'
             '[[testing.gates]]\nid = "unit_demo"\ncategory = "unit"\n'
             'driver = "python_unittest"\ntargets = ["test_core"]\nmin_tests = 1\n\n'
             '[[testing.gates]]\nid = "cov_demo"\ncategory = "coverage"\n'
@@ -145,81 +132,48 @@ class SystemWorkflowTests(unittest.TestCase):
             self.assertIn("non-si-unit", proc.stderr)
             self.assertIn("si-unit-symbol", proc.stderr)
 
+    def _stage_hook_repo(self, root: pathlib.Path) -> None:
+        """Initialise a staged Git repository with installed Vanguard hook templates."""
+        self._stage_project(root)
+        manifest = root / "vanguard.toml"
+        manifest.write_text(
+            manifest.read_text(encoding="utf-8")
+            + '\n[hooks.pre_commit]\ngates = ["ste100", "code-standards"]\n'
+            + '[hooks.commit_msg]\ngates = ["commit-report"]\n'
+            + '[hooks.pre_push]\ngates = ["test-matrix"]\n'
+            + '[code_standards]\npython_roots = ["app"]\n',
+            encoding="utf-8",
+        )
+        subprocess.run(["git", "init", str(root)], capture_output=True, check=True)
+        subprocess.run(["git", "-C", str(root), "config", "user.email", "t@example.com"], check=True)
+        subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
+        tools_dir = root / "tools"
+        tools_dir.mkdir()
+        (tools_dir / "vanguard").symlink_to(ROOT)
+        install = subprocess.run([sys.executable, str(CLI), "install-hooks", str(root)], capture_output=True, text=True, timeout=30)
+        self.assertEqual(install.returncode, 0, install.stderr + install.stdout)
+
     def test_hook_run_and_installed_hook_templates_follow_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            self._stage_project(root)
-            manifest = root / "vanguard.toml"
-            base_toml = manifest.read_text(encoding="utf-8")
-            manifest.write_text(
-                base_toml
-                + '\n[hooks.pre_commit]\ngates = ["ste100", "code-standards"]\n'
-                + '[hooks.commit_msg]\ngates = ["commit-report"]\n'
-                + '[hooks.pre_push]\ngates = ["test-matrix"]\n'
-                + '[code_standards]\npython_roots = ["app"]\n',
-                encoding="utf-8",
-            )
-
-            # Configure a real Git repo with tools/vanguard pointing at this checkout.
-            subprocess.run(["git", "init", str(root)], capture_output=True, check=True)
-            subprocess.run(["git", "-C", str(root), "config", "user.email", "t@example.com"], check=True)
-            subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
-            tools_dir = root / "tools"
-            tools_dir.mkdir()
-            (tools_dir / "vanguard").symlink_to(ROOT)
-
-            install = subprocess.run(
-                [sys.executable, str(CLI), "install-hooks", str(root)],
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-            self.assertEqual(install.returncode, 0, install.stderr + install.stdout)
-
-            # Run installed pre-commit and pre-push templates directly.
-            pre_commit = subprocess.run(
-                [str(root / ".git" / "hooks" / "pre-commit")],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
+            self._stage_hook_repo(root)
+            pre_commit = subprocess.run([str(root / ".git" / "hooks" / "pre-commit")], cwd=root, capture_output=True, text=True, timeout=30)
             self.assertEqual(pre_commit.returncode, 0, pre_commit.stderr + pre_commit.stdout)
             self.assertIn("Running gate: ste100", pre_commit.stdout)
             self.assertIn("Running gate: code-standards", pre_commit.stdout)
 
-            pre_push = subprocess.run(
-                [str(root / ".git" / "hooks" / "pre-push")],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
+            pre_push = subprocess.run([str(root / ".git" / "hooks" / "pre-push")], cwd=root, capture_output=True, text=True, timeout=30)
             self.assertEqual(pre_push.returncode, 0, pre_push.stderr + pre_push.stdout)
             self.assertIn("Running gate: test-matrix", pre_push.stdout)
 
-            # Run installed commit-msg template with an exempt chore message.
             msg_file = root / "COMMIT_MSG"
             msg_file.write_text("chore: initial fixture\n", encoding="utf-8")
-            commit_msg = subprocess.run(
-                [str(root / ".git" / "hooks" / "commit-msg"), str(msg_file)],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
+            commit_msg = subprocess.run([str(root / ".git" / "hooks" / "commit-msg"), str(msg_file)], cwd=root, capture_output=True, text=True, timeout=30)
             self.assertEqual(commit_msg.returncode, 0, commit_msg.stderr + commit_msg.stdout)
             self.assertIn("Running gate: commit-report", commit_msg.stdout)
 
-            # Failing ste100 aborts pre-commit before running code-standards.
             (root / "README.md").write_text("# Demo\n\nThis package checks color.\n", encoding="utf-8")  # uk-compat
-            failed = subprocess.run(
-                [str(root / ".git" / "hooks" / "pre-commit")],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
+            failed = subprocess.run([str(root / ".git" / "hooks" / "pre-commit")], cwd=root, capture_output=True, text=True, timeout=30)
             self.assertNotEqual(failed.returncode, 0)
             self.assertIn("Running gate: ste100", failed.stdout)
             self.assertNotIn("Running gate: code-standards", failed.stdout)

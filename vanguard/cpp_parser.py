@@ -407,8 +407,11 @@ def _skip_requires_clause(
     while pos < limit:
         txt = tokens[pos].text
         if txt == "requires":
-            nxt = pairs[pos + 1] + 1 if pos + 1 in pairs and tokens[pos + 1].text == "(" else pos + 1
-            return (pairs[nxt] + 1) if nxt in pairs and tokens[nxt].text == "{" else nxt
+            nxt = pos + 1
+            for delim in ("(", "{"):
+                if nxt in pairs and tokens[nxt].text == delim:
+                    nxt = pairs[nxt] + 1
+            return nxt
         if txt == "<":
             pos = _skip_balanced_angles(tokens, pos, limit)
             continue
@@ -416,7 +419,7 @@ def _skip_requires_clause(
             pos = pairs[pos] + 1
             continue
         nxt_txt = tokens[pos + 1].text if pos + 1 < limit else ""
-        if all((tokens[pos].kind == "IDENT", nxt_txt not in _REQUIRES_CONT)):
+        if tokens[pos].kind == "IDENT" and nxt_txt not in _REQUIRES_CONT:
             return pos
         pos += 1
     return limit
@@ -428,7 +431,7 @@ def _advance_header_prefix(
     brace_idx: int,
     pairs: dict[int, int],
 ) -> int | None:
-    """Advance past leading template, attribute, or requires prefixes; return None if unchanged.
+    """Advance past leading template, attribute, or requires prefixes; return -1 to reject.
 
     @satisfies REQ-VG-013-06
     """
@@ -439,6 +442,9 @@ def _advance_header_prefix(
         return pairs[idx] + 1
     if txt == "requires":
         return _skip_requires_clause(tokens, idx + 1, brace_idx, pairs)
+    prev = tokens[idx - 1].text if idx > 0 else ""
+    if (txt == "=" and prev != "operator") or txt == ":":
+        return -1
     return None
 
 
@@ -475,13 +481,12 @@ def _parse_function_header(
     while idx < brace_idx:
         step = _advance_header_prefix(tokens, idx, brace_idx, pairs)
         if step is not None:
-            idx = step
+            if step < 0 and idx != start:
+                return None
+            idx = idx + 1 if step < 0 else step
             continue
         txt = tokens[idx].text
         prev = tokens[idx - 1].text if idx > start else ""
-        bad_sep = any((txt == "=" and prev != "operator", txt == ":" and idx != start))
-        if bad_sep:
-            return None
         if txt == "(" and idx in pairs:
             if prev in _SIMPLE_SKIP_CALLS:
                 idx = pairs[idx] + 1

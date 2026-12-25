@@ -290,6 +290,117 @@ def _require_cpp_tools(test_case: unittest.TestCase) -> dict[str, str]:
     return required
 
 
+_CONSUMER_TOML_TMPL = """\
+[project]
+name = "cpp_consumer"
+[gtest]
+model = "model/GtestModel.sysml"
+[format]
+style = "WebKit"
+forbid_using_namespace = true
+targets = [{{ dir = "include", extensions = [".hpp"] }}, {{ dir = "tests", extensions = [".cpp"] }}]
+[doxygen]
+doxyfile = "Doxyfile"
+doxygen_bin = "{doxygen}"
+compiler = "{clangxx}"
+project_roots = ["include"]
+ast_profiles = [{{ name = "core", umbrella_header_dirs = ["include"], flags = ["-std=c++23", "-I{{source_root}}/include"] }}]
+[ste100]
+enforce_british_english = true
+enforce_metric_si_units = true
+check_doxygen_xml = true
+comment_targets = [{{ dir = "include", extensions = [".hpp"] }}]
+[traceability]
+impl_roots = ["include"]
+extensions = [".hpp"]
+ratcheted_modules = ["core", "telemetry"]
+module_path_regex = "include/([a-z0-9_]+)/"
+satisfies_id_regex = "\\\\bREQ-CPP-\\\\d+\\\\b"
+[[abi.enums]]
+label = "PacketKind"
+sysml_file = "models/sysml/consumer.sysml"
+sysml_part = "PacketKindSpec"
+cpp_file = "include/telemetry/packet.hpp"
+cpp_enum = "PacketKind"
+group = "enums"
+[[abi.constants]]
+label = "PacketLayout"
+sysml_file = "models/sysml/consumer.sysml"
+sysml_part = "PacketLayoutSpec"
+cpp_file = "include/telemetry/packet.hpp"
+constexpr = ["kHeaderBytes"]
+[abi.constants.sizeof]
+kPacketHeaderSize = "PacketHeader"
+[abi.constants.offsetof]
+kPayloadOffset = ["PacketHeader", "payload_bytes"]
+[abi.constants.derived.kBodyBytes]
+op = "sub"
+lhs = "kPacketHeaderSize"
+rhs = "kHeaderBytes"
+[dag]
+sysml_file = "models/sysml/consumer.sysml"
+spec_name = "ModuleDagSpec"
+scan_roots = ["include"]
+[dag.library_isolation]
+lib_dir = "lib"
+forbidden_prefixes = ["include/", "src/"]
+forbidden_substrings = ["/include/", "/src/"]
+extensions = [".hpp"]
+[coverage]
+compiler = "{gxx}"
+gcov_bin = "{gcov}"
+test_glob = "tests/host/*.cpp"
+include_dirs = ["include"]
+scope_dir = "include"
+min_line_pct = 95.0
+min_function_pct = 100.0
+min_branch_pct = 95.0
+timeout_s = 60.0
+[sanitisers]
+compiler = "{clangxx}"
+include_dirs = ["include"]
+timeout_s = 60.0
+[[sanitisers.fuzz_targets]]
+name = "fuzz_packet"
+source = "tests/fuzz/fuzz_packet.cpp"
+run_args = ["-runs=60", "-max_len=64", "-close_fd_mask=3"]
+[[sanitisers.test_suites]]
+name = "sanitiser_packet_tests"
+sources = ["tests/host/test_packet.cpp"]
+[testing]
+profile = "library"
+default_timeout_s = 60.0
+{waivers}
+[[testing.gates]]
+id = "unit_ctest"
+category = "unit"
+driver = "ctest"
+ctest_bin = "{ctest}"
+label = "unit"
+min_tests = 1
+[[testing.gates]]
+id = "int_ctest"
+category = "integration"
+driver = "ctest"
+ctest_bin = "{ctest}"
+label = "integration"
+min_tests = 1
+[[testing.gates]]
+id = "cov_cpp"
+category = "coverage"
+driver = "cpp_coverage"
+[[testing.gates]]
+id = "fuzz_cpp"
+category = "fuzz"
+driver = "cpp_sanitisers"
+[[testing.gates]]
+id = "sec_cpp"
+category = "security"
+driver = "static_security"
+scan_roots = ["include", "tests/host", "tests/fuzz"]
+"""
+
+
 class CppConsumerEndToEndTests(unittest.TestCase):
     def setUp(self) -> None:
         self._old_ccache = os.environ.get("CCACHE_DISABLE")
@@ -302,206 +413,32 @@ class CppConsumerEndToEndTests(unittest.TestCase):
         else:
             os.environ["CCACHE_DISABLE"] = self._old_ccache
 
+    def _build_consumer_toml(self, waivers: str) -> str:
+        """Render the complete vanguard.toml manifest for the C++23 consumer fixture."""
+        return _CONSUMER_TOML_TMPL.format(
+            doxygen=self.tools["doxygen"],
+            clangxx=self.tools["clangxx"],
+            gxx=self.tools["gxx"],
+            gcov=self.tools["gcov"],
+            ctest=self.tools["ctest"],
+            waivers=waivers,
+        )
+
     def _stage_consumer(self, root: pathlib.Path, build_dir: pathlib.Path) -> None:
-        for rel in (
-            "include/core",
-            "include/telemetry",
-            "lib/math",
-            "tests/host",
-            "tests/fuzz",
-            "models/sysml",
-            "model",
-        ):
+        for rel in ("include/core", "include/telemetry", "lib/math", "tests/host", "tests/fuzz", "models/sysml", "model"):
             (root / rel).mkdir(parents=True, exist_ok=True)
         build_dir.mkdir(parents=True, exist_ok=True)
-
-        crc_path = root / "include/core/crc.hpp"
-        pkt_path = root / "include/telemetry/packet.hpp"
-        clamp_path = root / "lib/math/clamp.hpp"
-        test_path = root / "tests/host/test_packet.cpp"
-        fuzz_path = root / "tests/fuzz/fuzz_packet.cpp"
-
-        crc_path.write_text(_CRC_HPP, encoding="utf-8")
-        pkt_path.write_text(_PACKET_HPP, encoding="utf-8")
-        clamp_path.write_text(_LIB_CLAMP_HPP, encoding="utf-8")
-        test_path.write_text(_TEST_PACKET_CPP, encoding="utf-8")
-        fuzz_path.write_text(_FUZZ_PACKET_CPP, encoding="utf-8")
+        paths = [root / "include/core/crc.hpp", root / "include/telemetry/packet.hpp", root / "lib/math/clamp.hpp", root / "tests/host/test_packet.cpp", root / "tests/fuzz/fuzz_packet.cpp"]
+        for path, content in zip(paths, (_CRC_HPP, _PACKET_HPP, _LIB_CLAMP_HPP, _TEST_PACKET_CPP, _FUZZ_PACKET_CPP)):
+            path.write_text(content, encoding="utf-8")
         (root / "models/sysml/consumer.sysml").write_text(_CONSUMER_SYSML, encoding="utf-8")
         (root / "model/GtestModel.sysml").write_text(_GTEST_MODEL_SYSML, encoding="utf-8")
         (root / "CMakeLists.txt").write_text(_CMAKE_LISTS, encoding="utf-8")
-
-        subprocess.run(
-            [
-                self.tools["clang_format"],
-                "-style=WebKit",
-                "-i",
-                str(crc_path),
-                str(pkt_path),
-                str(clamp_path),
-                str(test_path),
-                str(fuzz_path),
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=30.0,
-        )
-
-        doxyfile_tpl = (ROOT / "templates/Doxyfile.in").read_text(encoding="utf-8")
-        doxyfile = (
-            doxyfile_tpl.replace("@PROJECT_NAME@", "CppConsumer")
-            .replace("@PROJECT_BRIEF@", "Compiled C++23 verification fixture")
-            .replace("@CMAKE_BINARY_DIR@", str(build_dir))
-            .replace("@CMAKE_SOURCE_DIR@", str(root))
-        )
-        doxyfile = doxyfile.replace(f'"{root}/src"', "")
-        doxyfile += '\nALIASES += "satisfies=\\par Satisfies^^"\n'
-        (build_dir / "Doxyfile").write_text(doxyfile, encoding="utf-8")
-
-        waivers = "\n".join(
-            f'[[testing.waivers]]\ncategory = "{cat}"\nrationale = "Not applicable to fixture."\n'
-            for cat in CANONICAL_TEST_CATEGORIES
-            if cat not in ("unit", "integration", "coverage", "fuzz", "security")
-        )
-        toml = f"""\
-[project]
-name = "cpp_consumer"
-
-[gtest]
-model = "model/GtestModel.sysml"
-
-[format]
-style = "WebKit"
-forbid_using_namespace = true
-targets = [
-    {{ dir = "include", extensions = [".hpp"] }},
-    {{ dir = "tests", extensions = [".cpp"] }},
-]
-
-[doxygen]
-doxyfile = "Doxyfile"
-doxygen_bin = "{self.tools['doxygen']}"
-compiler = "{self.tools['clangxx']}"
-project_roots = ["include"]
-ast_profiles = [
-    {{ name = "core", umbrella_header_dirs = ["include"], flags = ["-std=c++23", "-I{{source_root}}/include"] }},
-]
-
-[ste100]
-enforce_british_english = true
-enforce_metric_si_units = true
-check_doxygen_xml = true
-comment_targets = [
-    {{ dir = "include", extensions = [".hpp"] }},
-]
-
-[traceability]
-impl_roots = ["include"]
-extensions = [".hpp"]
-ratcheted_modules = ["core", "telemetry"]
-module_path_regex = "include/([a-z0-9_]+)/"
-satisfies_id_regex = "\\\\bREQ-CPP-\\\\d+\\\\b"
-
-[[abi.enums]]
-label = "PacketKind"
-sysml_file = "models/sysml/consumer.sysml"
-sysml_part = "PacketKindSpec"
-cpp_file = "include/telemetry/packet.hpp"
-cpp_enum = "PacketKind"
-group = "enums"
-
-[[abi.constants]]
-label = "PacketLayout"
-sysml_file = "models/sysml/consumer.sysml"
-sysml_part = "PacketLayoutSpec"
-cpp_file = "include/telemetry/packet.hpp"
-constexpr = ["kHeaderBytes"]
-
-[abi.constants.sizeof]
-kPacketHeaderSize = "PacketHeader"
-
-[abi.constants.offsetof]
-kPayloadOffset = ["PacketHeader", "payload_bytes"]
-
-[abi.constants.derived.kBodyBytes]
-op = "sub"
-lhs = "kPacketHeaderSize"
-rhs = "kHeaderBytes"
-
-[dag]
-sysml_file = "models/sysml/consumer.sysml"
-spec_name = "ModuleDagSpec"
-scan_roots = ["include"]
-
-[dag.library_isolation]
-lib_dir = "lib"
-forbidden_prefixes = ["include/", "src/"]
-forbidden_substrings = ["/include/", "/src/"]
-extensions = [".hpp"]
-
-[coverage]
-compiler = "{self.tools['gxx']}"
-gcov_bin = "{self.tools['gcov']}"
-test_glob = "tests/host/*.cpp"
-include_dirs = ["include"]
-scope_dir = "include"
-min_line_pct = 95.0
-min_function_pct = 100.0
-min_branch_pct = 95.0
-timeout_s = 60.0
-
-[sanitisers]
-compiler = "{self.tools['clangxx']}"
-include_dirs = ["include"]
-timeout_s = 60.0
-
-[[sanitisers.fuzz_targets]]
-name = "fuzz_packet"
-source = "tests/fuzz/fuzz_packet.cpp"
-run_args = ["-runs=60", "-max_len=64", "-close_fd_mask=3"]
-
-[[sanitisers.test_suites]]
-name = "sanitiser_packet_tests"
-sources = ["tests/host/test_packet.cpp"]
-
-[testing]
-profile = "library"
-default_timeout_s = 60.0
-{waivers}
-
-[[testing.gates]]
-id = "unit_ctest"
-category = "unit"
-driver = "ctest"
-ctest_bin = "{self.tools['ctest']}"
-label = "unit"
-min_tests = 1
-
-[[testing.gates]]
-id = "int_ctest"
-category = "integration"
-driver = "ctest"
-ctest_bin = "{self.tools['ctest']}"
-label = "integration"
-min_tests = 1
-
-[[testing.gates]]
-id = "cov_cpp"
-category = "coverage"
-driver = "cpp_coverage"
-
-[[testing.gates]]
-id = "fuzz_cpp"
-category = "fuzz"
-driver = "cpp_sanitisers"
-
-[[testing.gates]]
-id = "sec_cpp"
-category = "security"
-driver = "static_security"
-scan_roots = ["include", "tests/host", "tests/fuzz"]
-"""
-        (root / "vanguard.toml").write_text(toml, encoding="utf-8")
+        subprocess.run([self.tools["clang_format"], "-style=WebKit", "-i", *[str(p) for p in paths]], check=True, capture_output=True, text=True, timeout=30.0)
+        doxyfile = (ROOT / "templates/Doxyfile.in").read_text(encoding="utf-8").replace("@PROJECT_NAME@", "CppConsumer").replace("@PROJECT_BRIEF@", "Compiled C++23 verification fixture").replace("@CMAKE_BINARY_DIR@", str(build_dir)).replace("@CMAKE_SOURCE_DIR@", str(root)).replace(f'"{root}/src"', "")
+        (build_dir / "Doxyfile").write_text(doxyfile + '\nALIASES += "satisfies=\\par Satisfies^^"\n', encoding="utf-8")
+        waivers = "\n".join(f'[[testing.waivers]]\ncategory = "{cat}"\nrationale = "Not applicable to fixture."\n' for cat in CANONICAL_TEST_CATEGORIES if cat not in ("unit", "integration", "coverage", "fuzz", "security"))
+        (root / "vanguard.toml").write_text(self._build_consumer_toml(waivers), encoding="utf-8")
 
     def test_real_cpp_format_doxygen_ast_ste100_and_symbol_traceability(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -590,38 +527,15 @@ scan_roots = ["include", "tests/host", "tests/fuzz"]
 
     def test_real_cpp_coverage_sanitisers_and_matrix_closure(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            bdir = root / "build"
+            root, bdir = pathlib.Path(tmp), pathlib.Path(tmp) / "build"
             self._stage_consumer(root, bdir)
-
-            subprocess.run(
-                [
-                    self.tools["cmake"],
-                    "-S",
-                    str(root),
-                    "-B",
-                    str(bdir),
-                    f"-DCMAKE_CXX_COMPILER={self.tools['gxx']}",
-                ],
-                check=True,
-                capture_output=True,
-                text=True,
-                timeout=30.0,
-            )
-            subprocess.run(
-                [self.tools["cmake"], "--build", str(bdir)],
-                check=True,
-                capture_output=True,
-                text=True,
-                timeout=30.0,
-            )
-
+            subprocess.run([self.tools["cmake"], "-S", str(root), "-B", str(bdir), f"-DCMAKE_CXX_COMPILER={self.tools['gxx']}"], check=True, capture_output=True, text=True, timeout=30.0)
+            subprocess.run([self.tools["cmake"], "--build", str(bdir)], check=True, capture_output=True, text=True, timeout=30.0)
             cfg = load_config(root)
             _, rows = audit_requirements_and_traceability(cfg, [root / "models/sysml/consumer.sysml"])
             report = run_test_matrix(cfg, bdir)
             self.assertEqual(report["status"], "PASS")
             verify_executed_test_closure(rows, report)
-
             gates = {g["id"]: g for g in report["gates"]}
             self.assertEqual(gates["cov_cpp"]["driver"], "cpp_coverage")
             self.assertEqual(gates["cov_cpp"]["details"]["line_pct"], 100.0)
@@ -629,14 +543,7 @@ scan_roots = ["include", "tests/host", "tests/fuzz"]
             self.assertEqual(gates["cov_cpp"]["details"]["branch_pct"], 100.0)
             self.assertEqual(gates["fuzz_cpp"]["driver"], "cpp_sanitisers")
             self.assertEqual(gates["fuzz_cpp"]["tests_run"], 2)
-
-            # Negative C++ sanitiser mutation: failing fuzz target aborts cleanly via RuntimeError.
-            bad_fuzz = root / "tests/fuzz/fuzz_packet.cpp"
-            bad_fuzz.write_text(
-                "#include <cstddef>\n#include <cstdint>\n#include <cstdlib>\n"
-                'extern "C" int LLVMFuzzerTestOneInput(const uint8_t*, size_t) { std::abort(); }\n',
-                encoding="utf-8",
-            )
+            (root / "tests/fuzz/fuzz_packet.cpp").write_text('#include <cstddef>\n#include <cstdint>\n#include <cstdlib>\nextern "C" int LLVMFuzzerTestOneInput(const uint8_t*, size_t) { std::abort(); }\n', encoding="utf-8")
             with self.assertRaises(RuntimeError) as ctx:
                 run_test_matrix(cfg, bdir)
             self.assertIn("cpp_sanitisers", str(ctx.exception))

@@ -48,7 +48,7 @@ Present a concise Baseline Snapshot and Feature Concept Brief table. Obtain expl
 
 Decompose the change into distinct, non-overlapping regions of effort and impact:
 
-1. Propose a mutually exclusive, collectively exhaustive region list separating new capabilities, modified existing subsystems, interface or compatibility boundaries, migration steps, and verification or regression gates.
+1. Propose mutually exclusive regions separating new capabilities, modified subsystems, compatibility boundaries, migration steps, and verification gates.
 2. Map each region to:
    - Existing owning files and `SysML` architecture components or `DAG` boundaries.
    - Impacted existing `REQ-*` IDs marked `MODIFY` or `DEPRECATE`.
@@ -63,7 +63,7 @@ Iterate through each confirmed region one by one. Display progress across region
 
 For each region:
 
-1. Ask focused questions covering functional behaviour, interaction with existing behaviour, edge cases, backwards compatibility and opt-in defaults, migration or rollback behaviour, failure modes, `SI` budgets, `TCB` changes, and verification or regression strategy.
+1. Ask focused questions on behaviour, existing interactions, edge cases, compatibility defaults, rollback, failure modes, `SI` budgets, `TCB` impact, and tests.
 2. Tag every requirement with an explicit Change Action:
    - `ADD`: new atomic requirement with a fresh unused ID.
    - `MODIFY`: updated existing requirement recording both prior wording and new `shall` statement.
@@ -73,7 +73,7 @@ For each region:
    - Write each `ADD` or `MODIFY` requirement as one active `shall` sentence of at most 25 words, with at most 2 conjunctions and zero `and/or`.
    - Use British English and metric `SI` units. Omit forbidden modals, passive auxiliaries, contractions, and Latin abbreviations.
    - Bound each leaf to at most one implementation file or component and at most ten symbols, accounting for existing `@satisfies` bindings in modified files.
-4. Record for each leaf requirement: Change Action, Requirement ID, Parent ID (or `standalone`), normative `shall` statement (plus prior wording for `MODIFY`), target file (`new` or `modified`), verification categories from the 11 Vanguard disciplines plus formal proofs and regression suites, and rationale.
+4. Record Change Action, ID, Parent ID, `shall` statement, target file, verification categories, and rationale for each leaf. Include prior wording for `MODIFY`.
 5. Present the region delta table to the user. Confirm the region is complete before advancing to the next region.
 
 ### Stage 4 — Review, Impact Audit, and Explicit Capture Completion Gate
@@ -111,7 +111,7 @@ Read [feature-plan-templates.md](./references/feature-plan-templates.md) before 
    - Ordered Phase Index linking to `./phases/phase-001.MD`, `./phases/phase-002.MD`, and so on.
    - Complete Master Requirements Delta Registry with Change Action (`ADD`, `MODIFY`, `DEPRECATE`).
    - Model-First and Vanguard verification handoff commands.
-2. **Second**, write each phase file at `docs/plans/YYYY-MM-DD-<slug>/phases/phase-NNN.MD` using a zero-padded three-digit index and uppercase `.MD` extension (`phase-001.MD`, `phase-002.MD`, and so on). Include:
+2. **Second**, write each phase file at `docs/plans/YYYY-MM-DD-<slug>/phases/phase-NNN.MD` with an uppercase `.MD` extension (`phase-001.MD`, `phase-002.MD`). Include:
    - Navigation links back to `../PLAN.md` and adjacent phases.
    - Phase metadata, objective, and entry criteria.
    - Covered regions and verbatim `ADD`, `MODIFY` (before and after wording), and `DEPRECATE` requirements.
@@ -126,7 +126,7 @@ Validate the generated plan immediately after writing:
 
 1. Confirm `docs/plans/YYYY-MM-DD-<slug>/PLAN.md` exists as the master index.
 2. Confirm every phase link in `PLAN.md` resolves to an existing `phases/phase-NNN.MD` file with uppercase `.MD`.
-3. Confirm every captured `ADD`, `MODIFY`, and `DEPRECATE` leaf requirement appears in `PLAN.md` and in at least one `phases/phase-NNN.MD` file (zero orphan deltas).
+3. Confirm every `ADD`, `MODIFY`, and `DEPRECATE` leaf appears in `PLAN.md` and in one `phases/phase-NNN.MD` file.
 4. Confirm zero ID collisions exist against `models/sysml/*_requirements.sysml`.
 5. Confirm every `ADD` and `MODIFY` requirement meets Vanguard granularity (`1` sentence, `<= 25` words, single `shall`, British English, metric `SI` units).
 

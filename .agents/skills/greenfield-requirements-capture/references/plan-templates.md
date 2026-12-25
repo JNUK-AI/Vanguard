@@ -89,7 +89,7 @@ python3 vanguard.py sysml-verify <target-dir> build
 Translate the Master Requirements Traceability Registry into:
 
 - `models/sysml/<slug>_requirements.sysml`
-- `models/sysml/<slug>_architecture.sysml` (mandatory for `cpp23` DAG checks)
+- `models/sysml/<slug>_architecture.sysml` (mandatory for `cpp23` `DAG` checks)
 - `models/sysml/<slug>_verification.sysml`
 ```
 

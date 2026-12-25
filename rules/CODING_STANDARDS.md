@@ -26,6 +26,7 @@ Apply these structural limits to every function, method, and module:
 | `CC-006` | Dead commented-out code | `< 3` consecutive lines | Relies on Git history instead of stale comment blocks. |
 | `CC-007` | Mutable Python defaults | Disallowed | Prevents shared state leaks across function calls. |
 | `CC-008` | C++23 assignment alignment | Vertical `=` (`>= 3` lines) | Aligns `=` vertically in consecutive assignment runs. |
+| `CC-009` | Source file length | `<= 800` lines | Keeps modules cohesive and maintainable. |
 
 Use intention-revealing names in British English; allow short loop or coordinate names (`i`, `j`, `k`, `x`, `y`, `z`, `m`, `n`). Replace magic numbers with named `constexpr` constants or module-level constants, excluding trivial identities (`0`, `1`, `-1`, `2`, `0.0`, `1.0`). When Clean Code decomposition pushes a leaf requirement past `10` symbols, split it into smaller atomic leaves (`<= 10` symbols each). Apply RAII for every C++ resource lifetime. Leave touched files cleaner than before each change.
 
@@ -117,6 +118,8 @@ Configure these `[code_standards]` keys in `vanguard.toml`:
 | `require_clang_ast` | `true` | Fail with `MISRA-TOOL-MISSING` when `clang++` is absent. |
 | `fail_on_empty_inventory` | `true` | Fail with `INVENTORY-EMPTY` when configured roots match zero files. |
 | `external_timeout_s` | `60.0` | Wall-clock timeout in seconds (`s`) for external analysers. |
+| `py_max_file_lines` | `800` | Maximum lines per Python file for `CC-009` (`0` disables). |
+| `cpp_max_file_lines` | `800` | Maximum lines per C++23 file for `CC-009` (`0` disables). |
 | `enforce_assignment_alignment` | `true` | Enforce vertical `=` alignment (`CC-008`) in C++23 assignment runs. |
 | `cpp_assignment_align_min_run` | `3` | Minimum consecutive C++23 assignment lines required for `CC-008`. |
 

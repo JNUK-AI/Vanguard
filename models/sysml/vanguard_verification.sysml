@@ -133,7 +133,7 @@ package VanguardVerification {
             subsystem = "Traceability";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/traceability.py";
+            component = "vanguard/traceability.py, vanguard/traceability_audit.py, vanguard/traceability_granularity.py";
             smtProof = "verification/smt/traceability_orphan_soundness.py";
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";
@@ -169,7 +169,7 @@ package VanguardVerification {
             subsystem = "Traceability";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/traceability.py";
+            component = "vanguard/traceability_audit.py";
             smtProof = "verification/smt/traceability_orphan_soundness.py";
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";
@@ -205,7 +205,7 @@ package VanguardVerification {
             subsystem = "Traceability";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/traceability.py";
+            component = "vanguard/traceability_granularity.py";
             smtProof = "verification/smt/requirement_granularity_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -223,7 +223,7 @@ package VanguardVerification {
             subsystem = "Traceability";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/traceability.py";
+            component = "vanguard/traceability_audit.py";
             smtProof = "verification/smt/traceability_orphan_soundness.py";
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";
@@ -506,7 +506,7 @@ package VanguardVerification {
             subsystem = "Style";
             status = "audited_tcb";
             targetPhase = "Phase 1";
-            component = "vanguard/ste100_check.py";
+            component = "vanguard/ste100_check.py, vanguard/ste100_prose.py, vanguard/ste100_uk_si.py";
             smtProof = "";
             bmcProof = "";
             tlaModel = "";
@@ -524,7 +524,7 @@ package VanguardVerification {
             subsystem = "Style";
             status = "audited_tcb";
             targetPhase = "Phase 1";
-            component = "vanguard/ste100_check.py";
+            component = "vanguard/ste100_prose.py";
             smtProof = "";
             bmcProof = "";
             tlaModel = "";
@@ -542,7 +542,7 @@ package VanguardVerification {
             subsystem = "Style";
             status = "audited_tcb";
             targetPhase = "Phase 1";
-            component = "vanguard/ste100_check.py";
+            component = "vanguard/ste100_uk_si.py";
             smtProof = "";
             bmcProof = "";
             tlaModel = "";
@@ -578,7 +578,7 @@ package VanguardVerification {
             subsystem = "Style";
             status = "audited_tcb";
             targetPhase = "Phase 1";
-            component = "vanguard/ste100_check.py";
+            component = "vanguard/ste100_uk_si.py";
             smtProof = "";
             bmcProof = "";
             tlaModel = "";
@@ -596,7 +596,7 @@ package VanguardVerification {
             subsystem = "Style";
             status = "audited_tcb";
             targetPhase = "Phase 1";
-            component = "vanguard/ste100_check.py";
+            component = "vanguard/ste100_prose.py";
             smtProof = "";
             bmcProof = "";
             tlaModel = "";
@@ -791,7 +791,7 @@ package VanguardVerification {
             subsystem = "Testing";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/test_matrix.py";
+            component = "vanguard/test_matrix.py, vanguard/test_matrix_drivers.py, vanguard/test_matrix_audit.py, vanguard/test_matrix_runtime.py";
             smtProof = "verification/smt/test_taxonomy_soundness.py";
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";
@@ -827,7 +827,7 @@ package VanguardVerification {
             subsystem = "Testing";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/test_matrix.py";
+            component = "vanguard/test_matrix_drivers.py";
             smtProof = "verification/smt/test_taxonomy_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -845,7 +845,7 @@ package VanguardVerification {
             subsystem = "Testing";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/test_matrix.py";
+            component = "vanguard/test_matrix_audit.py";
             smtProof = "verification/smt/test_taxonomy_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -863,7 +863,7 @@ package VanguardVerification {
             subsystem = "Testing";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/test_matrix.py";
+            component = "vanguard/test_matrix_audit.py";
             smtProof = "verification/smt/test_taxonomy_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -881,7 +881,7 @@ package VanguardVerification {
             subsystem = "Testing";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/test_matrix.py";
+            component = "vanguard/test_matrix_runtime.py";
             smtProof = "verification/smt/test_taxonomy_soundness.py";
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";
@@ -899,7 +899,7 @@ package VanguardVerification {
             subsystem = "Testing";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/test_matrix.py";
+            component = "vanguard/test_matrix_audit.py";
             smtProof = "verification/smt/test_taxonomy_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -917,7 +917,7 @@ package VanguardVerification {
             subsystem = "Testing";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/test_matrix.py";
+            component = "vanguard/test_matrix_runtime.py";
             smtProof = "verification/smt/test_taxonomy_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -934,7 +934,7 @@ package VanguardVerification {
             subsystem = "Reporting";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/commit_report.py";
+            component = "vanguard/commit_report.py, vanguard/commit_report_validate.py, vanguard/commit_report_scaffold.py";
             smtProof = "verification/smt/commit_report_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -952,7 +952,7 @@ package VanguardVerification {
             subsystem = "Reporting";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/commit_report.py";
+            component = "vanguard/commit_report_scaffold.py";
             smtProof = "verification/smt/commit_report_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -970,7 +970,7 @@ package VanguardVerification {
             subsystem = "Reporting";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/commit_report.py";
+            component = "vanguard/commit_report_validate.py";
             smtProof = "verification/smt/commit_report_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -988,7 +988,7 @@ package VanguardVerification {
             subsystem = "Reporting";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/commit_report.py";
+            component = "vanguard/commit_report_scaffold.py";
             smtProof = "verification/smt/commit_report_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -1006,7 +1006,7 @@ package VanguardVerification {
             subsystem = "Reporting";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/commit_report.py";
+            component = "vanguard/commit_report_validate.py";
             smtProof = "verification/smt/commit_report_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -1041,7 +1041,7 @@ package VanguardVerification {
             subsystem = "Standards";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/code_standards.py, vanguard/cpp_parser.py, vanguard/clang_ast.py, vanguard/misra_extra.py, vanguard/libclang_ast.py, vanguard/libclang_rules.py";
+            component = "vanguard/code_standards.py, vanguard/code_standards_misra.py, vanguard/code_standards_const.py, vanguard/cpp_parser.py, vanguard/clang_ast.py, vanguard/misra_extra.py, vanguard/libclang_abi.py, vanguard/libclang_ast.py, vanguard/libclang_rules.py";
             smtProof = "verification/smt/code_standards_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -1077,7 +1077,7 @@ package VanguardVerification {
             subsystem = "Standards";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/code_standards.py";
+            component = "vanguard/code_standards_misra.py";
             smtProof = "verification/smt/code_standards_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -1113,7 +1113,7 @@ package VanguardVerification {
             subsystem = "Standards";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/code_standards.py";
+            component = "vanguard/code_standards_misra.py";
             smtProof = "verification/smt/code_standards_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -1221,7 +1221,7 @@ package VanguardVerification {
             subsystem = "Standards";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/code_standards.py";
+            component = "vanguard/code_standards_const.py";
             smtProof = "verification/smt/code_standards_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -1383,7 +1383,7 @@ package VanguardVerification {
             subsystem = "Standards";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/libclang_ast.py";
+            component = "vanguard/libclang_abi.py";
             smtProof = "verification/smt/code_standards_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -1408,6 +1408,78 @@ package VanguardVerification {
             runtimeTest = "tests/test_code_standards.py";
             testCategories = "unit, integration, coverage";
             testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyCpp23ConstnessHelpers {
+        doc /* Traces helper predicates for C++23 member mutation and parameter constness analysis. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-21";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/code_standards_const.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyCpp23MisraSemanticHelpers {
+        doc /* Traces helper predicates for Clang AST MISRA and namespace checks. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-22";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/code_standards_misra.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyLibclangApiAndProvenance {
+        doc /* Traces native libclang API wrapper methods and cursor provenance queries. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-23";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/libclang_abi.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyMisraExtraAstHelpers {
+        doc /* Traces helper predicates for extended Clang AST safety and recursion checks. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-24";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/misra_extra.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
         }
     }
 

@@ -55,7 +55,9 @@ markdown_files = [
     "rules/VERIFICATION_RULES.md",
     "rules/CODING_STANDARDS.md",
     "verification/TCB.md",
+    "templates/AGENTS.md.in",
 ]
+markdown_dirs = [".agents/skills"]
 project_identifiers = ["Vanguard"]
 enforce_british_english = true
 enforce_metric_si_units = true
@@ -63,8 +65,12 @@ sysml_doc_roots = ["sysml", "models/sysml"]
 python_roots = ["vanguard", "scripts", "vanguard.py", "verification", "tests"]
 extra_text_files = ["cmake/VanguardGates.cmake", "templates/pre-commit", "templates/commit-msg", "templates/pre-push", "vanguard.toml"]
 
+[dag]
+sysml_file = "models/sysml/vanguard_architecture.sysml"
+python_package = "vanguard"
+
 [hooks.pre_commit]
-gates = ["format", "ste100", "code-standards"]
+gates = ["format", "ste100", "code-standards", "dag"]
 
 [hooks.commit_msg]
 gates = ["commit-report"]
@@ -92,11 +98,14 @@ require_iso_date_prefix = true
 require_commit_date_match = true
 
 [code_standards]
-python_roots = ["vanguard", "scripts", "vanguard.py"]
+python_roots = ["vanguard", "scripts", "vanguard.py", "verification", "tests"]
+exclude_globs = ["**/build/**", "**/__pycache__/**", "**/.cache/**"]
+py_max_file_lines = 800
 py_max_function_lines = 50
 py_max_parameters = 5
 py_max_nesting_depth = 4
 py_max_cyclomatic_complexity = 12
+cpp_max_file_lines = 800
 cpp_max_function_lines = 50
 cpp_max_parameters = 5
 cpp_max_nesting_depth = 4
@@ -114,7 +123,7 @@ require_explicit_waivers = true
 id = "unit_core"
 category = "unit"
 driver = "python_unittest"
-targets = ["tests.test_vanguard", "tests.test_commit_report", "tests.test_code_standards", "tests.test_cpp_performance"]
+targets = ["tests.test_vanguard", "tests.test_commit_report", "tests.test_code_standards", "tests.test_code_standards_misra", "tests.test_code_standards_libclang", "tests.test_cpp_performance"]
 min_tests = 28
 
 [[testing.gates]]
@@ -128,7 +137,7 @@ stdout_regex = "test-matrix"
 id = "integration_pipeline"
 category = "integration"
 driver = "python_unittest"
-targets = ["tests.test_integration_gates", "tests.test_cpp_consumer"]
+targets = ["tests.test_integration_gates", "tests.test_integration_granularity", "tests.test_cpp_consumer"]
 min_tests = 15
 
 [[testing.gates]]
@@ -146,16 +155,22 @@ targets = [
     "tests.test_vanguard",
     "tests.test_commit_report",
     "tests.test_code_standards",
+    "tests.test_code_standards_misra",
+    "tests.test_code_standards_libclang",
     "tests.test_cpp_performance",
     "tests.test_self_verification",
+    "tests.test_proof_hygiene",
     "tests.test_integration_gates",
+    "tests.test_integration_granularity",
     "tests.test_cpp_consumer",
     "tests.test_system_workflow",
 ]
 scope_dirs = ["vanguard"]
-min_line_pct = 71.0
-min_function_pct = 79.0
-min_branch_pct = 63.0
+min_line_pct = 80.0
+min_function_pct = 80.0
+min_branch_pct = 65.0
+min_file_line_pct = 45.0
+timeout_s = 120.0
 
 [[testing.gates]]
 id = "fuzz_parsers"
@@ -184,7 +199,7 @@ allowed_dynamic_files = ["vanguard/hooks.py"]
 id = "resilience_faults"
 category = "resilience"
 driver = "python_unittest"
-targets = ["tests.test_self_verification"]
+targets = ["tests.test_self_verification", "tests.test_proof_hygiene"]
 min_tests = 13
 
 [[testing.gates]]

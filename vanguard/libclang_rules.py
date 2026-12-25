@@ -6,7 +6,7 @@ import pathlib
 import re
 from typing import Any
 
-from .libclang_ast import CursorProvenance, CXCursor, LibClangApi, resolve_cursor_provenance
+from .libclang_abi import CursorProvenance, CXCursor, LibClangApi, resolve_cursor_provenance
 
 # libclang CXCursorKind constants.
 _CK_STRUCT = 2
@@ -257,7 +257,7 @@ def _check_class_oop_rules(api: LibClangApi, cursor: CXCursor, prov: CursorProve
     has_final = any(k.kind == _CK_FINAL_ATTR for k in kids)
     has_virt = any(k.kind == _CK_CXX_METHOD and api.is_virtual_method(k) for k in kids)
     has_virt_dtor = any(k.kind == _CK_DESTRUCTOR and api.is_virtual_method(k) for k in kids)
-    if all((has_virt, not has_base, not has_final, not has_virt_dtor)):
+    if has_virt and not has_base and not has_final and not has_virt_dtor:
         hits.append((0, "MISRA-M23-017", f"Polymorphic base class '{name}' requires a virtual destructor."))
     seen = _record_special_members(api, kids)
     if 0 < len(seen) < 5:
@@ -271,20 +271,15 @@ def _is_non_const_method_candidate(api: LibClangApi, cursor: CXCursor, kids: lis
     @satisfies REQ-VG-013-20
     """
     name = api.to_str(api.get_cursor_spelling(cursor))
-    is_tmpl_member = all((cursor.kind == _CK_FUNCTION_TEMPLATE, api.get_semantic_parent(cursor).kind in (_CK_CLASS, _CK_STRUCT)))
-    if not any((cursor.kind == _CK_CXX_METHOD, is_tmpl_member)):
+    is_tmpl_member = cursor.kind == _CK_FUNCTION_TEMPLATE and api.get_semantic_parent(cursor).kind in (_CK_CLASS, _CK_STRUCT)
+    if cursor.kind != _CK_CXX_METHOD and not is_tmpl_member:
         return False, name
     ret_qt = api.to_str(api.get_type_spelling(api.get_result_type(cursor)))
-    skip = any((
-        api.is_static_method(cursor),
-        api.is_const_method(cursor),
-        api.is_virtual_method(cursor),
-        any(k.kind == _CK_OVERRIDE_ATTR for k in kids),
-        name in _IMPLICIT_STATIC_OPS,
-        name in _MUTATING_METHOD_NAMES,
-        all((ret_qt.endswith("&"), "const" not in ret_qt)),
-    ))
-    return not skip, name
+    if api.is_static_method(cursor) or api.is_const_method(cursor) or api.is_virtual_method(cursor):
+        return False, name
+    if any(k.kind == _CK_OVERRIDE_ATTR for k in kids) or name in _IMPLICIT_STATIC_OPS or name in _MUTATING_METHOD_NAMES:
+        return False, name
+    return not (ret_qt.endswith("&") and "const" not in ret_qt), name
 
 
 def _is_mutating_cx_type(api: LibClangApi, cx_type: Any) -> bool:
@@ -379,11 +374,9 @@ def _stmt_mutates_this(api: LibClangApi, desc: CXCursor, aliases: set[str]) -> b
 
     @satisfies REQ-VG-013-20
     """
-    is_mut = any((
-        all((desc.kind in (_CK_BINARY_OPERATOR, _CK_COMPOUND_ASSIGN), api.get_binop_kind(desc) in _ASSIGN_BINOPS)),
-        all((desc.kind == _CK_UNARY_OPERATOR, api.get_unop_kind(desc) in _INC_DEC_UNOPS)),
-    ))
-    if is_mut:
+    is_assign = desc.kind in (_CK_BINARY_OPERATOR, _CK_COMPOUND_ASSIGN) and api.get_binop_kind(desc) in _ASSIGN_BINOPS
+    is_inc = desc.kind == _CK_UNARY_OPERATOR and api.get_unop_kind(desc) in _INC_DEC_UNOPS
+    if is_assign or is_inc:
         dkids = api.children(desc)
         return bool(dkids) and _expr_touches_this(api, dkids[0], aliases)
     if desc.kind == _CK_CALL_EXPR:
@@ -418,13 +411,13 @@ def _collect_mutated_param_names(api: LibClangApi, descs: list[CXCursor], return
     """
     mutated: set[str] = set()
     for desc in descs:
-        is_assign = all((desc.kind in (_CK_BINARY_OPERATOR, _CK_COMPOUND_ASSIGN), api.get_binop_kind(desc) in _ASSIGN_BINOPS))
-        is_inc = all((desc.kind == _CK_UNARY_OPERATOR, api.get_unop_kind(desc) in _INC_DEC_UNOPS))
+        is_assign = desc.kind in (_CK_BINARY_OPERATOR, _CK_COMPOUND_ASSIGN) and api.get_binop_kind(desc) in _ASSIGN_BINOPS
+        is_inc = desc.kind == _CK_UNARY_OPERATOR and api.get_unop_kind(desc) in _INC_DEC_UNOPS
         if is_assign or is_inc:
             dkids = api.children(desc)
             if dkids:
                 mutated.update(api.to_str(api.get_cursor_spelling(n)) for n in (dkids[0], *api.descendants(dkids[0])) if n.kind == _CK_DECL_REF_EXPR)
-        elif any((desc.kind == _CK_CALL_EXPR, all((desc.kind == _CK_RETURN_STMT, returns_mut)))):
+        elif desc.kind == _CK_CALL_EXPR or (desc.kind == _CK_RETURN_STMT and returns_mut):
             mutated.update(api.to_str(api.get_cursor_spelling(n)) for n in api.descendants(desc) if n.kind == _CK_DECL_REF_EXPR)
     return mutated
 
@@ -434,11 +427,7 @@ def _check_const_params(api: LibClangApi, cursor: CXCursor, ctx: dict[str, Any])
 
     @satisfies REQ-VG-013-15
     """
-    skip = any((
-        cursor.kind not in (_CK_FUNCTION_DECL, _CK_CXX_METHOD),
-        all((cursor.kind == _CK_CXX_METHOD, api.is_virtual_method(cursor))),
-    ))
-    if skip:
+    if cursor.kind not in (_CK_FUNCTION_DECL, _CK_CXX_METHOD) or (cursor.kind == _CK_CXX_METHOD and api.is_virtual_method(cursor)):
         return []
     kids = api.children(cursor)
     body = next((k for k in kids if k.kind == _CK_COMPOUND_STMT), None)
@@ -455,7 +444,7 @@ def _check_const_params(api: LibClangApi, cursor: CXCursor, ctx: dict[str, Any])
     referenced = {api.to_str(api.get_cursor_spelling(d)) for d in descs if d.kind == _CK_DECL_REF_EXPR}
     returns_mut = _has_mutating_ref_or_ptr(api.to_str(api.get_type_spelling(api.get_result_type(cursor))))
     mutated = _collect_mutated_param_names(api, descs, returns_mut)
-    return [(ln, "MISRA-M23-020", f"Unmodified pointer or reference parameter '{pn}' must be const.") for pn, ln in targets.items() if all((pn in referenced, pn not in mutated))]
+    return [(ln, "MISRA-M23-020", f"Unmodified pointer or reference parameter '{pn}' must be const.") for pn, ln in targets.items() if pn in referenced and pn not in mutated]
 
 
 def _unwrap_unexposed(api: LibClangApi, cursor: CXCursor) -> CXCursor:
@@ -551,7 +540,7 @@ def _check_implicit_cast(api: LibClangApi, cursor: CXCursor, ctx: dict[str, Any]
     child = kids[0]
     src = _norm_type(api, api.get_cursor_type(child))
     dst = _norm_type(api, api.get_cursor_type(cursor))
-    if any((not src, not dst, src == dst)):
+    if not src or not dst or src == dst:
         return []
     verdict = _classify_implicit_cast(src, dst, child.kind)
     return [(0, "MISRA-M23-023", verdict[1])] if verdict is not None else []
@@ -610,9 +599,19 @@ def _check_uninit_local(api: LibClangApi, cursor: CXCursor, in_ns_scope: bool) -
     if api.get_storage_class(cursor) in (_SC_EXTERN, _SC_STATIC):
         return []
     qt = _norm_type(api, api.get_cursor_type(cursor))
-    if any((qt in _INT_TYPE_INFO, qt in _FLOAT_TYPE_BITS, "*" in qt)):
+    if qt in _INT_TYPE_INFO or qt in _FLOAT_TYPE_BITS or "*" in qt:
         return [(0, "MISRA-M23-032", f"Initialise local variable '{api.to_str(api.get_cursor_spelling(cursor))}' at declaration.")]
     return []
+
+
+def _is_move_operation(api: LibClangApi, cursor: CXCursor) -> bool:
+    """Return True when cursor declares a move constructor or move assignment operator.
+
+    @satisfies REQ-VG-013-17
+    """
+    if cursor.kind == _CK_CONSTRUCTOR:
+        return bool(api.is_move_ctor(cursor))
+    return cursor.kind == _CK_CXX_METHOD and bool(api.is_move_assign and api.is_move_assign(cursor))
 
 
 def _check_noexcept_lifetime(api: LibClangApi, cursor: CXCursor) -> list[tuple[int, str, str]]:
@@ -620,22 +619,28 @@ def _check_noexcept_lifetime(api: LibClangApi, cursor: CXCursor) -> list[tuple[i
 
     @satisfies REQ-VG-013-17
     """
-    skip = any((
-        cursor.kind not in (_CK_DESTRUCTOR, _CK_CONSTRUCTOR, _CK_CXX_METHOD),
-        bool(api.is_defaulted and api.is_defaulted(cursor)),
-        bool(api.is_deleted and api.is_deleted(cursor)),
-    ))
-    if skip:
+    if cursor.kind not in (_CK_DESTRUCTOR, _CK_CONSTRUCTOR, _CK_CXX_METHOD):
         return []
-    is_move = any((
-        all((cursor.kind == _CK_CONSTRUCTOR, bool(api.is_move_ctor(cursor)))),
-        all((cursor.kind == _CK_CXX_METHOD, bool(api.is_move_assign and api.is_move_assign(cursor)))),
-    ))
-    if cursor.kind != _CK_DESTRUCTOR and not is_move:
+    if (api.is_defaulted and api.is_defaulted(cursor)) or (api.is_deleted and api.is_deleted(cursor)):
+        return []
+    if cursor.kind != _CK_DESTRUCTOR and not _is_move_operation(api, cursor):
         return []
     exc = int(api.get_exception_spec(cursor)) if api.get_exception_spec else _EXC_NONE
     bad = exc == _EXC_COMPUTED_NOEXCEPT if cursor.kind == _CK_DESTRUCTOR else exc not in (_EXC_DYNAMIC_NONE, _EXC_BASIC_NOEXCEPT, _EXC_COMPUTED_NOEXCEPT)
     return [(0, "MISRA-M23-034", f"Mark '{api.to_str(api.get_cursor_spelling(cursor))}' noexcept.")] if bad else []
+
+
+def _check_binary_op_safety(api: LibClangApi, cursor: CXCursor, opcode: int, kids: list[CXCursor]) -> list[tuple[int, str, str]]:
+    """Check MISRA-M23-029 float equality and MISRA-M23-033 signed bitwise binary operators.
+
+    @satisfies REQ-VG-013-17
+    """
+    types = (_norm_type(api, api.get_cursor_type(kids[0])), _norm_type(api, api.get_cursor_type(kids[1])))
+    if opcode in (_BINOP_EQ, _BINOP_NE) and any(t in _FLOAT_TYPE_BITS for t in types):
+        return [(0, "MISRA-M23-029", f"Disallow direct floating-point '{'==' if opcode == _BINOP_EQ else '!='}' comparison.")]
+    if opcode in _BITWISE_BINOPS and any(t in _SIGNED_INT_TYPES for t in types):
+        return [(0, "MISRA-M23-033", f"Disallow bitwise '{api.to_str(api.get_cursor_spelling(cursor)) or 'bitwise'}' on signed integral operand.")]
+    return []
 
 
 def _check_operators_safety(api: LibClangApi, cursor: CXCursor) -> list[tuple[int, str, str]]:
@@ -643,7 +648,7 @@ def _check_operators_safety(api: LibClangApi, cursor: CXCursor) -> list[tuple[in
 
     @satisfies REQ-VG-013-17
     """
-    if all((cursor.kind == _CK_UNARY_OPERATOR, int(api.get_unop_kind(cursor)) == _UNOP_BIT_NOT)):
+    if cursor.kind == _CK_UNARY_OPERATOR and int(api.get_unop_kind(cursor)) == _UNOP_BIT_NOT:
         kids = api.children(cursor)
         bad_tilde = bool(kids) and _norm_type(api, api.get_cursor_type(kids[0])) in _SIGNED_INT_TYPES
         return [(0, "MISRA-M23-033", "Disallow bitwise '~' on signed integral operand.")] if bad_tilde else []
@@ -653,14 +658,7 @@ def _check_operators_safety(api: LibClangApi, cursor: CXCursor) -> list[tuple[in
     if opcode == _BINOP_COMMA:
         return [(0, "MISRA-M23-035", "Disallow comma operator expression.")]
     kids = api.children(cursor)
-    if len(kids) != 2:
-        return []
-    types = (_norm_type(api, api.get_cursor_type(kids[0])), _norm_type(api, api.get_cursor_type(kids[1])))
-    if all((opcode in (_BINOP_EQ, _BINOP_NE), any(t in _FLOAT_TYPE_BITS for t in types))):
-        return [(0, "MISRA-M23-029", f"Disallow direct floating-point '{'==' if opcode == _BINOP_EQ else '!='}' comparison.")]
-    if all((opcode in _BITWISE_BINOPS, any(t in _SIGNED_INT_TYPES for t in types))):
-        return [(0, "MISRA-M23-033", f"Disallow bitwise '{api.to_str(api.get_cursor_spelling(cursor)) or 'bitwise'}' on signed integral operand.")]
-    return []
+    return _check_binary_op_safety(api, cursor, opcode, kids) if len(kids) == 2 else []
 
 
 def _check_sizeof_side_effects(api: LibClangApi, cursor: CXCursor, prov: CursorProvenance, ctx: dict[str, Any]) -> list[tuple[int, str, str]]:
@@ -671,12 +669,9 @@ def _check_sizeof_side_effects(api: LibClangApi, cursor: CXCursor, prov: CursorP
     if cursor.kind != _CK_UNARY_EXPR or not _source_slice(api, cursor, prov, ctx)[1].lstrip().startswith("sizeof"):
         return []
     for desc in api.descendants(cursor):
-        is_side = any((
-            desc.kind == _CK_CALL_EXPR,
-            all((desc.kind in (_CK_BINARY_OPERATOR, _CK_COMPOUND_ASSIGN), api.get_binop_kind(desc) in _ASSIGN_BINOPS)),
-            all((desc.kind == _CK_UNARY_OPERATOR, api.get_unop_kind(desc) in _INC_DEC_UNOPS)),
-        ))
-        if is_side:
+        is_assign = desc.kind in (_CK_BINARY_OPERATOR, _CK_COMPOUND_ASSIGN) and api.get_binop_kind(desc) in _ASSIGN_BINOPS
+        is_inc = desc.kind == _CK_UNARY_OPERATOR and api.get_unop_kind(desc) in _INC_DEC_UNOPS
+        if desc.kind == _CK_CALL_EXPR or is_assign or is_inc:
             return [(0, "MISRA-M23-036", "Disallow side effects inside sizeof operand.")]
     return []
 
@@ -687,7 +682,7 @@ def _check_shadow_and_recursion(api: LibClangApi, cursor: CXCursor, ctx: dict[st
     @satisfies REQ-VG-013-17
     """
     hits: list[tuple[int, str, str]] = []
-    if all((cursor.kind in _DECL_SKIP_KINDS, api.to_str(api.get_cursor_spelling(cursor)) in _AMBIGUOUS_NAMES)):
+    if cursor.kind in _DECL_SKIP_KINDS and api.to_str(api.get_cursor_spelling(cursor)) in _AMBIGUOUS_NAMES:
         hits.append((0, "MISRA-M23-037", f"Avoid visually ambiguous identifier '{api.to_str(api.get_cursor_spelling(cursor))}'."))
     kids = api.children(cursor)
     body = next((k for k in kids if k.kind == _CK_COMPOUND_STMT), None)
@@ -696,9 +691,9 @@ def _check_shadow_and_recursion(api: LibClangApi, cursor: CXCursor, ctx: dict[st
     params = {api.to_str(api.get_cursor_spelling(k)) for k in kids if k.kind == _CK_PARM_DECL} - {""}
     fn_name = api.to_str(api.get_cursor_spelling(cursor))
     for desc in api.descendants(body):
-        if all((desc.kind == _CK_VAR_DECL, api.to_str(api.get_cursor_spelling(desc)) in params)):
+        if desc.kind == _CK_VAR_DECL and api.to_str(api.get_cursor_spelling(desc)) in params:
             hits.append((resolve_cursor_provenance(api, api.get_cursor_loc(desc), ctx).report_line, "MISRA-M23-037", f"Local variable '{api.to_str(api.get_cursor_spelling(desc))}' shadows a parameter."))
-        elif all((desc.kind == _CK_DECL_REF_EXPR, bool(api.equal_cursors(api.get_referenced(desc), cursor)))):
+        elif desc.kind == _CK_DECL_REF_EXPR and api.equal_cursors(api.get_referenced(desc), cursor):
             hits.append((resolve_cursor_provenance(api, api.get_cursor_loc(desc), ctx).report_line, "MISRA-M23-038", f"Direct recursion detected in '{fn_name}'."))
             break
     return hits

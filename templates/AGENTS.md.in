@@ -6,7 +6,7 @@ Read `@VANGUARD_REL@/rules/CODING_STANDARDS.md` and `@VANGUARD_REL@/rules/VERIFI
 ## Mandatory Development Rules
 
 - **Model First:** Update `models/sysml/*.sysml` before changing requirements, interfaces, or verification logic.
-- **Clean Code:** Keep every function within `<= 50` body lines, `<= 5` parameters, `<= 4` nesting levels, and `<= 12` cyclomatic complexity. Avoid bare `except:`, empty `catch`, mutable defaults, and commented-out code blocks.
+- **Clean Code:** Keep every function within `<= 50` body lines, `<= 5` parameters, `<= 4` nesting levels, and `<= 12` cyclomatic complexity. Keep source files within `<= 800` lines (`CC-009`). Avoid bare `except:`, empty `catch`, mutable defaults, and commented-out code blocks.
 - **Object-Oriented Design (OOP):** Apply OOP where stateful entities, value objects, or polymorphic abstractions clarify design. Prefer composition over deep inheritance. Use `explicit`, `override`, `final`, virtual base destructors (`MISRA-M23-017`), Rule of Zero or Five (`MISRA-M23-018`), and RAII.
 - **Const and Obvious `auto`:** Mark non-mutating methods and unmodified pointer or reference parameters `const` (`MISRA-M23-019`, `MISRA-M23-020`). Use `auto` only when obvious (`MISRA-M23-021`), like `std::make_shared<Object>()` or `Get<Object>()`.
 - **Architecture and Namespaces:** Define C++23 module folders in the `SysML` architecture model (`ARCH-001`). Match every C++23 namespace to its directory path (`MISRA-M23-022`), allowing `::detail`, `.cpp` anonymous namespaces, and `std` specialisations.

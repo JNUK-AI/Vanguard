@@ -297,6 +297,19 @@ class VanguardTests(unittest.TestCase):
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("MemoryError", proc.stderr)
 
+    def _fake_bmc_run(self, seen_cmds: list[list[str]], cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        """Record ESBMC command flags and simulate pass/vacuity probe outputs."""
+        seen_cmds.append(cmd)
+        self.assertEqual(kwargs.get("timeout"), 60.0)
+        self.assertIsNotNone(kwargs.get("preexec_fn"))
+        if "-DBMC_VACUITY_PROBE" in cmd:
+            return subprocess.CompletedProcess(
+                cmd, 1,
+                "Counterexample:\n  State 1: ok = 0\nViolated property:\n"
+                "  assertion VANGUARD_VACUITY_PROBE\nVERIFICATION FAILED\n", "",
+            )
+        return subprocess.CompletedProcess(cmd, 0, "VERIFICATION SUCCESSFUL\n", "")
+
     def test_bmc_proofs_apply_default_limits_respect_overrides_and_fail_closed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
@@ -311,63 +324,31 @@ class VanguardTests(unittest.TestCase):
             cfg = load_config(root)
             tools = {"esbmc": {"executable": "/usr/bin/esbmc"}}
             seen_cmds: list[list[str]] = []
-
-            def fake_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-                seen_cmds.append(cmd)
-                self.assertEqual(kwargs.get("timeout"), 60.0)
-                self.assertIsNotNone(kwargs.get("preexec_fn"))
-                if "-DBMC_VACUITY_PROBE" in cmd:
-                    return subprocess.CompletedProcess(
-                        cmd,
-                        1,
-                        "Counterexample:\n  State 1: ok = 0\n"
-                        "Violated property:\n  assertion VANGUARD_VACUITY_PROBE\n"
-                        "VERIFICATION FAILED\n",
-                        "",
-                    )
-                return subprocess.CompletedProcess(cmd, 0, "VERIFICATION SUCCESSFUL\n", "")
-
-            with mock.patch("vanguard.proofs.subprocess.run", side_effect=fake_run):
-                res = run_bmc_proofs(cfg, tools)
-            self.assertEqual(len(res), 1)
+            fake = lambda cmd, **kw: self._fake_bmc_run(seen_cmds, cmd, **kw)
+            with mock.patch("vanguard.proofs.subprocess.run", side_effect=fake):
+                self.assertEqual(len(run_bmc_proofs(cfg, tools)), 1)
             self.assertIn("--memlimit", seen_cmds[0])
             self.assertIn("2048m", seen_cmds[0])  # si-compat
             self.assertIn("--timeout", seen_cmds[0])
             self.assertIn("45s", seen_cmds[0])  # si-compat
 
-            # Per-harness overrides suppress duplicate --memlimit and --timeout flags.
-            harness.write_text(
-                "// @esbmc-extra-flags: --memlimit=1024m --timeout=15s\nint main() { return 0; }\n",  # si-compat
-                encoding="utf-8",
-            )
+            harness.write_text("// @esbmc-extra-flags: --memlimit=1024m --timeout=15s\nint main() { return 0; }\n", encoding="utf-8")  # si-compat
             seen_cmds.clear()
-            with mock.patch("vanguard.proofs.subprocess.run", side_effect=fake_run):
+            with mock.patch("vanguard.proofs.subprocess.run", side_effect=fake):
                 run_bmc_proofs(cfg, tools)
             self.assertEqual(sum(1 for tok in seen_cmds[0] if tok.startswith("--memlimit")), 1)
             self.assertEqual(sum(1 for tok in seen_cmds[0] if tok.startswith("--timeout")), 1)
 
-            # Out-of-memory diagnostic fails closed with actionable message.
             oom = subprocess.CompletedProcess(["esbmc"], 2, "[ERROR] Out of memory\n", "")
             with mock.patch("vanguard.proofs.subprocess.run", return_value=oom):
                 with self.assertRaisesRegex(RuntimeError, "exceeded memory limit"):
                     run_bmc_proofs(cfg, tools)
-
-            # Timeout fails closed with actionable message.
-            with mock.patch(
-                "vanguard.proofs.subprocess.run",
-                side_effect=subprocess.TimeoutExpired(["esbmc"], 60),
-            ):
+            with mock.patch("vanguard.proofs.subprocess.run", side_effect=subprocess.TimeoutExpired(["esbmc"], 60)):
                 with self.assertRaisesRegex(RuntimeError, r"timed out after 60\.0 s"):
                     run_bmc_proofs(cfg, tools)
-
-            # Legacy _sec fallback key continues to work.
-            (root / "vanguard.toml").write_text(
-                '[proofs]\nbmc_dirs = ["verification/bmc"]\nbmc_max_mem_mb = 2048\nbmc_timeout_sec = 45\n',  # si-compat
-                encoding="utf-8",
-            )
-            cfg_legacy = load_config(root)
-            with mock.patch("vanguard.proofs.subprocess.run", side_effect=fake_run):
-                self.assertEqual(len(run_bmc_proofs(cfg_legacy, tools)), 1)
+            (root / "vanguard.toml").write_text('[proofs]\nbmc_dirs = ["verification/bmc"]\nbmc_max_mem_mb = 2048\nbmc_timeout_sec = 45\n', encoding="utf-8")  # si-compat
+            with mock.patch("vanguard.proofs.subprocess.run", side_effect=fake):
+                self.assertEqual(len(run_bmc_proofs(load_config(root), tools)), 1)
 
     def test_tla_and_smt_runners_apply_configured_limits(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

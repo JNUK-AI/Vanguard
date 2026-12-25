@@ -1,4 +1,4 @@
-"""Z3 SMT proof: per-edge DAG compliance implies acyclic includes and library isolation."""
+"""Z3 SMT proof: per-edge include/import DAG compliance, cycle rejection, and library isolation."""
 
 from __future__ import annotations
 
@@ -9,44 +9,22 @@ NUM_MODULES = 4
 NUM_LIB_INCLUDES = 4
 
 
-def main() -> int:
+def _build_dag_terms() -> dict[str, z3.BoolRef]:
+    """Build symbolic include/import DAG, cycle, and library-isolation terms."""
     rank = [z3.Int(f"rank_{i}") for i in range(NUM_MODULES)]
     allowed = [[z3.Bool(f"allowed_{i}_{j}") for j in range(NUM_MODULES)] for i in range(NUM_MODULES)]
     inc = [[z3.Bool(f"inc_{i}_{j}") for j in range(NUM_MODULES)] for i in range(NUM_MODULES)]
-
-    # DAG specification invariant: every allowed cross-module edge strictly decreases topological rank.
+    py_imp = [[z3.Bool(f"py_imp_{i}_{j}") for j in range(NUM_MODULES)] for i in range(NUM_MODULES)]
     spec_is_dag = z3.And(
-        *[
-            z3.Implies(allowed[i][j], rank[i] > rank[j])
-            for i in range(NUM_MODULES)
-            for j in range(NUM_MODULES)
-            if i != j
-        ]
+        *[z3.Implies(allowed[i][j], rank[i] > rank[j]) for i in range(NUM_MODULES) for j in range(NUM_MODULES) if i != j]
     )
     edge_check_pass = z3.And(
-        *[
-            z3.Implies(inc[i][j], allowed[i][j])
-            for i in range(NUM_MODULES)
-            for j in range(NUM_MODULES)
-            if i != j
-        ]
+        *[z3.Implies(inc[i][j], allowed[i][j]) for i in range(NUM_MODULES) for j in range(NUM_MODULES) if i != j]
     )
-
-    # Library isolation check.
-    lib_forbidden_prefix = [z3.Bool(f"lib_forb_prefix_{k}") for k in range(NUM_LIB_INCLUDES)]
-    lib_forbidden_sub = [z3.Bool(f"lib_forb_sub_{k}") for k in range(NUM_LIB_INCLUDES)]
-    lib_iso_pass = z3.And(
-        *[z3.Not(z3.Or(lib_forbidden_prefix[k], lib_forbidden_sub[k])) for k in range(NUM_LIB_INCLUDES)]
+    py_edge_pass = z3.And(
+        *[z3.Implies(py_imp[i][j], allowed[i][j]) for i in range(NUM_MODULES) for j in range(NUM_MODULES) if i != j]
     )
-
-    has_2_cycle = z3.Or(
-        *[
-            z3.And(inc[i][j], inc[j][i])
-            for i in range(NUM_MODULES)
-            for j in range(NUM_MODULES)
-            if i < j
-        ]
-    )
+    has_2_cycle = z3.Or(*[z3.And(inc[i][j], inc[j][i]) for i in range(NUM_MODULES) for j in range(NUM_MODULES) if i < j])
     has_3_cycle = z3.Or(
         *[
             z3.And(inc[i][j], inc[j][k], inc[k][i])
@@ -56,31 +34,61 @@ def main() -> int:
             if i != j and j != k and i != k
         ]
     )
-
-    # 1. Soundness: spec_is_dag /\ edge_check_pass => no 2-cycles and no 3-cycles.
-    sound_dag = z3.Solver()
-    sound_dag.add(spec_is_dag, edge_check_pass, z3.Or(has_2_cycle, has_3_cycle))
-    assert sound_dag.check() == z3.unsat, "Soundness check failed: cycle admitted under DAG spec"
-
-    # 2. Soundness: lib_iso_pass => no forbidden prefix or substring includes.
-    sound_iso = z3.Solver()
-    sound_iso.add(
-        lib_iso_pass,
-        z3.Or(*[z3.Or(lib_forbidden_prefix[k], lib_forbidden_sub[k]) for k in range(NUM_LIB_INCLUDES)]),
+    py_2_cycle = z3.Or(
+        *[z3.And(py_imp[i][j], py_imp[j][i]) for i in range(NUM_MODULES) for j in range(NUM_MODULES) if i < j]
     )
-    assert sound_iso.check() == z3.unsat, "Soundness check failed: forbidden library include passed"
+    return {
+        "spec_is_dag": spec_is_dag,
+        "edge_check_pass": edge_check_pass,
+        "py_edge_pass": py_edge_pass,
+        "has_cycle": z3.Or(has_2_cycle, has_3_cycle),
+        "has_2_cycle": has_2_cycle,
+        "py_2_cycle": py_2_cycle,
+        "sample_dag": z3.And(inc[1][0], inc[2][1], inc[3][2], py_imp[2][1], py_imp[1][0]),
+    }
 
-    # 3. Non-vacuity: valid non-empty layered include graph passes.
+
+def _check_library_isolation() -> z3.BoolRef:
+    """Prove library isolation rejects forbidden prefix and substring includes."""
+    lib_prefix = [z3.Bool(f"lib_forb_prefix_{k}") for k in range(NUM_LIB_INCLUDES)]
+    lib_sub = [z3.Bool(f"lib_forb_sub_{k}") for k in range(NUM_LIB_INCLUDES)]
+    lib_iso_pass = z3.And(*[z3.Not(z3.Or(lib_prefix[k], lib_sub[k])) for k in range(NUM_LIB_INCLUDES)])
+    sound_iso = z3.Solver()
+    sound_iso.add(lib_iso_pass, z3.Or(*[z3.Or(lib_prefix[k], lib_sub[k]) for k in range(NUM_LIB_INCLUDES)]))
+    assert sound_iso.check() == z3.unsat, "Soundness check failed: forbidden library include passed"
+    return lib_iso_pass
+
+
+def _check_python_dag(terms: dict[str, z3.BoolRef]) -> None:
+    """Verify Python intra-package import DAG soundness and cycle mutant."""
+    sound_py = z3.Solver()
+    sound_py.add(terms["spec_is_dag"], terms["py_edge_pass"], terms["py_2_cycle"])
+    assert sound_py.check() == z3.unsat, "Soundness check failed: Python import cycle admitted under DAG spec"
+
+    mut_py = z3.Solver()
+    mut_py.add(terms["py_edge_pass"], terms["py_2_cycle"])
+    assert mut_py.check() == z3.sat, "Mutation check failed: relaxing spec_is_dag admitted no Python import cycle"
+
+
+def main() -> int:
+    """Run DAG, Python import-DAG, library isolation, and mutant checks."""
+    terms = _build_dag_terms()
+    lib_iso_pass = _check_library_isolation()
+
+    sound_dag = z3.Solver()
+    sound_dag.add(terms["spec_is_dag"], terms["edge_check_pass"], terms["has_cycle"])
+    assert sound_dag.check() == z3.unsat, "Soundness check failed: cycle admitted under DAG spec"
+    _check_python_dag(terms)
+
     sat_ok = z3.Solver()
-    sat_ok.add(spec_is_dag, edge_check_pass, lib_iso_pass, inc[1][0], inc[2][1], inc[3][2])
+    sat_ok.add(terms["spec_is_dag"], terms["edge_check_pass"], terms["py_edge_pass"], lib_iso_pass, terms["sample_dag"])
     assert sat_ok.check() == z3.sat, "Vacuity check failed: valid DAG graph is unsatisfiable"
 
-    # 4. Non-vacuity: dropping spec_is_dag admits a 2-cycle.
     mut = z3.Solver()
-    mut.add(edge_check_pass, has_2_cycle)
+    mut.add(terms["edge_check_pass"], terms["has_2_cycle"])
     assert mut.check() == z3.sat, "Mutation check failed: relaxing spec_is_dag admitted no cycle"
 
-    print("PASS: dag_isolation_soundness (unsat soundness, sat model, sat mutant)")
+    print("PASS: dag_isolation_soundness (unsat soundness, sat model, sat mutants)")
     return 0
 
 

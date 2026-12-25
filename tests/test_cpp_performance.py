@@ -269,53 +269,20 @@ class ClangAstAndFailClosedTests(unittest.TestCase):
     def test_compile_commands_defines_and_standalone_header_fallback(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            inc = root / "include"
-            gen = root / "gen_inc"
-            src = root / "src"
-            build = root / "build"
+            inc, gen, src, build = root / "include", root / "gen_inc", root / "src", root / "build"
             for folder in (inc, gen, src, build):
                 folder.mkdir(parents=True)
             (gen / "generated_cfg.h").write_text("#define GEN_VALUE 42\n", encoding="utf-8")
-            (inc / "good_hdr.hpp").write_text(
-                "#pragma once\n"
-                "#include <expected>\n"
-                "struct GoodHdr { GoodHdr(int v) : x(v) {} int x; };\n",
-                encoding="utf-8",
-            )
+            (inc / "good_hdr.hpp").write_text("#pragma once\n#include <expected>\nstruct GoodHdr { GoodHdr(int v) : x(v) {} int x; };\n", encoding="utf-8")
             (inc / "broken_hdr.hpp").write_text("#pragma once\nthis is not valid c++;\n", encoding="utf-8")
-            (src / "main.cpp").write_text(
-                '#include "generated_cfg.h"\n'
-                "#ifdef ENABLE_DEMO\n"
-                "struct FromDefine { FromDefine(int v) : x(v + GEN_VALUE) {} int x; };\n"
-                "#endif\n",
-                encoding="utf-8",
-            )
-            (build / "compile_commands.json").write_text(
-                json.dumps([
-                    {
-                        "directory": str(build),
-                        "file": str(src / "main.cpp"),
-                        "arguments": [
-                            "clang++",
-                            "-std=c++23",
-                            "-I../gen_inc",
-                            "-DENABLE_DEMO=1",
-                            "-c",
-                            str(src / "main.cpp"),
-                            "-o",
-                            "main.o",
-                        ],
-                    }
-                ]),
-                encoding="utf-8",
-            )
-            (root / "vanguard.toml").write_text(
-                '[code_standards]\n'
-                'cpp_roots = ["include", "src"]\n'
-                'include_dirs = ["include"]\n'
-                'enforce_namespace_matches_directory = false\n',
-                encoding="utf-8",
-            )
+            (src / "main.cpp").write_text('#include "generated_cfg.h"\n#ifdef ENABLE_DEMO\nstruct FromDefine { FromDefine(int v) : x(v + GEN_VALUE) {} int x; };\n#endif\n', encoding="utf-8")
+            comp_db = [{
+                "directory": str(build),
+                "file": str(src / "main.cpp"),
+                "arguments": ["clang++", "-std=c++23", "-I../gen_inc", "-DENABLE_DEMO=1", "-c", str(src / "main.cpp"), "-o", "main.o"],
+            }]
+            (build / "compile_commands.json").write_text(json.dumps(comp_db), encoding="utf-8")
+            (root / "vanguard.toml").write_text('[code_standards]\ncpp_roots = ["include", "src"]\ninclude_dirs = ["include"]\nenforce_namespace_matches_directory = false\n', encoding="utf-8")
             report = evaluate_code_standards(load_config(root), build_dir=build)
             self.assertEqual(report["status"], "FAIL")
             by_rule = {(f["rule_id"], f["file"]) for f in report["findings"]}

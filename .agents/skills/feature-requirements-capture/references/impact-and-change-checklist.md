@@ -20,7 +20,7 @@ Inspect these repository artefacts before questioning the user:
 - **No ID reuse:** Never reassign a retired requirement ID to a different capability.
 - **Explicit prior wording for `MODIFY`:** Record the exact prior `SysML` `doc` sentence alongside the updated `shall` sentence.
 - **Explicit migration for `DEPRECATE`:** Record the replacement ID or configuration path, affected `@satisfies` tags, and affected tests.
-- **Parent-child count:** Keep at least `2` active leaf children under every parent requirement. Convert an orphan child to a standalone leaf if a sibling is retired.
+- **Parent-child count:** Keep at least `2` active leaf children under every parent requirement. If a sibling is retired, convert the orphan child to a standalone leaf.
 - **Existing symbol budget:** Count existing `@satisfies` symbols in modified files so each leaf remains within `<= 1` file and `<= 10` symbols.
 - **Citation bijection:** Update `@NormativeRef` and `@VerificationTrace` entries together whenever a requirement is added, modified, or retired.
 
@@ -40,9 +40,9 @@ Apply these rules to every `ADD` and `MODIFY` requirement, plan file, model `doc
 - **Single normative verb:** Include exactly one `shall` per requirement.
 - **Conjunction ceiling:** Use `<= 2` conjunctions and zero `and/or`.
 - **Active voice:** Omit passive auxiliaries, forbidden modals, contractions, and Latin abbreviations.
-- **British English spellings:** Use British forms such as `behaviour`, `analyse`, `analyser`, `organise`, `summarise`, `artefact`, `catalogue`, `sanitise`, `customise`, `colour`, `centre`, `initialise`, `normalise`, `categorise`, `authorise`, `defence`, `cancelled`, and `labelled`.
+- **British English spellings:** Use forms like `behaviour`, `analyse`, `organise`, `summarise`, `artefact`, `catalogue`, `sanitise`, `customise`, `colour`, `centre`, `initialise`, `normalise`, `cancelled`, and `labelled`.
 - **Metric `SI` units:** Express budgets and thresholds with metric `SI` symbols (`ns`, `ms`, `s`, `B`, `KiB`, `MiB`, `mm`, `m`, `g`, `kg`, `Hz`, `kHz`, `W`, `K`).
-- **Acronym hygiene:** Expand specialised acronyms on first use or wrap them in backticks if listed in `data/acronym-allowlist.json`.
+- **Acronym hygiene:** Expand specialised acronyms on first use. For listed acronyms in `data/acronym-allowlist.json`, wrap them in backticks.
 
 ## 5. Testing Matrix, Formal Proofs, and Commit Report Gate
 

@@ -300,7 +300,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-007'> ModuleDagAndIsolation {
-        doc /* Vanguard shall enforce allowed module include edges and reusable library header isolation. */
+        doc /* Vanguard shall enforce allowed module include or Python import edges and reusable library header isolation. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -652,7 +652,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-013-01'> CleanCodeMetricAnalysis :> CodeStandardsEnforcement {
-        doc /* Vanguard shall measure Clean Code metrics and enforce C++23 vertical assignment alignment across Python and C++23 source code. */
+        doc /* Vanguard shall enforce Clean Code function and file limits and C++23 vertical assignment alignment across source code. */
         @NormativeRef {
             'standard' = "Clean Code";
             volume = "1";
@@ -866,6 +866,50 @@ package VanguardRequirements {
             'standard' = "MISRA C++:2023";
             volume = "1";
             clause = "Native Const Method Analysis";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-21'> Cpp23ConstnessHelpers :> CodeStandardsEnforcement {
+        doc /* Vanguard shall provide helper predicates for C++23 member mutation and parameter constness analysis. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Constness Analysis Helpers";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-22'> Cpp23MisraSemanticHelpers :> CodeStandardsEnforcement {
+        doc /* Vanguard shall provide semantic helper predicates for Clang AST MISRA and namespace checks. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Semantic MISRA Helpers";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-23'> LibclangApiAndProvenance :> CodeStandardsEnforcement {
+        doc /* Vanguard shall wrap native libclang API bindings and cursor provenance queries without cyclic imports. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Libclang API Wrapper";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-24'> MisraExtraAstHelpers :> CodeStandardsEnforcement {
+        doc /* Vanguard shall provide helper predicates for extended Clang AST safety and recursion checks. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Extended AST Safety Helpers";
             normType = "shall";
             uri = "rules/CODING_STANDARDS.md";
         }

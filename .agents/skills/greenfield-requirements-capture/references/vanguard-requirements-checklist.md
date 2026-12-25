@@ -26,9 +26,9 @@ Apply these style checks to every requirement, plan file, model `doc` block, and
 - **Omit passive auxiliaries:** Rewrite passive clauses into direct active verbs.
 - **Omit contractions:** Write full forms (`do not`, `cannot`, `is not`).
 - **Omit Latin abbreviations:** Write `for example`, `that is`, and `and so on`.
-- **British English spellings:** Use British forms such as `behaviour`, `analyse`, `analyser`, `organise`, `summarise`, `artefact`, `catalogue`, `sanitise`, `customise`, `colour`, `centre`, `initialise`, `normalise`, `categorise`, `authorise`, `defence`, `cancelled`, and `labelled`.
-- **Metric `SI` units:** Express budgets and thresholds with standard metric `SI` symbols (`ns`, `ms`, `s`, `B`, `KiB`, `MiB`, `mm`, `m`, `g`, `kg`, `Hz`, `kHz`, `W`, `K`).
-- **Acronym hygiene:** Expand specialised acronyms on first use or wrap them in backticks if listed in `data/acronym-allowlist.json`.
+- **British English spellings:** Use forms like `behaviour`, `analyse`, `organise`, `summarise`, `artefact`, `catalogue`, `sanitise`, `customise`, `colour`, `centre`, `initialise`, `normalise`, `cancelled`, and `labelled`.
+- **Metric `SI` units:** Use metric `SI` symbols (`ns`, `ms`, `s`, `B`, `KiB`, `MiB`, `m`, `kg`, `Hz`, `W`, `K`).
+- **Acronym hygiene:** Expand specialised acronyms on first use. For listed acronyms in `data/acronym-allowlist.json`, wrap them in backticks.
 
 ## 3. Code Standards Limits (For Phase Work Packages)
 
