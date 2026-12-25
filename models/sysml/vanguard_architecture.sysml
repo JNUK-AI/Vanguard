@@ -103,7 +103,7 @@ package VanguardArchitecture {
         doc /* Allowed intra-package Python import edges for the Vanguard module DAG. */
         attribute abiDeps : String = "config, sysml";
         attribute clang_astDeps : String = "libclang_abi";
-        attribute cliDeps : String = "abi, code_standards, commit_report, config, coverage_check, dag_check, doxygen_check, format_check, hooks, project_init, proof_hygiene, proofs, sanitisers_check, ste100_check, sysml, test_matrix, toolchain, traceability";
+        attribute cliDeps : String = "abi, code_standards, commit_report, config, coverage_check, dag_check, doxygen_check, format_check, hooks, project_init, proof_hygiene, proofs, sanitisers_check, ste100_check, sysml, test_matrix, toolchain, traceability, workbench_server";
         attribute code_standardsDeps : String = "clang_ast, code_standards_const, code_standards_misra, config, cpp_parser";
         attribute code_standards_constDeps : String = "";
         attribute code_standards_misraDeps : String = "clang_ast, code_standards_const, cpp_parser, misra_extra";

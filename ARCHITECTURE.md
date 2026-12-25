@@ -41,7 +41,8 @@ Any stage failure transitions immediately to `FAIL` and returns exit status `1`.
 | Testing Matrix | `vanguard/test_matrix.py`, `vanguard/test_matrix_drivers.py`, `vanguard/test_matrix_audit.py`, `vanguard/test_matrix_runtime.py` | Eleven-discipline taxonomy, domain profiles, waivers, isolated `wait4` resource budgets, 10 stdlib drivers, report provenance, and executed-test closure. |
 | Quality Gates | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/ste100_check.py`, `vanguard/ste100_prose.py`, `vanguard/ste100_uk_si.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py`, `vanguard/dag_check.py`, `vanguard/commit_report.py`, `vanguard/commit_report_validate.py`, `vanguard/commit_report_scaffold.py`, `vanguard/code_standards.py`, `vanguard/code_standards_misra.py`, `vanguard/code_standards_const.py`, `vanguard/cpp_parser.py`, `vanguard/clang_ast.py`, `vanguard/misra_extra.py`, `vanguard/libclang_abi.py`, `vanguard/libclang_ast.py`, `vanguard/libclang_rules.py` | WebKit formatting, Doxygen AST coverage, `ASD-STE100`, British English, SI units, `gcov`, `ASan`/`UBSan`/`libFuzzer`, module `DAG` isolation, commit reports, Clean Code, native `libclang` AST analysis, and MISRA C++:2023. |
 | Consumer Assets | `sysml/vanguard_normative.sysml`, `cmake/VanguardGates.cmake`, `data/acronym-allowlist.json`, `templates/`, `rules/VERIFICATION_RULES.md`, `rules/CODING_STANDARDS.md`, `.agents/skills/`, `vanguard/project_init.py`, `vanguard/project_init_templates.py` | Shared metadata definitions, CTest registration, base allowlist, formatter/tidy/doc/hook/report templates, baseline rules, requirements-capture skills, and project bootstrapper. |
-| Self-Verification | `models/sysml/`, `verification/TCB.md`, `verification/toolchain.lock`, `verification/smt/`, `verification/tla/`, `scripts/provision_tools.py`, `tests/`, `docs/plans/`, `docs/reports/commits/` | Level 1 self-hosting models, TCB boundary, pinned tool lock, 12 `Z3` proofs, `TLA+` spec, provisioner, compiled C++23 and Python tests, plans, and commit reports. |
+| Offline Workbench | `vanguard/workbench_model.py`, `vanguard/workbench_trace.py`, `vanguard/workbench_editor.py`, `vanguard/workbench_validate.py`, `vanguard/workbench_api.py`, `vanguard/workbench_server.py`, `vanguard/workbench_assets/` | Offline `SysML` v2 graph indexing, read-only source `@satisfies` inspection, atomic edits, live overlay validation, loopback `HTTP` server, and zero-build web interface. |
+| Self-Verification | `models/sysml/`, `verification/TCB.md`, `verification/toolchain.lock`, `verification/smt/`, `verification/tla/`, `scripts/provision_tools.py`, `tests/`, `docs/plans/`, `docs/reports/commits/` | Level 1 self-hosting models, TCB boundary, pinned tool lock, 13 `Z3` proofs, `TLA+` spec, provisioner, compiled C++23 and Python tests, plans, and commit reports. |
 
 ## Strict Zero-Orphan-Code Traceability
 
@@ -76,7 +77,7 @@ Review each abstraction against the source code and runtime tests.
 
 ## Formal Proofs and TCB Boundary
 
-Twelve `Z3` `SMT` scripts verify core gate invariants with both soundness (`unsat`) and non-vacuity (`sat` valid model and `sat` mutant) checks:
+Thirteen `Z3` `SMT` scripts verify core gate invariants with both soundness (`unsat`) and non-vacuity (`sat` valid model and `sat` mutant) checks:
 
 - `toolchain_pin_soundness.py`: Rejects missing, tampered, or wrong-version tools.
 - `traceability_orphan_soundness.py`: Enforces file coverage, trace bijection, executed-proof closure, and symbol component binding.
@@ -90,5 +91,6 @@ Twelve `Z3` `SMT` scripts verify core gate invariants with both soundness (`unsa
 - `code_standards_soundness.py`: Rejects unexempted MISRA C++:2023 violations, unregistered C++23 exemptions, unjustified rationales, and unsuppressed Clean Code breaches.
 - `manifest_schema_soundness.py`: Rejects unknown manifest tables, non-table sections, unrecognised keys outside `[custom]`, alias conflicts, and value-type mismatches.
 - `project_init_soundness.py`: Enforces valid bootstrap profiles, schema-valid manifests, `TCB` coverage, leaf fan-out caps, 11-discipline taxonomy closure, and overwrite guards.
+- `workbench_safety_soundness.py`: Rejects unsafe `.sysml` writes, symlink escapes, stale `SHA256` digests, read-only mutations, invalid tokens, and bodies over 4 megabytes (MB).
 
 `verification/tla/VanguardGatePipeline.tla` proves `TypeOK`, `SoundPassInvariant`, `FailClosedInvariant`, and `Termination` across all twelve pipeline stages. See [verification/TCB.md](verification/TCB.md) for the exact Trusted Computing Base (`TCB`) boundary and Level 1 soundness limits.

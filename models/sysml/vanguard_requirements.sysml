@@ -321,6 +321,17 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-006-08'> WorkbenchCliDispatch :> FailClosedCliAndConfig {
+        doc /* The CLI shall dispatch an opt-in workbench subcommand with host, port, browser, and read-only options while preserving existing subcommands. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Workbench CLI Dispatch";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-007'> ModuleDagAndIsolation {
         doc /* Vanguard shall enforce allowed module include or Python import edges and reusable library header isolation. */
         @NormativeRef {

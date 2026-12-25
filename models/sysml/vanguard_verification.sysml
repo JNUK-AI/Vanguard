@@ -518,6 +518,24 @@ package VanguardVerification {
         }
     }
 
+    verification def VerifyWorkbenchCliDispatch {
+        doc /* Traces opt-in workbench CLI subcommand parsing and fail-closed server dispatch to unit, smoke, system, and usability tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-006-08";
+            parentRequirementId = "REQ-VG-006";
+            subsystem = "Core";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/cli.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_integration.py";
+            testCategories = "unit, smoke, integration, system, coverage, usability, accessibility";
+            testTargets = "unit_core, smoke_cli, integration_pipeline, system_e2e, coverage_python, usability_cli, accessibility_cli";
+        }
+    }
+
     verification def VerifyModuleDagAndIsolation {
         doc /* Traces module include DAG and library isolation checks to SMT and unit tests. */
         @VerificationTrace {

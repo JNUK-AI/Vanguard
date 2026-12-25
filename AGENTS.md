@@ -21,7 +21,7 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-003` | `REQ-VG-003-01`..`REQ-VG-003-05` | `vanguard/traceability.py`, `vanguard/traceability_audit.py`, `vanguard/traceability_granularity.py` | `verified` |
 | `REQ-VG-004` | standalone leaf | `vanguard/abi.py` | `verified` |
 | `REQ-VG-005` | `REQ-VG-005-01`..`REQ-VG-005-06` | `vanguard/proofs.py`, `vanguard/proof_hygiene.py`, `verification/check_obligation.py` | `verified` |
-| `REQ-VG-006` | `REQ-VG-006-01`..`REQ-VG-006-07` | `vanguard/cli.py`, `vanguard.py`, `vanguard/config.py`, `vanguard/config_schema.py` | `verified` |
+| `REQ-VG-006` | `REQ-VG-006-01`..`REQ-VG-006-08` | `vanguard/cli.py`, `vanguard.py`, `vanguard/config.py`, `vanguard/config_schema.py` | `verified` / `runtime` |
 | `REQ-VG-007` | standalone leaf | `vanguard/dag_check.py` | `verified` |
 | `REQ-VG-008` | `REQ-VG-008-01`..`REQ-VG-008-05` | `vanguard/ste100_check.py`, `vanguard/ste100_prose.py`, `vanguard/ste100_uk_si.py` | `audited_tcb` |
 | `REQ-VG-009` | `REQ-VG-009-01`..`REQ-VG-009-05` | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py` | `audited_tcb` |
@@ -30,6 +30,7 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-012` | `REQ-VG-012-01`..`REQ-VG-012-05` | `vanguard/commit_report.py`, `vanguard/commit_report_validate.py`, `vanguard/commit_report_scaffold.py` | `verified` |
 | `REQ-VG-013` | `REQ-VG-013-01`..`REQ-VG-013-24` | `vanguard/code_standards.py`, `vanguard/code_standards_misra.py`, `vanguard/code_standards_const.py`, `vanguard/cpp_parser.py`, `vanguard/clang_ast.py`, `vanguard/misra_extra.py`, `vanguard/libclang_abi.py`, `vanguard/libclang_ast.py`, `vanguard/libclang_rules.py` | `verified` |
 | `REQ-VG-014` | `REQ-VG-014-01`..`REQ-VG-014-03` | `vanguard/project_init.py`, `vanguard/project_init_templates.py` | `verified` |
+| `REQ-VG-015` | `REQ-VG-015-01`..`REQ-VG-015-18` | `vanguard/workbench_*.py`, `vanguard/workbench_assets/*` | `verified` / `runtime` |
 
 ## Mandatory Verification Commands
 

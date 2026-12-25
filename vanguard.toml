@@ -124,7 +124,7 @@ require_explicit_waivers = true
 id = "unit_core"
 category = "unit"
 driver = "python_unittest"
-targets = ["tests.test_vanguard", "tests.test_config_schema", "tests.test_commit_report", "tests.test_code_standards", "tests.test_code_standards_misra", "tests.test_code_standards_libclang", "tests.test_cpp_performance", "tests.test_workbench_model", "tests.test_workbench_editor", "tests.test_workbench_server", "tests.test_workbench_ui"]
+targets = ["tests.test_vanguard", "tests.test_config_schema", "tests.test_commit_report", "tests.test_code_standards", "tests.test_code_standards_misra", "tests.test_code_standards_libclang", "tests.test_cpp_performance", "tests.test_workbench_model", "tests.test_workbench_editor", "tests.test_workbench_server", "tests.test_workbench_ui", "tests.test_workbench_integration"]
 min_tests = 28
 
 [[testing.gates]]
@@ -138,14 +138,14 @@ stdout_regex = "test-matrix"
 id = "integration_pipeline"
 category = "integration"
 driver = "python_unittest"
-targets = ["tests.test_integration_gates", "tests.test_integration_granularity", "tests.test_cpp_consumer", "tests.test_workbench_editor", "tests.test_workbench_server", "tests.test_workbench_ui"]
+targets = ["tests.test_integration_gates", "tests.test_integration_granularity", "tests.test_cpp_consumer", "tests.test_workbench_editor", "tests.test_workbench_server", "tests.test_workbench_ui", "tests.test_workbench_integration"]
 min_tests = 15
 
 [[testing.gates]]
 id = "system_e2e"
 category = "system"
 driver = "python_unittest"
-targets = ["tests.test_system_workflow", "tests.test_workbench_server"]
+targets = ["tests.test_system_workflow", "tests.test_workbench_server", "tests.test_workbench_integration"]
 min_tests = 2
 
 [[testing.gates]]
@@ -170,6 +170,7 @@ targets = [
     "tests.test_workbench_editor",
     "tests.test_workbench_server",
     "tests.test_workbench_ui",
+    "tests.test_workbench_integration",
 ]
 scope_dirs = ["vanguard"]
 min_line_pct = 80.0
@@ -214,7 +215,7 @@ category = "usability"
 driver = "cli_ux_a11y"
 mode = "usability"
 entrypoint = "vanguard.py"
-subcommands = ["sysml-verify", "test-matrix", "ste100", "sanitisers", "commit-report", "code-standards", "init-project", "hook-run"]
+subcommands = ["sysml-verify", "test-matrix", "ste100", "sanitisers", "commit-report", "code-standards", "init-project", "hook-run", "workbench"]
 # Explicit exemption for the backward-compatible CLI alias retained for downstream callers.
 british_english_allowlist = ["sanitizers"]  # uk-compat
 

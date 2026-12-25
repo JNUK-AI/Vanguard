@@ -15,7 +15,11 @@ from vanguard.config_schema import ManifestSchemaError, validate_manifest_schema
 from vanguard.ste100_check import check_british_english, check_metric_si_units
 from vanguard.sysml import extract_block, has_direct_doc, mask_sysml_comments, strip_sysml_comments
 from vanguard.traceability import parse_attrs, trace_gtest
+from vanguard.workbench_editor import resolve_writable_sysml_path
+from vanguard.workbench_model import _check_brace_balance, _line_starts, _parse_declarations, _parse_relations
+from vanguard.workbench_server import _resolve_static_asset, read_bounded_body, validate_host_header, validate_origin_header
 
+import io
 import pathlib
 
 _ALPHABET = (
@@ -84,6 +88,23 @@ def _fuzz_manifest_schema(rng: random.Random, sample: str) -> None:
         _ = 0  # Malformed fuzz manifests are expected to raise ManifestSchemaError.
 
 
+def _fuzz_workbench_sample(sample: str, cfg: VanguardConfig) -> None:
+    """Fuzz workbench parser, write-containment, and HTTP boundary helpers."""
+    starts = _line_starts(sample)
+    masked = mask_sysml_comments(sample)
+    _check_brace_balance("fuzz.sysml", sample, masked, starts)
+    _parse_declarations("fuzz.sysml", sample, masked, starts)
+    _parse_relations("fuzz.sysml", masked, starts)
+    try:
+        resolve_writable_sysml_path(cfg, sample)
+    except ValueError:
+        _ = 0  # Unsafe fuzz paths are expected to raise ValueError.
+    validate_host_header(sample, "127.0.0.1", 8765)
+    validate_origin_header(sample, 8765)
+    read_bounded_body(io.BytesIO(sample.encode("utf-8", errors="ignore")), sample[:8])
+    _resolve_static_asset(sample)
+
+
 def run_fuzz_suite(*, iterations: int = 400, seed: int = 1337) -> dict[str, int]:
     """Run bounded property and mutation fuzzing over Vanguard parsers and style checks."""
     rng = random.Random(seed)
@@ -113,6 +134,7 @@ def run_fuzz_suite(*, iterations: int = 400, seed: int = 1337) -> dict[str, int]
             masked_cpp, _ = _strip_cpp_comments_and_strings(sample)
             _extract_cpp_functions(masked_cpp)
             parse_cpp23_exemption(sample)
+            _fuzz_workbench_sample(sample, fuzz_cfg)
             try:
                 trace_gtest(sample, "Walking.\n  Moves\n")
             except ValueError:

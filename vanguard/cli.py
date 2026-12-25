@@ -33,6 +33,7 @@ from .traceability import (
     trace_gtest,
     write_traceability_markdown,
 )
+from .workbench_server import serve_workbench
 
 
 def _run_post_trace_hooks(
@@ -348,12 +349,51 @@ def _register_hook_parsers(sub: argparse._SubParsersAction[argparse.ArgumentPars
     p_run.add_argument("--commit-msg-file", type=pathlib.Path, default=None)
 
 
+def _cmd_workbench(args: argparse.Namespace) -> int:
+    """Launch the offline SysML v2 workbench server fail closed.
+
+    @satisfies REQ-VG-006-08
+    """
+    try:
+        config = load_config(args.source_root, args.config)
+        build_dir = args.build_dir.resolve() if args.build_dir else None
+        return serve_workbench(
+            config,
+            host=str(args.host),
+            port=int(args.port),
+            options={
+                "build_dir": build_dir,
+                "read_only": bool(args.read_only),
+                "no_browser": bool(args.no_browser),
+            },
+        )
+    except (RuntimeError, ValueError, OSError) as exc:
+        print(f"workbench FAILED: {exc}", file=sys.stderr)
+        return 1
+
+
+def _register_workbench_subparser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Register the opt-in workbench subcommand parser and its options.
+
+    @satisfies REQ-VG-006-08
+    """
+    p_wb = sub.add_parser("workbench", help="Launch the offline SysML v2 model, requirements, and traceability web workbench")
+    p_wb.add_argument("source_root", type=pathlib.Path)
+    p_wb.add_argument("--config", type=pathlib.Path, default=None)
+    p_wb.add_argument("--build-dir", type=pathlib.Path, default=None, help="Optional build directory for Doxygen XML source bindings")
+    p_wb.add_argument("--host", default="127.0.0.1", help="Loopback interface address to bind")
+    p_wb.add_argument("--port", type=int, default=8765, help="TCP port to bind (0 selects an ephemeral port)")
+    p_wb.add_argument("--no-browser", action="store_true", help="Start server without opening a browser tab")
+    p_wb.add_argument("--read-only", action="store_true", help="Disable all model write routes with HTTP 403")
+
+
 def _register_report_and_init_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     """Register commit-report, code-standards, and init-project subcommand parsers.
 
     @satisfies REQ-VG-006-01
     """
     _register_hook_parsers(sub)
+    _register_workbench_subparser(sub)
 
     p_report = sub.add_parser("commit-report", help="Classify commits and validate scientific engineering reports")
     p_report.add_argument("source_root", type=pathlib.Path)
@@ -454,6 +494,7 @@ def main(argv: list[str] | None = None) -> int:
         "commit-report": _cmd_commit_report,
         "code-standards": _cmd_code_standards,
         "init-project": _cmd_init_project,
+        "workbench": _cmd_workbench,
     }
     direct = direct_handlers.get(args.command)
     if direct is not None:

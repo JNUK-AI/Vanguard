@@ -96,6 +96,7 @@ Invoke subcommands directly through `python3 tools/vanguard/vanguard.py`:
 - `init-project <target_dir>`: Bootstrap new C++23 and Python repositories with uniform Vanguard standards, models, configs, and Git hooks.
 - `hook-run <hook_name> [source_root] [build_dir]`: Execute manifest-configured quality gates for `pre-commit`, `commit-msg`, or `pre-push` Git hooks.
 - `install-hooks <source_root>`: Install the Git `pre-commit`, `commit-msg`, and `pre-push` hook templates.
+- `workbench <source_root> [--host H] [--port P] [--no-browser] [--read-only]`: Launch the offline local browser `GUI` workbench for inspecting, editing, and tracing `SysML` v2 models.
 
 ## Resource Limits and Memory Safety
 
