@@ -79,6 +79,17 @@ package VanguardArchitecture {
         port reportOut : VerificationReportPort;
     }
 
+    part def WorkbenchHttpServer {
+        doc /* Serves offline static assets and local loopback JSON HTTP endpoints with session token, host, security header, and 4 MB body guards. */
+        port reportIn : VerificationReportPort;
+        port reportOut : VerificationReportPort;
+    }
+
+    part def WorkbenchFrontendUi {
+        doc /* Renders offline browser views for architecture, dependency, requirement, traceability, source inspection, and SysML v2 editing. */
+        port reportOut : VerificationReportPort;
+    }
+
     part def CliDispatcher {
         doc /* Validates vanguard.toml against the manifest schema and dispatches fail-closed verification subcommands. */
         port reportIn : VerificationReportPort;
@@ -128,8 +139,10 @@ package VanguardArchitecture {
         attribute traceabilityDeps : String = "config, sysml, test_matrix, traceability_audit, traceability_granularity";
         attribute traceability_auditDeps : String = "config, sysml, traceability_granularity";
         attribute traceability_granularityDeps : String = "config, ste100_check, sysml";
+        attribute workbench_apiDeps : String = "config, workbench_editor, workbench_model, workbench_trace, workbench_validate";
         attribute workbench_editorDeps : String = "config, sysml, workbench_model";
         attribute workbench_modelDeps : String = "config, dag_check, sysml, traceability_granularity";
+        attribute workbench_serverDeps : String = "config, workbench_api, workbench_model";
         attribute workbench_traceDeps : String = "config, sysml, traceability, traceability_audit, traceability_granularity, workbench_model";
         attribute workbench_validateDeps : String = "config, dag_check, ste100_check, sysml, toolchain, traceability, traceability_granularity, workbench_editor, workbench_model, workbench_trace";
     }
@@ -150,6 +163,8 @@ package VanguardArchitecture {
         part hookManager : HookManager;
         part workbenchModelEngine : WorkbenchModelEngine;
         part workbenchEditorEngine : WorkbenchEditorEngine;
+        part workbenchHttpServer : WorkbenchHttpServer;
+        part workbenchFrontendUi : WorkbenchFrontendUi;
         part cliDispatcher : CliDispatcher;
         action pipeline : RunSysmlVerifyPipeline;
     }

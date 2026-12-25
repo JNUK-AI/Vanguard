@@ -1079,4 +1079,114 @@ package VanguardRequirements {
             uri = "rules/VERIFICATION_RULES.md";
         }
     }
+
+    requirement def <'REQ-VG-015-09'> WorkbenchReadOnlyApi :> OfflineSysmlWorkbench {
+        doc /* The workbench API shall serve read-only JSON endpoints for workspace snapshots, model queries, source file inspection, and traceability exports. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench Read-Only API";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-015-10'> WorkbenchMutatingApi :> OfflineSysmlWorkbench {
+        doc /* The workbench API shall serve mutating JSON endpoints for edit previews, live validation, atomic model saves, and session undo history. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench Mutating API";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-015-11'> WorkbenchHttpServerLifecycle :> OfflineSysmlWorkbench {
+        doc /* The workbench HTTP server shall bind loopback addresses by default, serve offline static assets, and stop cleanly on interrupt signals. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench HTTP Server Lifecycle";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-015-12'> WorkbenchHttpSecurityBoundary :> OfflineSysmlWorkbench {
+        doc /* The workbench HTTP server shall enforce per-session request tokens, host validation, offline security headers, and a 4 MB body limit. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench HTTP Security";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-015-13'> WorkbenchHtmlShell :> OfflineSysmlWorkbench {
+        doc /* The workbench HTML shell shall render semantic landmarks, offline local script modules, keyboard skip controls, and zero external network references. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench HTML Shell";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-015-14'> WorkbenchStylesheetThemes :> OfflineSysmlWorkbench {
+        doc /* The workbench stylesheet shall provide high-contrast dark and light engineering themes, accessible focus rings, and responsive split-pane layouts using local fonts. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench Stylesheet Themes";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-015-15'> WorkbenchAppController :> OfflineSysmlWorkbench {
+        doc /* The workbench application controller shall coordinate workspace polling, global search, undo state, read-only indicators, and keyboard navigation across all views. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench App Controller";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-015-16'> WorkbenchSvgGraphRenderer :> OfflineSysmlWorkbench {
+        doc /* The workbench diagram renderer shall draw interactive SVG architecture, dependency, requirement hierarchy, and traceability graphs with pan, zoom, filtering, and export. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench SVG Diagrams";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-015-17'> WorkbenchTraceabilityMatrix :> OfflineSysmlWorkbench {
+        doc /* The workbench traceability view shall display searchable requirement matrices, verification coverage badges, orphan diagnostics, and a read-only source satisfies inspector. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench Traceability Matrix";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-015-18'> WorkbenchModelEditorUi :> OfflineSysmlWorkbench {
+        doc /* The workbench editor view shall edit SysML v2 definitions, requirements, and traces using structured forms or raw text with live diff previews. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench Editor UI";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
 }

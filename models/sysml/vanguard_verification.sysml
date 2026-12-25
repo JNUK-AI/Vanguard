@@ -1597,13 +1597,13 @@ package VanguardVerification {
             subsystem = "Workbench";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/workbench_model.py, vanguard/workbench_trace.py, vanguard/workbench_editor.py, vanguard/workbench_validate.py";
+            component = "vanguard/workbench_model.py, vanguard/workbench_trace.py, vanguard/workbench_editor.py, vanguard/workbench_validate.py, vanguard/workbench_api.py, vanguard/workbench_server.py, vanguard/workbench_assets";
             smtProof = "verification/smt/workbench_safety_soundness.py";
             bmcProof = "";
             tlaModel = "";
             runtimeTest = "tests/test_workbench_model.py";
-            testCategories = "unit, integration, coverage, performance, security, resilience";
-            testTargets = "unit_core, integration_pipeline, coverage_python, performance_budget, security_static, resilience_faults";
+            testCategories = "unit, integration, coverage, performance, security, resilience, usability, accessibility";
+            testTargets = "unit_core, integration_pipeline, coverage_python, performance_budget, security_static, resilience_faults, usability_cli, accessibility_cli";
         }
     }
 
@@ -1748,6 +1748,186 @@ package VanguardVerification {
             runtimeTest = "tests/test_workbench_editor.py";
             testCategories = "unit, integration, performance, resilience, coverage";
             testTargets = "unit_core, integration_pipeline, performance_budget, resilience_faults, coverage_python";
+        }
+    }
+
+    verification def VerifyWorkbenchReadOnlyApi {
+        doc /* Traces read-only JSON endpoints for snapshots, revisions, queries, source inspection, and exports to unit and integration tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-09";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_api.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_server.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyWorkbenchMutatingApi {
+        doc /* Traces mutating JSON endpoints for previews, validation, atomic saves, and undo history to unit, integration, and resilience tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-10";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_api.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_server.py";
+            testCategories = "unit, integration, resilience, coverage";
+            testTargets = "unit_core, integration_pipeline, resilience_faults, coverage_python";
+        }
+    }
+
+    verification def VerifyWorkbenchHttpServerLifecycle {
+        doc /* Traces loopback server binding, offline static asset serving, and clean interrupt shutdown to integration and system tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-11";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_server.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_server.py";
+            testCategories = "unit, integration, system, resilience, coverage";
+            testTargets = "unit_core, integration_pipeline, system_e2e, resilience_faults, coverage_python";
+        }
+    }
+
+    verification def VerifyWorkbenchHttpSecurityBoundary {
+        doc /* Traces session tokens, host and origin checks, offline security headers, and the 4 MB body limit to SMT and security tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-12";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_server.py";
+            smtProof = "verification/smt/workbench_safety_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_server.py";
+            testCategories = "unit, security, coverage";
+            testTargets = "unit_core, security_static, coverage_python";
+        }
+    }
+
+    verification def VerifyWorkbenchHtmlShell {
+        doc /* Traces offline semantic landmarks, local script tags, skip controls, and zero external references to UI security and accessibility tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-13";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_assets/index.html";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_ui.py";
+            testCategories = "unit, security, usability, accessibility";
+            testTargets = "unit_core, security_static, usability_cli, accessibility_cli";
+        }
+    }
+
+    verification def VerifyWorkbenchStylesheetThemes {
+        doc /* Traces high-contrast dark and light themes, focus rings, and local font stacks to UI usability and accessibility tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-14";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_assets/styles.css";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_ui.py";
+            testCategories = "unit, usability, accessibility";
+            testTargets = "unit_core, usability_cli, accessibility_cli";
+        }
+    }
+
+    verification def VerifyWorkbenchAppController {
+        doc /* Traces revision polling, global search, undo controls, read-only indicators, and keyboard shortcuts to UI and integration tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-15";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_assets/app.js";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_ui.py";
+            testCategories = "unit, integration, usability, accessibility";
+            testTargets = "unit_core, integration_pipeline, usability_cli, accessibility_cli";
+        }
+    }
+
+    verification def VerifyWorkbenchSvgGraphRenderer {
+        doc /* Traces interactive SVG diagrams, pan, zoom, filtering, local layout storage, and SVG export to UI and performance tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-16";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_assets/graph.js";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_ui.py";
+            testCategories = "unit, usability, accessibility, performance";
+            testTargets = "unit_core, usability_cli, accessibility_cli, performance_budget";
+        }
+    }
+
+    verification def VerifyWorkbenchTraceabilityMatrix {
+        doc /* Traces requirement matrix search, verification badges, orphan lists, and the read-only source inspector to UI tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-17";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_assets/matrix.js";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_ui.py";
+            testCategories = "unit, usability, accessibility";
+            testTargets = "unit_core, usability_cli, accessibility_cli";
+        }
+    }
+
+    verification def VerifyWorkbenchModelEditorUi {
+        doc /* Traces structured and raw SysML v2 editing, unified diff previews, validation badges, and draft saves to UI and integration tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-18";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_assets/editor.js";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_ui.py";
+            testCategories = "unit, integration, usability";
+            testTargets = "unit_core, integration_pipeline, usability_cli";
         }
     }
 }

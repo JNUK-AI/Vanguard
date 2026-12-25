@@ -416,6 +416,9 @@ _SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "single_host": "bool",
         "contracts": "list_str",
     },
+    "workbench": {
+        "allow_remote_bind": "bool",
+    },
 }
 
 _NESTED_SCHEMAS: dict[str, dict[str, str]] = {

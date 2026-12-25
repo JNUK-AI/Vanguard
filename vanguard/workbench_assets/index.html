@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="vanguard-token" content="__VANGUARD_TOKEN__">
+  <title>Vanguard SysML v2 Workbench</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">V</span>
+      <div>
+        <h1 class="brand-title">Vanguard Workbench</h1>
+        <p id="project-meta" class="brand-sub">Loading workspace...</p>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <label class="sr-only" for="global-search">Search requirements, elements, or files</label>
+      <input id="global-search" type="search" placeholder="Search model (press /)" autocomplete="off">
+      <button id="btn-undo" type="button" class="btn" title="Undo last edit (Ctrl+Z)" disabled>Undo (0)</button>
+      <button id="btn-redo" type="button" class="btn" title="Redo edit" disabled>Redo (0)</button>
+      <select id="export-select" class="btn" aria-label="Export traceability report">
+        <option value="">Export...</option>
+        <option value="json">Export JSON</option>
+        <option value="csv">Export CSV</option>
+        <option value="md">Export Markdown</option>
+      </select>
+      <button id="btn-refresh" type="button" class="btn" title="Refresh workspace snapshot">Refresh</button>
+      <button id="btn-theme" type="button" class="btn" title="Toggle dark or light theme">Light Theme</button>
+    </div>
+  </header>
+
+  <div id="readonly-banner" class="banner banner-info" role="note" hidden>
+    <strong>READ-ONLY AUDIT MODE:</strong> Editing and save routes are disabled (`HTTP 403`). Source files stay strictly read-only.
+  </div>
+
+  <div id="revision-banner" class="banner banner-warn" role="alert" hidden>
+    <span>External changes detected in workspace files. Reload to synchronise without overwriting local drafts.</span>
+    <button id="btn-reload-external" type="button" class="btn btn-primary">Reload Snapshot</button>
+  </div>
+
+  <nav class="tabbar" role="tablist" aria-label="Workbench Views">
+    <button id="tab-overview" class="tab active" role="tab" aria-selected="true" aria-controls="view-overview" data-view="overview" type="button">Overview</button>
+    <button id="tab-graph" class="tab" role="tab" aria-selected="false" aria-controls="view-graph" data-view="graph" type="button">Diagrams</button>
+    <button id="tab-matrix" class="tab" role="tab" aria-selected="false" aria-controls="view-matrix" data-view="matrix" type="button">Traceability Matrix</button>
+    <button id="tab-editor" class="tab" role="tab" aria-selected="false" aria-controls="view-editor" data-view="editor" type="button">SysML Editor</button>
+  </nav>
+
+  <div class="workspace-shell">
+    <main id="main-content" class="main-pane" tabindex="-1">
+      <section id="view-overview" class="view active" role="tabpanel" aria-labelledby="tab-overview">
+        <div id="kpi-grid" class="kpi-grid"></div>
+        <div class="split-two">
+          <div class="card">
+            <h2>Verification Status Breakdown</h2>
+            <div id="status-bars" class="status-bars"></div>
+          </div>
+          <div class="card">
+            <h2>SysML v2 File Catalogue</h2>
+            <div id="file-catalogue" class="list-stack"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Workspace Diagnostics</h2>
+          <div id="overview-diagnostics" class="diag-list"></div>
+        </div>
+      </section>
+
+      <section id="view-graph" class="view" role="tabpanel" aria-labelledby="tab-graph" hidden>
+        <div class="toolbar">
+          <div class="toolbar-group" role="group" aria-label="Diagram mode">
+            <button type="button" class="btn btn-sm active" data-graph-mode="architecture">Architecture</button>
+            <button type="button" class="btn btn-sm" data-graph-mode="dag">Module DAG</button>
+            <button type="button" class="btn btn-sm" data-graph-mode="requirements">Requirements Tree</button>
+            <button type="button" class="btn btn-sm" data-graph-mode="traceability">Traceability</button>
+          </div>
+          <div class="toolbar-group">
+            <label class="sr-only" for="graph-filter">Filter graph nodes</label>
+            <input id="graph-filter" type="search" placeholder="Filter nodes...">
+            <button id="btn-zoom-in" type="button" class="btn btn-sm" aria-label="Zoom in">+</button>
+            <button id="btn-zoom-out" type="button" class="btn btn-sm" aria-label="Zoom out">-</button>
+            <button id="btn-fit-graph" type="button" class="btn btn-sm">Fit</button>
+            <button id="btn-reset-layout" type="button" class="btn btn-sm">Reset Layout</button>
+            <button id="btn-export-svg" type="button" class="btn btn-sm">Export SVG</button>
+          </div>
+        </div>
+        <div class="graph-stage" id="graph-stage">
+          <svg id="graph-svg" role="img" aria-label="Interactive SysML v2 engineering diagram"></svg>
+        </div>
+        <p class="hint">Drag nodes to organise layout (saved in browser localStorage only). Click or press Enter on any node to inspect details.</p>
+      </section>
+
+      <section id="view-matrix" class="view" role="tabpanel" aria-labelledby="tab-matrix" hidden>
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <label class="sr-only" for="matrix-status-filter">Filter by verification status</label>
+            <select id="matrix-status-filter" class="btn btn-sm">
+              <option value="">All Statuses</option>
+              <option value="verified">verified</option>
+              <option value="runtime">runtime</option>
+              <option value="audited_tcb">audited_tcb</option>
+              <option value="planned">planned</option>
+              <option value="untraced">untraced</option>
+            </select>
+            <label class="sr-only" for="matrix-subsys-filter">Filter by subsystem</label>
+            <select id="matrix-subsys-filter" class="btn btn-sm">
+              <option value="">All Subsystems</option>
+            </select>
+          </div>
+          <span id="matrix-count" class="muted-label">0 requirements</span>
+        </div>
+        <div class="split-matrix">
+          <div class="card table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">Parent</th>
+                  <th scope="col">Statement</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Granularity</th>
+                  <th scope="col">Component / Read-Only Source</th>
+                </tr>
+              </thead>
+              <tbody id="matrix-tbody"></tbody>
+            </table>
+          </div>
+          <div class="card">
+            <h2>Orphans, TCB &amp; Dangling Citations</h2>
+            <div id="trace-gaps" class="diag-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-editor" class="view" role="tabpanel" aria-labelledby="tab-editor" hidden>
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <label class="sr-only" for="editor-file-select">Select SysML file</label>
+            <select id="editor-file-select" class="btn btn-sm"></select>
+            <button id="btn-mode-structured" type="button" class="btn btn-sm active">Structured Form</button>
+            <button id="btn-mode-raw" type="button" class="btn btn-sm">Raw .sysml</button>
+          </div>
+          <div class="toolbar-group">
+            <button id="btn-preview-edit" type="button" class="btn btn-sm">Preview &amp; Validate</button>
+            <button id="btn-save-strict" type="button" class="btn btn-sm btn-primary">Save</button>
+            <button id="btn-save-draft" type="button" class="btn btn-sm btn-warn" hidden>Save Draft (Bypass Soft Gates)</button>
+          </div>
+        </div>
+        <div class="split-two">
+          <div class="card">
+            <div id="editor-structured-pane"></div>
+            <div id="editor-raw-pane" hidden>
+              <label for="raw-sysml-textarea" class="field-label">Raw SysML v2 Content (Read/Write inside sysml.roots)</label>
+              <textarea id="raw-sysml-textarea" class="code-editor" spellcheck="false"></textarea>
+              <p id="raw-sha-info" class="hint"></p>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Live Validation, Impact &amp; Unified Diff</h2>
+            <div id="editor-gate-badges" class="badge-row"></div>
+            <div id="editor-impact-summary" class="list-stack"></div>
+            <pre id="editor-diff-view" class="diff-view">Select an edit and choose Preview &amp; Validate (Ctrl+S).</pre>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <aside id="inspector-drawer" class="inspector-drawer" aria-label="Element Inspector" hidden>
+      <div class="inspector-header">
+        <h2 id="inspector-title">Inspector</h2>
+        <button id="btn-close-inspector" type="button" class="btn btn-sm" aria-label="Close inspector">Close</button>
+      </div>
+      <div id="inspector-body" class="inspector-body"></div>
+    </aside>
+  </div>
+
+  <div id="status-toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
