@@ -1589,4 +1589,165 @@ package VanguardVerification {
             testTargets = "unit_core, integration_pipeline, system_e2e, coverage_python";
         }
     }
+
+    verification def VerifyOfflineSysmlWorkbench {
+        doc /* Parent trace for the offline SysML v2 model, requirements, and traceability workbench. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_model.py, vanguard/workbench_trace.py, vanguard/workbench_editor.py, vanguard/workbench_validate.py";
+            smtProof = "verification/smt/workbench_safety_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_model.py";
+            testCategories = "unit, integration, coverage, performance, security, resilience";
+            testTargets = "unit_core, integration_pipeline, coverage_python, performance_budget, security_static, resilience_faults";
+        }
+    }
+
+    verification def VerifyWorkbenchSysmlParsing {
+        doc /* Traces SysML v2 declaration, usage, connection, and source-span parsing to unit and coverage tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-01";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_model.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_model.py";
+            testCategories = "unit, coverage";
+            testTargets = "unit_core, coverage_python";
+        }
+    }
+
+    verification def VerifyWorkbenchModelGraphExtraction {
+        doc /* Traces requirement hierarchy, normative reference, DAG attribute, and trace graph extraction to unit and integration tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-02";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_model.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_model.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyWorkbenchReadOnlySourceTrace {
+        doc /* Traces read-only Python, C/C++, and Doxygen satisfies scanning and TCB classification to unit, integration, and security tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-03";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_trace.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_model.py";
+            testCategories = "unit, integration, security, coverage";
+            testTargets = "unit_core, integration_pipeline, security_static, coverage_python";
+        }
+    }
+
+    verification def VerifyWorkbenchSnapshotCache {
+        doc /* Traces cached workspace snapshot building, granularity metrics, and malformed-model diagnostics to unit, performance, and resilience tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-04";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_trace.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_model.py";
+            testCategories = "unit, performance, resilience, coverage";
+            testTargets = "unit_core, performance_budget, resilience_faults, coverage_python";
+        }
+    }
+
+    verification def VerifyWorkbenchStructuredEditing {
+        doc /* Traces formatting-preserving structured SysML v2 edits and coordinated requirement-trace updates to unit and integration tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-05";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_editor.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_editor.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyWorkbenchSafeAtomicWrites {
+        doc /* Traces SysML root write containment, atomic replacement, rollback, and SHA256 concurrency checks to SMT and security tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-06";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_editor.py";
+            smtProof = "verification/smt/workbench_safety_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_editor.py";
+            testCategories = "unit, security, resilience, coverage";
+            testTargets = "unit_core, security_static, resilience_faults, coverage_python";
+        }
+    }
+
+    verification def VerifyWorkbenchDiffAndImpactPreview {
+        doc /* Traces dry-run unified diffs and downstream requirement and source impact summaries to unit and integration tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-07";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_validate.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_editor.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyWorkbenchCandidateValidation {
+        doc /* Traces overlay syntax, hygiene, granularity, DAG, and traceability validation checks to unit, integration, and performance tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-015-08";
+            parentRequirementId = "REQ-VG-015";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/workbench_validate.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_editor.py";
+            testCategories = "unit, integration, performance, resilience, coverage";
+            testTargets = "unit_core, integration_pipeline, performance_budget, resilience_faults, coverage_python";
+        }
+    }
 }

@@ -47,6 +47,8 @@ for rel_dir in scope_dirs:
         branches = []
 
         def walk_code(obj):
+            if getattr(obj, "co_name", "") == "__annotate__":
+                return
             for _, _, lineno in obj.co_lines():
                 if lineno is not None and lineno > 0:
                     exec_lines.add(lineno)

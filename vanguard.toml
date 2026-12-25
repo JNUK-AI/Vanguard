@@ -124,7 +124,7 @@ require_explicit_waivers = true
 id = "unit_core"
 category = "unit"
 driver = "python_unittest"
-targets = ["tests.test_vanguard", "tests.test_config_schema", "tests.test_commit_report", "tests.test_code_standards", "tests.test_code_standards_misra", "tests.test_code_standards_libclang", "tests.test_cpp_performance"]
+targets = ["tests.test_vanguard", "tests.test_config_schema", "tests.test_commit_report", "tests.test_code_standards", "tests.test_code_standards_misra", "tests.test_code_standards_libclang", "tests.test_cpp_performance", "tests.test_workbench_model", "tests.test_workbench_editor"]
 min_tests = 28
 
 [[testing.gates]]
@@ -138,7 +138,7 @@ stdout_regex = "test-matrix"
 id = "integration_pipeline"
 category = "integration"
 driver = "python_unittest"
-targets = ["tests.test_integration_gates", "tests.test_integration_granularity", "tests.test_cpp_consumer"]
+targets = ["tests.test_integration_gates", "tests.test_integration_granularity", "tests.test_cpp_consumer", "tests.test_workbench_editor"]
 min_tests = 15
 
 [[testing.gates]]
@@ -166,6 +166,8 @@ targets = [
     "tests.test_integration_granularity",
     "tests.test_cpp_consumer",
     "tests.test_system_workflow",
+    "tests.test_workbench_model",
+    "tests.test_workbench_editor",
 ]
 scope_dirs = ["vanguard"]
 min_line_pct = 80.0
@@ -201,7 +203,7 @@ allowed_dynamic_files = ["vanguard/hooks.py"]
 id = "resilience_faults"
 category = "resilience"
 driver = "python_unittest"
-targets = ["tests.test_self_verification", "tests.test_proof_hygiene"]
+targets = ["tests.test_self_verification", "tests.test_proof_hygiene", "tests.test_workbench_editor"]
 min_tests = 13
 
 [[testing.gates]]

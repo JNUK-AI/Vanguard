@@ -622,6 +622,33 @@ class CodeStandardsTests(unittest.TestCase):
             (root / "vanguard.toml").write_text('[ste100]\nmarkdown_files = ["SKILL.md"]\n', encoding="utf-8")
             self.assertEqual(run_ste100_check(load_config(root)), 0)
 
+    def test_python_coverage_excludes_pep649_annotate_thunks(self) -> None:
+        from vanguard.test_matrix_drivers import _PY_COV_HELPER
+        from vanguard.test_matrix_runtime import _COLLECTOR_SENTINEL, _parse_collector_json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "pkg").mkdir()
+            (root / "pkg" / "__init__.py").write_text("", encoding="utf-8")
+            (root / "pkg" / "typed_mod.py").write_text(
+                "def add_one(value: int) -> int:\n    return value + 1\n",
+                encoding="utf-8",
+            )
+            (root / "test_typed.py").write_text(
+                "import unittest\nfrom pkg.typed_mod import add_one\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_ok(self) -> None:\n"
+                "        self.assertEqual(add_one(2), 3)\n",
+                encoding="utf-8",
+            )
+            cmd = [sys.executable, "-c", _PY_COV_HELPER, str(root), json.dumps(["pkg"]), json.dumps(["test_typed"])]
+            proc = subprocess.run(cmd, cwd=root, text=True, capture_output=True, check=False)
+            self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+            summary = _parse_collector_json(proc.stdout, _COLLECTOR_SENTINEL, "pep649")
+            mod_cov = summary["per_file"]["pkg/typed_mod.py"]
+            self.assertEqual(mod_cov["lines_covered"], mod_cov["lines_total"])
+            self.assertEqual(mod_cov["line_pct"], 100.0)
+
 
 if __name__ == "__main__":
     unittest.main()

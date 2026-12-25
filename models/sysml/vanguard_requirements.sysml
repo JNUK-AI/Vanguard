@@ -980,4 +980,103 @@ package VanguardRequirements {
             uri = "rules/CODING_STANDARDS.md";
         }
     }
+
+    requirement def <'REQ-VG-015'> OfflineSysmlWorkbench {
+        doc /* Vanguard shall provide an offline browser GUI workbench for inspecting, editing, and tracing SysML v2 project models. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Offline Workbench";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-015-01'> WorkbenchSysmlParsing :> OfflineSysmlWorkbench {
+        doc /* The workbench model engine shall parse SysML v2 packages, definitions, usages, connections, and source spans across configured model roots. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench SysML Parsing";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-015-02'> WorkbenchModelGraphExtraction :> OfflineSysmlWorkbench {
+        doc /* The workbench model engine shall extract requirement hierarchies, normative references, architecture dependency attributes, and verification traces into a deterministic graph. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench Model Graph";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-015-03'> WorkbenchReadOnlySourceTrace :> OfflineSysmlWorkbench {
+        doc /* The workbench traceability engine shall scan project source files read-only to map satisfies annotations, symbol locations, orphans, and dangling references. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench Source Traceability";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-015-04'> WorkbenchSnapshotCache :> OfflineSysmlWorkbench {
+        doc /* The workbench traceability engine shall build and cache a workspace snapshot with verification status, granularity metrics, and diagnostics within 2000 ms. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench Snapshot Cache";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-015-05'> WorkbenchStructuredEditing :> OfflineSysmlWorkbench {
+        doc /* The workbench editor engine shall apply structured edits to SysML v2 requirements, architecture elements, dependency edges, and verification traces while preserving formatting. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench Structured Editing";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-015-06'> WorkbenchSafeAtomicWrites :> OfflineSysmlWorkbench {
+        doc /* The workbench editor engine shall restrict all file writes to configured SysML roots using atomic replacement and SHA256 optimistic concurrency checks. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench Safe Atomic Writes";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-015-07'> WorkbenchDiffAndImpactPreview :> OfflineSysmlWorkbench {
+        doc /* The workbench validation engine shall preview unified diffs and impact summaries on candidate SysML v2 edits before writing files to disk. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench Diff Preview";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-015-08'> WorkbenchCandidateValidation :> OfflineSysmlWorkbench {
+        doc /* The workbench validation engine shall check candidate SysML v2 edits against syntax, hygiene, granularity, dependency acyclicity, and traceability gates within 1500 ms. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Workbench Candidate Validation";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
 }

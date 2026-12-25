@@ -25,6 +25,12 @@ from vanguard.code_standards_const import (
     _track_static_method_line,
 )
 from vanguard.config import load_config
+from vanguard.misra_extra import (
+    _check_explicit_conversion_op,
+    _check_noexcept_lifetime,
+    _check_signed_bitwise_and_float_eq,
+    _check_uninitialised_local,
+)
 
 _EXTRA_AST_CPP = """\
 #include <cstddef>
@@ -294,6 +300,39 @@ class CodeStandardsMisraTests(unittest.TestCase):
         self.assertEqual([(h[0], h[1]) for h in _check_const_params(fn)], [(2, "MISRA-M23-020")])
         skip_fn = {"kind": "FunctionDecl", "isImplicit": True, "type": {"qualType": "void ()"}, "inner": []}
         self.assertEqual(_check_const_params(skip_fn), [])
+
+    def test_misra_extra_json_ast_helpers_direct(self) -> None:
+        raw_conv = "operator bool() const { return true; }"
+        conv_bad = {"kind": "CXXConversionDecl", "name": "operator bool", "range": {"begin": {"offset": 0}}, "loc": {"offset": 9}}
+        conv_ok = {**conv_bad, "explicit": True}
+        self.assertEqual([h[1] for h in _check_explicit_conversion_op(conv_bad, {"raw_text": raw_conv})], ["MISRA-M23-031"])
+        self.assertEqual(_check_explicit_conversion_op(conv_ok, {"raw_text": raw_conv}), [])
+        self.assertEqual(_check_explicit_conversion_op({"kind": "CXXConversionDecl", "isImplicit": True}, {}), [])
+
+        var_bad = {"kind": "VarDecl", "name": "x", "type": {"qualType": "int"}}
+        var_init = {**var_bad, "init": "c"}
+        var_static = {**var_bad, "storageClass": "static"}
+        self.assertEqual([h[1] for h in _check_uninitialised_local(var_bad, False)], ["MISRA-M23-032"])
+        self.assertEqual(_check_uninitialised_local(var_bad, True), [])
+        self.assertEqual(_check_uninitialised_local(var_init, False), [])
+        self.assertEqual(_check_uninitialised_local(var_static, False), [])
+
+        int_arg = {"type": {"qualType": "int"}}
+        dbl_arg = {"type": {"qualType": "double"}}
+        ctx_in = {"project_files": {"/p/a.cpp": True}, "source_root": pathlib.Path("/p")}
+        ext_node = {"kind": "BinaryOperator", "opcode": ",", "range": {"begin": {"spellingLoc": {"file": "/sys/hdr.h"}}}}
+        self.assertEqual([h[1] for h in _check_signed_bitwise_and_float_eq({"kind": "UnaryOperator", "opcode": "~", "inner": [int_arg]}, ctx_in)], ["MISRA-M23-033"])
+        self.assertEqual([h[1] for h in _check_signed_bitwise_and_float_eq({"kind": "BinaryOperator", "opcode": "&", "inner": [int_arg, int_arg]}, ctx_in)], ["MISRA-M23-033"])
+        self.assertEqual([h[1] for h in _check_signed_bitwise_and_float_eq({"kind": "BinaryOperator", "opcode": "==", "inner": [dbl_arg, dbl_arg]}, ctx_in)], ["MISRA-M23-029"])
+        self.assertEqual([h[1] for h in _check_signed_bitwise_and_float_eq({"kind": "BinaryOperator", "opcode": ","}, ctx_in)], ["MISRA-M23-035"])
+        self.assertEqual(_check_signed_bitwise_and_float_eq(ext_node, ctx_in), [])
+
+        dtor_bad = {"kind": "CXXDestructorDecl", "name": "~S", "type": {"qualType": "void () noexcept(false)"}}
+        move_bad = {"kind": "CXXConstructorDecl", "name": "S", "isMoveConstructor": True, "type": {"qualType": "void (S &&)"}}
+        dtor_def = {**dtor_bad, "explicitlyDefaulted": "default"}
+        self.assertEqual([h[1] for h in _check_noexcept_lifetime(dtor_bad)], ["MISRA-M23-034"])
+        self.assertEqual([h[1] for h in _check_noexcept_lifetime(move_bad)], ["MISRA-M23-034"])
+        self.assertEqual(_check_noexcept_lifetime(dtor_def), [])
 
 
 if __name__ == "__main__":

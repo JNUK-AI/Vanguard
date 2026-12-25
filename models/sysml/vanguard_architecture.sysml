@@ -68,6 +68,17 @@ package VanguardArchitecture {
         port reportOut : VerificationReportPort;
     }
 
+    part def WorkbenchModelEngine {
+        doc /* Parses SysML v2 models, dependency edges, and read-only source satisfies annotations into cached workspace snapshots. */
+        port reportOut : VerificationReportPort;
+    }
+
+    part def WorkbenchEditorEngine {
+        doc /* Applies formatting-preserving SysML v2 edits, atomic multi-file writes, diff previews, and live candidate validation. */
+        port reportIn : VerificationReportPort;
+        port reportOut : VerificationReportPort;
+    }
+
     part def CliDispatcher {
         doc /* Validates vanguard.toml against the manifest schema and dispatches fail-closed verification subcommands. */
         port reportIn : VerificationReportPort;
@@ -117,6 +128,10 @@ package VanguardArchitecture {
         attribute traceabilityDeps : String = "config, sysml, test_matrix, traceability_audit, traceability_granularity";
         attribute traceability_auditDeps : String = "config, sysml, traceability_granularity";
         attribute traceability_granularityDeps : String = "config, ste100_check, sysml";
+        attribute workbench_editorDeps : String = "config, sysml, workbench_model";
+        attribute workbench_modelDeps : String = "config, dag_check, sysml, traceability_granularity";
+        attribute workbench_traceDeps : String = "config, sysml, traceability, traceability_audit, traceability_granularity, workbench_model";
+        attribute workbench_validateDeps : String = "config, dag_check, ste100_check, sysml, toolchain, traceability, traceability_granularity, workbench_editor, workbench_model, workbench_trace";
     }
 
     part def VanguardSuite {
@@ -133,6 +148,8 @@ package VanguardArchitecture {
         part projectBootstrapper : ProjectBootstrapper;
         part qualityRunner : StyleAndQualityGateRunner;
         part hookManager : HookManager;
+        part workbenchModelEngine : WorkbenchModelEngine;
+        part workbenchEditorEngine : WorkbenchEditorEngine;
         part cliDispatcher : CliDispatcher;
         action pipeline : RunSysmlVerifyPipeline;
     }
