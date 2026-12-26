@@ -1,0 +1,16 @@
+# VictoriOS verification environment image derived from vanguard-full.
+# Adds QEMU, OVMF, and disk image utilities while keeping consumer sources outside the image.
+ARG VANGUARD_FULL_IMAGE="localhost/vanguard-full@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+FROM ${VANGUARD_FULL_IMAGE}
+
+USER 0:0
+LABEL org.opencontainers.image.title="vanguard-victorios" \
+      org.opencontainers.image.description="Offline Vanguard + QEMU/OVMF verification runtime for VictoriOS"
+
+RUN dnf -y install --setopt=install_weak_deps=False \
+        qemu-system-x86-core edk2-ovmf dosfstools mtools xorriso && \
+    dnf clean all
+
+USER 65532:65532
+WORKDIR /work
+ENTRYPOINT ["python3"]

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "escape_id": "ESC-2026-001",
+  "project": "vanguard",
+  "observed_revision": "978aa0b14c56adda93a639ea86fd8db14dc81cad",
+  "vanguard_revision": "978aa0b14c56adda93a639ea86fd8db14dc81cad",
+  "environment": "native-linux-x86_64",
+  "expected_behaviour": "Release readiness rejects a test matrix report missing any mandatory gate declared in the resolved plan.",
+  "actual_behaviour": "Removing security_static while keeping aggregate status PASS returned eligible=True with zero blockers.",
+  "reproduction": "Remove one gate from build/verification/test_matrix_report.json and call evaluate_release_readiness.",
+  "severity": "high",
+  "violated_obligation": "REQ-VG-016-01",
+  "primary_cause": "ESC-TEST",
+  "secondary_causes": ["ESC-ENFORCE"],
+  "exposure_class": "pre_release",
+  "state": "validated",
+  "disposition": "prevented",
+  "disposition_rationale": "Plan reconciliation against resolve_test_matrix_plan and paired negative controls now block missing gates.",
+  "verification_link": "tests/test_release_assurance.py",
+  "evidence_refs": [
+    "vanguard/evidence_schema.py",
+    "verification/smt/evidence_integrity_soundness.py"
+  ]
+}

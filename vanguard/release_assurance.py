@@ -1,4 +1,4 @@
-"""Reproducible release assurance bundle builder and readiness evaluator."""
+"""Reproducible release assurance bundle builder and fail-closed readiness evaluator."""
 
 from __future__ import annotations
 
@@ -8,14 +8,22 @@ import subprocess
 from typing import Any
 
 from .config import VanguardConfig
-from .test_matrix_runtime import (
-    _collect_excluded_paths,
-    compute_config_digest,
-    compute_source_digest,
-    compute_toolchain_identity,
+from .evidence_identity import (
+    compute_expected_context,
+    resolve_vanguard_revision,
+    verify_build_context,
+    verify_run_manifest,
 )
+from .evidence_schema import (
+    EvidenceIssue,
+    reconcile_matrix_plan,
+    validate_non_applicability,
+    validate_section_evidence,
+    validate_typed_counts,
+)
+from .test_matrix import resolve_test_matrix_plan
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 
 
 def _read_json_if_exists(path: pathlib.Path) -> dict[str, Any] | None:
@@ -42,58 +50,110 @@ def _git_revision_info(source_root: pathlib.Path) -> dict[str, Any]:
     return {"head": head.stdout.strip(), "dirty": dirty}
 
 
-def _check_test_matrix_blockers(test_matrix: dict[str, Any] | None, blockers: list[str]) -> None:
-    """Append readiness blockers for missing or failed test-matrix gates and waivers.
+def _check_coverage_section(bundle: dict[str, Any]) -> list[EvidenceIssue]:
+    """Validate mandatory coverage evidence using typed counts and explicit thresholds.
 
     @satisfies REQ-VG-006-09
     """
-    if not isinstance(test_matrix, dict):
-        blockers.append("Missing mandatory test_matrix report.")
-        return
-    if test_matrix.get("status") != "PASS":
-        blockers.append(f"Test matrix status is '{test_matrix.get('status')}' (expected 'PASS').")
-    for gate in test_matrix.get("gates", []):
-        if gate.get("status") != "PASS":
-            blockers.append(f"Mandatory gate '{gate.get('id', 'unknown')}' did not pass.")
-    for waiver in test_matrix.get("waivers", []):
-        if not str(waiver.get("rationale", "")).strip():
-            blockers.append(f"Waiver for category '{waiver.get('category', 'unknown')}' has empty rationale.")
-
-
-def _check_verification_blockers(bundle: dict[str, Any], blockers: list[str]) -> None:
-    """Append blockers for traceability, formal proof, negative fixture, and coverage evidence.
-
-    @satisfies REQ-VG-006-09
-    """
-    sections = (
-        ("traceability", (("orphans", "Unresolved traceability orphans"),)),
-        ("formal_verification", (("failed", "Failed required formal proofs"), ("inconclusive", "Inconclusive required solver results"))),
-        ("negative_fixtures", (("unexpected_passes", "Unexpected negative-fixture passes"),)),
-    )
-    for name, counters in sections:
-        sec = bundle.get(name)
-        if not isinstance(sec, dict) or sec.get("status") != "PASS":
-            blockers.append(f"Missing or non-PASS mandatory {name} evidence.")
-            continue
-        for field, label in counters:
-            if int(sec.get(field, 0)) > 0:
-                blockers.append(f"{label}: {sec[field]}.")
-
     cov = bundle.get("coverage")
     if not isinstance(cov, dict):
-        blockers.append("Missing mandatory coverage evidence.")
-    elif cov.get("meets_thresholds") is False:
-        blockers.append("Coverage thresholds are not met.")
+        return [EvidenceIssue("MISSING_EVIDENCE_SECTION", "coverage", "Missing mandatory coverage evidence.")]
+    is_na, na_issues = validate_non_applicability(cov, "coverage")
+    if is_na:
+        return na_issues
+    issues = validate_typed_counts(cov, ("lines_covered", "lines_total"), "coverage")
+    if not issues and cov["lines_covered"] > cov["lines_total"]:
+        issues.append(
+            EvidenceIssue("INCONSISTENT_TOTALS", "coverage.lines_covered", "lines_covered exceeds lines_total.")
+        )
+    meets = cov.get("meets_thresholds")
+    if not isinstance(meets, bool):
+        issues.append(
+            EvidenceIssue(
+                "LEGACY_EVIDENCE_INCOMPLETE",
+                "coverage.meets_thresholds",
+                "Coverage summary lacks boolean meets_thresholds; regenerate with current producer.",
+            )
+        )
+    elif not meets:
+        issues.append(EvidenceIssue("COVERAGE_THRESHOLD_FAILED", "coverage.meets_thresholds", "Coverage thresholds are not met."))
+    return issues
 
 
-def evaluate_release_readiness(bundle: dict[str, Any]) -> tuple[bool, list[str]]:
+def _check_bundle_issues(
+    bundle: dict[str, Any],
+    config: VanguardConfig | None,
+    build_dir: pathlib.Path | None,
+) -> list[EvidenceIssue]:
+    """Collect all structured readiness issues across matrix, sections, provenance, and manifest.
+
+    @satisfies REQ-VG-006-09
+    """
+    issues: list[EvidenceIssue] = []
+    matrix = bundle.get("test_matrix")
+    if config is not None:
+        try:
+            profile, expected_gates, _ = resolve_test_matrix_plan(config)
+            issues.extend(reconcile_matrix_plan(profile, expected_gates, matrix))
+        except RuntimeError as exc:
+            issues.append(EvidenceIssue("GATE_PLAN_MISMATCH", "test_matrix", str(exc)))
+        for code, path, msg in verify_build_context(config, matrix, build_dir):
+            issues.append(EvidenceIssue(code, path, msg))
+        if build_dir is not None:
+            for code, path, msg in verify_run_manifest(build_dir, config, matrix):
+                issues.append(EvidenceIssue(code, path, msg))
+    else:
+        issues.extend(_check_standalone_matrix(matrix))
+
+    if bundle.get("schema_version", 1) < _SCHEMA_VERSION or not isinstance(bundle.get("vanguard_revision"), dict):
+        issues.append(
+            EvidenceIssue(
+                "LEGACY_EVIDENCE_INCOMPLETE",
+                "schema_version",
+                "Legacy bundle lacks v2 provenance and Vanguard identity; regenerate with release-bundle.",
+            )
+        )
+    issues.extend(validate_section_evidence("traceability", bundle.get("traceability"), ("orphans",)))
+    issues.extend(validate_section_evidence("formal_verification", bundle.get("formal_verification"), ("failed", "inconclusive")))
+    issues.extend(validate_section_evidence("negative_fixtures", bundle.get("negative_fixtures"), ("unexpected_passes",)))
+    issues.extend(_check_coverage_section(bundle))
+    return issues
+
+
+def _check_standalone_matrix(matrix: Any) -> list[EvidenceIssue]:
+    """Validate a matrix report when evaluated standalone without a loaded config object.
+
+    @satisfies REQ-VG-006-09
+    """
+    if not isinstance(matrix, dict):
+        return [EvidenceIssue("MISSING_EVIDENCE_SECTION", "test_matrix", "Missing mandatory test_matrix report.")]
+    issues: list[EvidenceIssue] = []
+    if matrix.get("status") != "PASS":
+        issues.append(EvidenceIssue("GATE_NOT_PASS", "test_matrix.status", f"Test matrix status is '{matrix.get('status')}' (expected 'PASS')."))
+    gates = matrix.get("gates")
+    if not isinstance(gates, list) or not gates:
+        return [*issues, EvidenceIssue("MISSING_MANDATORY_GATE", "test_matrix.gates", "Gate result list is missing or empty.")]
+    for idx, gate in enumerate(gates):
+        if not (isinstance(gate, dict) and gate.get("status") == "PASS"):
+            issues.append(EvidenceIssue("GATE_NOT_PASS", f"test_matrix.gates[{idx}].status", "Mandatory gate did not pass."))
+    for idx, waiver in enumerate(matrix.get("waivers", [])):
+        if not (isinstance(waiver, dict) and str(waiver.get("rationale", "")).strip()):
+            issues.append(EvidenceIssue("MISSING_WAIVER_RATIONALE", f"test_matrix.waivers[{idx}].rationale", "Waiver has empty rationale."))
+    return issues
+
+
+def evaluate_release_readiness(
+    bundle: dict[str, Any],
+    *,
+    config: VanguardConfig | None = None,
+    build_dir: pathlib.Path | None = None,
+) -> tuple[bool, list[str]]:
     """Evaluate a release assurance bundle fail closed and return (eligible, blockers).
 
     @satisfies REQ-VG-006-09
     """
-    blockers: list[str] = []
-    _check_test_matrix_blockers(bundle.get("test_matrix"), blockers)
-    _check_verification_blockers(bundle, blockers)
+    issues = _check_bundle_issues(bundle, config, build_dir)
+    blockers = [issue.format_line() for issue in issues]
     return len(blockers) == 0, blockers
 
 
@@ -103,14 +163,14 @@ def build_release_bundle(
     *,
     verification_evidence: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Assemble a deterministic release assurance bundle from build artefacts and evidence.
+    """Assemble a canonical release assurance bundle from build artefacts and evidence.
 
     @satisfies REQ-VG-006-09
     """
     resolved_build = build_dir.resolve()
     ver_dir = resolved_build / "verification"
     extra = verification_evidence or {}
-    excluded = _collect_excluded_paths(config)
+    ctx = compute_expected_context(config, resolved_build)
     matrix = _read_json_if_exists(ver_dir / "test_matrix_report.json")
     coverage = _read_json_if_exists(ver_dir / "python_coverage_summary.json")
     lock_data = _read_json_if_exists(config.source_root / config.toolchain_lock_file)
@@ -118,9 +178,10 @@ def build_release_bundle(
         "schema_version": _SCHEMA_VERSION,
         "project": config.project_name,
         "source_revision": _git_revision_info(config.source_root),
-        "source_digest": compute_source_digest(config.source_root, None, excluded),
-        "config_digest": compute_config_digest(config),
-        "toolchain_identity": compute_toolchain_identity(config),
+        "vanguard_revision": resolve_vanguard_revision(),
+        "source_digest": ctx["source_digest"],
+        "config_digest": ctx["config_digest"],
+        "toolchain_identity": ctx["toolchain_identity"],
         "toolchain_tools": sorted((lock_data or {}).get("tools", {}).keys()),
         "test_matrix": matrix,
         "coverage": coverage,
@@ -131,8 +192,13 @@ def build_release_bundle(
         "limitations": list(extra.get("limitations", [])),
         "waivers": list((matrix or {}).get("waivers", [])),
     }
-    eligible, blockers = evaluate_release_readiness(bundle)
-    bundle["readiness"] = {"eligible": eligible, "blockers": blockers}
+    issues = _check_bundle_issues(bundle, config, resolved_build)
+    blockers = [issue.format_line() for issue in issues]
+    bundle["readiness"] = {
+        "eligible": len(blockers) == 0,
+        "blockers": blockers,
+        "reason_codes": sorted({issue.code for issue in issues}),
+    }
     return bundle
 
 

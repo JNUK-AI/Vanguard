@@ -106,12 +106,11 @@ def _cmd_sysml_verify(args: argparse.Namespace) -> int:
     """
     config = load_config(args.source_root, args.config)
     build_dir = args.build_dir.resolve() if args.build_dir else None
-    doxygen_xml = args.doxygen_xml.resolve() if args.doxygen_xml else None
-    if doxygen_xml is None and build_dir is not None:
-        candidate = build_dir / "docs" / "doxygen" / "xml"
-        if candidate.is_dir():
-            doxygen_xml = candidate
-
+    rc_ctr = _maybe_run_in_container(config, "sysml-verify", build_dir, bool(getattr(args, "container", False)))
+    if rc_ctr is not None:
+        return rc_ctr
+    doxy_cand = (build_dir / "docs" / "doxygen" / "xml") if build_dir is not None else None
+    doxygen_xml = args.doxygen_xml.resolve() if args.doxygen_xml else (doxy_cand if doxy_cand and doxy_cand.is_dir() else None)
     hook_mod = load_hook_module(config)
     try:
         tools = verify_toolchain_lock(config)
@@ -122,9 +121,7 @@ def _cmd_sysml_verify(args: argparse.Namespace) -> int:
         requirements, trace_rows = audit_requirements_and_traceability(config, sysml_files)
         orphan_audit = audit_zero_orphan_code(config, trace_rows, doxygen_xml)
         extra_report = _run_post_trace_hooks(hook_mod, config.source_root, trace_rows, orphan_audit)
-        smt_results, tla_results, bmc_results, test_matrix_report = _run_sysml_proofs_and_gates(
-            config, tools, trace_rows, build_dir
-        )
+        smt_res, tla_res, bmc_res, tm_rep = _run_sysml_proofs_and_gates(config, tools, trace_rows, build_dir)
         counts = print_traceability_summary(trace_rows)
         report: dict[str, Any] = {
             "status": "PASS",
@@ -135,19 +132,17 @@ def _cmd_sysml_verify(args: argparse.Namespace) -> int:
             "orphan_code_audit": orphan_audit,
             **extra_report,
             "traceability": trace_rows,
-            "smt": smt_results,
-            "tla": tla_results,
-            "bmc": bmc_results,
+            "smt": smt_res,
+            "tla": tla_res,
+            "bmc": bmc_res,
         }
-        if test_matrix_report is not None:
-            report["test_matrix"] = test_matrix_report
+        if tm_rep is not None:
+            report["test_matrix"] = tm_rep
         if build_dir is not None:
             out_dir = build_dir / "verification"
             out_dir.mkdir(parents=True, exist_ok=True)
-            report_path, matrix_path = out_dir / "sysml_verify_report.json", out_dir / "traceability_matrix.md"
-            report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-            write_traceability_markdown(matrix_path, trace_rows, counts, test_matrix_report)
-            print(f"\nWrote verification report to {report_path}\nWrote traceability matrix to {matrix_path}")
+            (out_dir / "sysml_verify_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+            write_traceability_markdown(out_dir / "traceability_matrix.md", trace_rows, counts, tm_rep)
         print("\nsysml_verify passed.")
         return 0
     except RuntimeError as exc:
@@ -388,13 +383,173 @@ def _register_workbench_subparser(sub: argparse._SubParsersAction[argparse.Argum
     p_wb.add_argument("--read-only", action="store_true", help="Disable all model write routes with HTTP 403")
 
 
+def _register_evidence_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Register release-bundle and evidence-check CLI subcommand parsers.
+
+    @satisfies REQ-VG-006-10
+    """
+    p_rel = sub.add_parser("release-bundle", help="Build a reproducible release assurance evidence bundle")
+    p_rel.add_argument("source_root", type=pathlib.Path)
+    p_rel.add_argument("build_dir", type=pathlib.Path)
+    p_rel.add_argument("--config", type=pathlib.Path, default=None)
+    p_rel.add_argument("--output", type=pathlib.Path, default=None)
+    p_rel.add_argument("--evidence-json", type=pathlib.Path, default=None)
+    p_rel.add_argument("--check-readiness", action="store_true")
+    p_rel.add_argument("--container", action="store_true", help="Execute inside the configured OCI container")
+
+    p_ev = sub.add_parser("evidence-check", help="Validate release evidence integrity, provenance, and run manifest")
+    p_ev.add_argument("source_root", type=pathlib.Path)
+    p_ev.add_argument("build_dir", type=pathlib.Path)
+    p_ev.add_argument("--config", type=pathlib.Path, default=None)
+    p_ev.add_argument("--bundle", type=pathlib.Path, default=None)
+    p_ev.add_argument("--evidence-json", type=pathlib.Path, default=None)
+
+
+def _register_environment_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Register environment-check CLI subcommand parser.
+
+    @satisfies REQ-VG-006-13
+    """
+    p_env = sub.add_parser("environment-check", help="Validate configured verification environment and tool inventory")
+    p_env.add_argument("source_root", type=pathlib.Path)
+    p_env.add_argument("--config", type=pathlib.Path, default=None)
+    p_env.add_argument("--json-out", type=pathlib.Path, default=None)
+
+
+def _register_registry_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Register escape-check and rule-audit CLI subcommand parsers.
+
+    @satisfies REQ-VG-006-14
+    """
+    p_esc = sub.add_parser("escape-check", help="Validate project-local defect escape records offline")
+    p_esc.add_argument("source_root", type=pathlib.Path)
+    p_esc.add_argument("--config", type=pathlib.Path, default=None)
+    p_esc.add_argument("--escapes-dir", type=pathlib.Path, default=None)
+
+    p_rul = sub.add_parser("rule-audit", help="Audit verification rule registry ownership and links")
+    p_rul.add_argument("source_root", type=pathlib.Path)
+    p_rul.add_argument("--config", type=pathlib.Path, default=None)
+    p_rul.add_argument("--registry", type=pathlib.Path, default=None)
+
+
+def _cmd_escape_check(args: argparse.Namespace) -> int:
+    """Dispatch escape-check subcommand fail closed.
+
+    @satisfies REQ-VG-006-14
+    """
+    from .escape_registry import run_escape_check_cli
+
+    return run_escape_check_cli(args.source_root, args.config, args.escapes_dir)
+
+
+def _cmd_rule_audit(args: argparse.Namespace) -> int:
+    """Dispatch rule-audit subcommand fail closed.
+
+    @satisfies REQ-VG-006-14
+    """
+    from .rule_registry import run_rule_audit_cli
+
+    return run_rule_audit_cli(args.source_root, args.config, args.registry)
+
+
+def _register_effectiveness_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Register rule-test and assurance-history parsers.
+
+    @satisfies REQ-VG-006-15
+    """
+    p_rt = sub.add_parser("rule-test", help="Execute manifest-driven rule corpus fixtures")
+    p_rt.add_argument("source_root", type=pathlib.Path)
+    p_rt.add_argument("--config", type=pathlib.Path, default=None)
+    p_rt.add_argument("--manifest", type=pathlib.Path, default=None)
+    p_rt.add_argument("--id", dest="rule_id", default=None, help="Filter fixtures to one rule ID")
+    p_rt.add_argument("--profile", default=None, help="Filter fixtures to one language profile")
+
+    p_ah = sub.add_parser("assurance-history", help="Replay immutable history and report operational metrics")
+    p_ah.add_argument("source_root", type=pathlib.Path)
+    p_ah.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
+    p_ah.add_argument("--config", type=pathlib.Path, default=None)
+    p_ah.add_argument("--history-dir", type=pathlib.Path, default=None)
+
+
+def _cmd_assurance_history(args: argparse.Namespace) -> int:
+    """Dispatch assurance-history subcommand fail closed.
+
+    @satisfies REQ-VG-006-15
+    """
+    from .assurance_history import run_assurance_history_cli
+
+    return run_assurance_history_cli(
+        args.source_root,
+        args.build_dir,
+        config_path=args.config,
+        history_dir=args.history_dir,
+    )
+
+
+def _cmd_rule_test(args: argparse.Namespace) -> int:
+    """Dispatch rule-test subcommand fail closed.
+
+    @satisfies REQ-VG-006-15
+    """
+    from .rule_corpus import run_rule_test_cli
+
+    return run_rule_test_cli(
+        args.source_root,
+        args.config,
+        args.manifest,
+        rule_id=args.rule_id,
+        profile=args.profile,
+    )
+
+
+def _register_portfolio_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Register consumer-check and assurance-debt parsers.
+
+    @satisfies REQ-VG-006-16
+    """
+    p_cc = sub.add_parser("consumer-check", help="Run pinned versus candidate consumer overlay checks")
+    p_cc.add_argument("source_root", type=pathlib.Path)
+    p_cc.add_argument("--manifest", type=pathlib.Path, required=True, help="Path to opt-in consumers.toml")
+    p_cc.add_argument("--config", type=pathlib.Path, default=None)
+
+    p_ad = sub.add_parser("assurance-debt", help="Audit assurance debt inventory and exception expiry")
+    p_ad.add_argument("source_root", type=pathlib.Path)
+    p_ad.add_argument("--config", type=pathlib.Path, default=None)
+    p_ad.add_argument("--metadata", type=pathlib.Path, default=None)
+
+
+def _cmd_assurance_debt(args: argparse.Namespace) -> int:
+    """Dispatch assurance-debt subcommand fail closed.
+
+    @satisfies REQ-VG-006-16
+    """
+    from .assurance_debt import run_assurance_debt_cli
+
+    return run_assurance_debt_cli(args.source_root, args.config, args.metadata)
+
+
+def _cmd_consumer_check(args: argparse.Namespace) -> int:
+    """Dispatch consumer-check subcommand fail closed.
+
+    @satisfies REQ-VG-006-16
+    """
+    from .consumer_portfolio import run_consumer_check_cli
+
+    return run_consumer_check_cli(args.source_root, args.manifest, args.config)
+
+
 def _register_report_and_init_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register commit-report, code-standards, and init-project subcommand parsers.
+    """Register commit-report, code-standards, init-project, evidence, and environment parsers.
 
     @satisfies REQ-VG-006-01
     """
     _register_hook_parsers(sub)
     _register_workbench_subparser(sub)
+    _register_evidence_parsers(sub)
+    _register_environment_parsers(sub)
+    _register_registry_parsers(sub)
+    _register_effectiveness_parsers(sub)
+    _register_portfolio_parsers(sub)
 
     p_report = sub.add_parser("commit-report", help="Classify commits and validate scientific engineering reports")
     p_report.add_argument("source_root", type=pathlib.Path)
@@ -425,21 +580,16 @@ def _register_report_and_init_parsers(sub: argparse._SubParsersAction[argparse.A
     p_init.add_argument("--install-hooks", action="store_true", help="Install Git pre-commit, commit-msg, and pre-push hooks")
     p_init.add_argument("--force", action="store_true", help="Overwrite existing scaffold files")
 
-    p_rel = sub.add_parser("release-bundle", help="Build a reproducible release assurance evidence bundle")
-    p_rel.add_argument("source_root", type=pathlib.Path)
-    p_rel.add_argument("build_dir", type=pathlib.Path)
-    p_rel.add_argument("--config", type=pathlib.Path, default=None)
-    p_rel.add_argument("--output", type=pathlib.Path, default=None)
-    p_rel.add_argument("--evidence-json", type=pathlib.Path, default=None)
-    p_rel.add_argument("--check-readiness", action="store_true")
-
 
 def _cmd_release_bundle(args: argparse.Namespace) -> int:
     """Assemble and optionally validate a reproducible release assurance bundle.
 
-    @satisfies REQ-VG-006-08
+    @satisfies REQ-VG-006-10
     """
     config = load_config(args.source_root, args.config)
+    rc_ctr = _maybe_run_in_container(config, "release-bundle", args.build_dir, bool(getattr(args, "container", False)))
+    if rc_ctr is not None:
+        return rc_ctr
     evidence = None
     if args.evidence_json is not None:
         evidence = json.loads(args.evidence_json.read_text(encoding="utf-8"))
@@ -452,6 +602,66 @@ def _cmd_release_bundle(args: argparse.Namespace) -> int:
             print(f"[BLOCKER] {blocker}", file=sys.stderr)
         return 1
     return 0
+
+
+def _cmd_evidence_check(args: argparse.Namespace) -> int:
+    """Validate an existing release bundle or build directory evidence fail closed.
+
+    @satisfies REQ-VG-006-10
+    """
+    from .release_assurance import evaluate_release_readiness
+
+    config = load_config(args.source_root, args.config)
+    if args.bundle is not None:
+        bundle = json.loads(args.bundle.read_text(encoding="utf-8"))
+    else:
+        ev = json.loads(args.evidence_json.read_text(encoding="utf-8")) if args.evidence_json else None
+        bundle = build_release_bundle(config, args.build_dir, verification_evidence=ev)
+    eligible, blockers = evaluate_release_readiness(bundle, config=config, build_dir=args.build_dir)
+    if not eligible:
+        for blocker in blockers:
+            print(f"[BLOCKER] {blocker}", file=sys.stderr)
+        return 1
+    print("[PASS] Release evidence integrity verified.")
+    return 0
+
+
+def _cmd_environment_check(args: argparse.Namespace) -> int:
+    """Validate configured environment identity, runtime, and locked tools fail closed.
+
+    @satisfies REQ-VG-006-13
+    """
+    from .environment_identity import verify_environment_inventory
+
+    config = load_config(args.source_root, args.config)
+    ok, errors, record = verify_environment_inventory(config)
+    if args.json_out is not None:
+        args.json_out.resolve().parent.mkdir(parents=True, exist_ok=True)
+        args.json_out.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if not ok:
+        for err in errors:
+            print(f"[FAIL] {err}", file=sys.stderr)
+        return 1
+    print(f"[PASS] Environment verified (provider={record['provider']}).")
+    return 0
+
+
+def _maybe_run_in_container(config: VanguardConfig, command: str, build_dir: pathlib.Path | None, use_container: bool) -> int | None:
+    """Dispatch command inside a disposable OCI container when requested or required by policy.
+
+    @satisfies REQ-VG-006-13
+    """
+    if not use_container and not bool(config.environment.get("require_for_release", False)):
+        return None
+    from .environment_runner import run_in_container
+
+    target_out = build_dir.resolve() if build_dir is not None else (config.source_root / "build").resolve()
+    rc, meta = run_in_container(config, ["vanguard.py", command, "/work", "/out"], target_out)
+    if rc != 0:
+        print(f"[FAIL] Container run blocked or failed ({meta.get('fault')}): {meta.get('detail', meta.get('stderr', ''))}", file=sys.stderr)
+    elif meta.get("stdout"):
+        print(str(meta["stdout"]).rstrip())
+    return rc
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -468,44 +678,32 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("build_dir", type=pathlib.Path)
         p.add_argument("--config", type=pathlib.Path, default=None)
 
-    p_sysml = sub.add_parser("sysml-verify", help="Run SysML v2 validation, traceability, ABI, and formal proofs")
-    p_sysml.add_argument("source_root", type=pathlib.Path)
-    p_sysml.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
-    p_sysml.add_argument("--config", type=pathlib.Path, default=None)
-    p_sysml.add_argument("--doxygen-xml", type=pathlib.Path, default=None)
+    for cmd_name, help_txt, has_ctr in (
+        ("sysml-verify", "Run SysML v2 validation, traceability, ABI, and formal proofs", True),
+        ("ste100", "Check ASD-STE100 style rules", False),
+        ("test-matrix", "Run full-spectrum software testing matrix gates", True),
+    ):
+        p_opt = sub.add_parser(cmd_name, help=help_txt)
+        p_opt.add_argument("source_root", type=pathlib.Path)
+        p_opt.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
+        p_opt.add_argument("--config", type=pathlib.Path, default=None)
+        if cmd_name in {"sysml-verify", "ste100"}:
+            p_opt.add_argument("--doxygen-xml", type=pathlib.Path, default=None)
+        if has_ctr:
+            p_opt.add_argument("--container", action="store_true", help="Execute inside the configured OCI container")
 
     p_trace = sub.add_parser("gtest-trace", help="Match SysML objectives to compiled GoogleTest suites")
     add_common(p_trace)
     p_trace.add_argument("executables", type=pathlib.Path, nargs="+")
     p_trace.add_argument("--isolated", action="store_true")
-
     p_format = sub.add_parser("format", help="Verify WebKit / clang-format style")
     add_common(p_format)
     p_format.add_argument("--formatter", default="clang-format")
     p_format.add_argument("--file-list", type=pathlib.Path)
     add_common(sub.add_parser("doxygen", help="Run Doxygen and verify AST comment coverage"), need_build=True)
-
-    p_ste = sub.add_parser("ste100", help="Check ASD-STE100 style rules")
-    p_ste.add_argument("source_root", type=pathlib.Path)
-    p_ste.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
-    p_ste.add_argument("--config", type=pathlib.Path, default=None)
-    p_ste.add_argument("--doxygen-xml", type=pathlib.Path, default=None)
-
     add_common(sub.add_parser("coverage", help="Run gcov host test coverage check"), need_build=True)
-    add_common(
-        sub.add_parser(
-            "sanitisers",
-            aliases=["sanitizers"],  # uk-compat
-            help="Run libFuzzer and ASan/UBSan host tests",
-        ),
-        need_build=True,
-    )
-    p_matrix = sub.add_parser("test-matrix", help="Run full-spectrum software testing matrix gates")
-    p_matrix.add_argument("source_root", type=pathlib.Path)
-    p_matrix.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
-    p_matrix.add_argument("--config", type=pathlib.Path, default=None)
+    add_common(sub.add_parser("sanitisers", aliases=["sanitizers"], help="Run libFuzzer and ASan/UBSan host tests"), need_build=True)  # uk-compat
     add_common(sub.add_parser("dag", help="Check module DAG and library isolation rules"))
-
     _register_report_and_init_parsers(sub)
     return parser
 
@@ -525,6 +723,14 @@ def main(argv: list[str] | None = None) -> int:
         "init-project": _cmd_init_project,
         "workbench": _cmd_workbench,
         "release-bundle": _cmd_release_bundle,
+        "evidence-check": _cmd_evidence_check,
+        "environment-check": _cmd_environment_check,
+        "escape-check": _cmd_escape_check,
+        "rule-audit": _cmd_rule_audit,
+        "rule-test": _cmd_rule_test,
+        "assurance-history": _cmd_assurance_history,
+        "consumer-check": _cmd_consumer_check,
+        "assurance-debt": _cmd_assurance_debt,
     }
     direct = direct_handlers.get(args.command)
     if direct is not None:
@@ -545,8 +751,11 @@ def main(argv: list[str] | None = None) -> int:
     if handler is not None:
         return handler(config, args)
     if args.command == "test-matrix":
+        bdir = args.build_dir.resolve() if args.build_dir else None
+        rc_ctr = _maybe_run_in_container(config, "test-matrix", bdir, bool(getattr(args, "container", False)))
+        if rc_ctr is not None:
+            return rc_ctr
         try:
-            bdir = args.build_dir.resolve() if args.build_dir else None
             run_test_matrix(config, bdir)
             return 0
         except RuntimeError as exc:

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "fixtures": [
+    {
+      "fixture_id": "FX-CC005-NEG-001",
+      "rule_id": "CC-005",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["python"],
+      "path": "tests/rule_corpus/cc005_bare_except.fixture",
+      "expected": {
+        "rule_id": "CC-005",
+        "line": 4
+      }
+    },
+    {
+      "fixture_id": "FX-CC005-POS-001",
+      "rule_id": "CC-005",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["python"],
+      "path": "tests/rule_corpus/cc005_typed_except.fixture"
+    },
+    {
+      "fixture_id": "FX-MMG-NEG-001",
+      "rule_id": "MISSING_MANDATORY_GATE",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["python", "cpp23"],
+      "path": "tests/rule_corpus/missing_gate_bad.json",
+      "expected": {
+        "rule_id": "MISSING_MANDATORY_GATE",
+        "line": 1
+      }
+    },
+    {
+      "fixture_id": "FX-MMG-POS-001",
+      "rule_id": "MISSING_MANDATORY_GATE",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["python", "cpp23"],
+      "path": "tests/rule_corpus/missing_gate_ok.json"
+    }
+  ]
+}

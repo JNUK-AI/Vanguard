@@ -217,6 +217,58 @@ class TestAssuranceDriversAndSchema(unittest.TestCase):
                     30.0,
                 )
 
+    def test_source_mutation_all_seven_outcomes_and_baseline_guard(self) -> None:
+        """Exercise KILLED, SURVIVED, INVALID, BUILD_FAILED, INFRA_ERROR, TIMEOUT, and INCONCLUSIVE."""
+        from vanguard.mutation_control import classify_mutant_outcome, evaluate_baseline_result
+
+        self.assertTrue(evaluate_baseline_result(0)[0])
+        self.assertIn("INVALID", evaluate_baseline_result(1)[1])
+        self.assertIn("TIMEOUT", evaluate_baseline_result(None, timed_out=True)[1])
+        self.assertIn("INFRA_ERROR", evaluate_baseline_result(None, infra_error="ENOENT")[1])
+
+        spec = {"id": "m", "expected_failure_regex": "AssertionError"}
+        self.assertEqual(classify_mutant_outcome(spec, {"returncode": 1, "output": "AssertionError: boom"}).outcome, "KILLED")
+        self.assertEqual(classify_mutant_outcome(spec, {"returncode": 0, "output": ""}).outcome, "SURVIVED")
+        self.assertEqual(classify_mutant_outcome(spec, {"invalid": True, "detail": "bad"}).outcome, "INVALID")
+        self.assertEqual(classify_mutant_outcome(spec, {"build_failed": True, "detail": "err"}).outcome, "BUILD_FAILED")
+        self.assertEqual(classify_mutant_outcome(spec, {"infra_error": "missing"}).outcome, "INFRA_ERROR")
+        self.assertEqual(classify_mutant_outcome(spec, {"timed_out": True}).outcome, "TIMEOUT")
+        self.assertEqual(classify_mutant_outcome(spec, {"returncode": 1, "output": "ImportError"}).outcome, "INCONCLUSIVE")
+        self.assertEqual(classify_mutant_outcome({"id": "leg"}, {"returncode": 1, "output": "err"}, strict_match=True).outcome, "INCONCLUSIVE")
+        self.assertEqual(classify_mutant_outcome({"id": "leg"}, {"returncode": 1, "output": "err"}, strict_match=False).outcome, "KILLED")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "mod.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+            cfg = VanguardConfig(source_root=root, config_path=None, raw={})
+            base = {"id": "m_base", "file": "mod.py", "target": "return a + b", "replacement": "return a - b"}
+            with self.assertRaisesRegex(RuntimeError, "INVALID"):
+                _run_source_mutation_driver(
+                    cfg,
+                    {"id": "mut_b", "category": "resilience", "mutants": [{**base, "check_cmd": ["{python}", "-c", "raise RuntimeError('bad base')"]}]},
+                    root / "build",
+                    30.0,
+                )
+            with self.assertRaisesRegex(RuntimeError, "INFRA_ERROR"):
+                _run_source_mutation_driver(
+                    cfg,
+                    {"id": "mut_inf", "category": "resilience", "mutants": [{**base, "check_cmd": ["/nonexistent_vanguard_bin_xyz"]}]},
+                    root / "build",
+                    10.0,
+                )
+            ok = _run_source_mutation_driver(
+                cfg,
+                {
+                    "id": "mut_ok",
+                    "category": "resilience",
+                    "strict_mutation_match": True,
+                    "mutants": [{**base, "expected_failure_regex": "AssertionError", "check_cmd": ["{python}", "-c", "import mod; assert mod.add(2, 3) == 5"]}],
+                },
+                root / "build",
+                30.0,
+            )
+            self.assertEqual(ok["details"]["outcomes"][0]["outcome"], "KILLED")
+
     def test_schema_accepts_new_keys_and_rejects_bad_types(self) -> None:
         """Accept all R5.1 opt-in schema keys and reject wrong value types."""
         validate_manifest_schema(

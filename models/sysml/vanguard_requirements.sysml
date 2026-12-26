@@ -14,7 +14,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-001-01'> ToolchainLockVerification :> ToolchainPinEnforcement {
-        doc /* Vanguard shall verify SHA-256 digests and exact versions for every pinned tool. */
+        doc /* Vanguard shall verify SHA-256 digests and exact versions for pinned tools with documented path translation without modifying lock files. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -322,7 +322,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-006-06'> ManifestTableAndKeyValidation :> FailClosedCliAndConfig {
-        doc /* Vanguard shall reject unknown top-level manifest tables, non-table sections, and unrecognised section keys outside custom tables. */
+        doc /* Vanguard shall validate manifest tables, keys, and semantic constraints against modular schema definitions fail closed. */
         @NormativeRef {
             'standard' = "DO-330";
             volume = "1";
@@ -355,11 +355,88 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-006-09'> ReleaseAssuranceBundle :> FailClosedCliAndConfig {
-        doc /* Vanguard shall assemble reproducible release assurance bundles and block release readiness when mandatory gates, evidence, or traceability fail. */
+        doc /* The release evaluator shall assemble canonical release bundles and block readiness on missing gates, mismatched provenance, or invalid evidence. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
             clause = "Release Assurance Bundle";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-006-10'> ReleaseEvidenceCliDispatch :> FailClosedCliAndConfig {
+        doc /* The CLI shall dispatch release-bundle and evidence-check subcommands and return non-zero status for ineligible bundles. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Release Evidence CLI Dispatch";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-006-11'> ConfigSchemaTableDefinitions :> FailClosedCliAndConfig {
+        doc /* The schema table module shall declare typed manifest sections, nested tables, and mutation expectation keys. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Manifest Schema Table Definitions";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-006-12'> EnvironmentConfigAccessor :> FailClosedCliAndConfig {
+        doc /* The configuration loader shall expose the optional versioned environment section and default to native execution when omitted. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Environment Configuration";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-006-13'> EnvironmentCliDispatch :> FailClosedCliAndConfig {
+        doc /* The CLI shall dispatch environment-check and container execution flags for test-matrix, sysml-verify, and release-bundle fail closed. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Environment CLI Dispatch";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-006-14'> EscapeAndRuleCliDispatch :> FailClosedCliAndConfig {
+        doc /* The CLI shall dispatch escape-check and rule-audit subcommands and exit non-zero on registry validation failures. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Escape and Rule CLI Dispatch";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-006-15'> EffectivenessCliDispatch :> FailClosedCliAndConfig {
+        doc /* The CLI shall dispatch rule-test and assurance-history subcommands with rule selection, profile filtering, and fail-closed exits. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Effectiveness CLI Dispatch";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-006-16'> PortfolioAndDebtCliDispatch :> FailClosedCliAndConfig {
+        doc /* The CLI shall dispatch consumer-check and assurance-debt subcommands while returning non-zero status on incompatible overlays or expired mandatory exceptions. */
+        @NormativeRef {
+            'standard' = "DO-330";
+            volume = "1";
+            clause = "Portfolio and Debt CLI Dispatch";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }
@@ -575,7 +652,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-011-01'> TestMatrixPlanAndClosure :> FullSpectrumTestTaxonomyAndExecution {
-        doc /* Vanguard shall enforce domain profiles, justified waivers, resource budgets, and executed-test closure. */
+        doc /* The matrix runner shall enforce profiles, waivers, budgets, executed-test closure, and pre-run to post-run source identity. */
         @NormativeRef {
             'standard' = "ISO/IEC/IEEE 29119";
             volume = "1";
@@ -652,7 +729,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-011-08'> StackBudgetAndSourceMutationDrivers :> FullSpectrumTestTaxonomyAndExecution {
-        doc /* Vanguard shall execute C++ stack budget and isolated source mutation drivers with fail-closed verdicts. */
+        doc /* The assurance drivers shall enforce C++ stack budgets and execute isolated source mutations against passing unmodified baselines. */
         @NormativeRef {
             'standard' = "ISO/IEC/IEEE 29119";
             volume = "1";
@@ -701,6 +778,28 @@ package VanguardRequirements {
             'standard' = "ISO/IEC/IEEE 29119";
             volume = "1";
             clause = "Python Branch Control Flow Tracking";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-13'> MutationOutcomeClassification :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* The mutation evaluator shall classify baseline failures, expected kills, survivors, timeouts, infrastructure errors, and inconclusive outcomes distinctly. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "Mutation Outcome Classification";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-14'> PerGateCoverageOutputs :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* The coverage drivers shall write per-gate raw coverage summaries to distinct configured paths without overwriting sibling gates. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "Per-Gate Coverage Outputs";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }
@@ -1092,7 +1191,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-014-03'> ProjectStarterArtefactTemplates :> ProjectOnboardingScaffolding {
-        doc /* Vanguard shall render C++23 and Python starter manifests, models, sources, and test suites satisfying Vanguard gates. */
+        doc /* Vanguard shall render C++23 and Python starter manifests, models, sources, skill paths, and tests satisfying Vanguard gates. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -1306,6 +1405,413 @@ package VanguardRequirements {
             'standard' = "Vanguard Rules";
             volume = "1";
             clause = "Workbench Editor UI";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-016'> ReleaseEvidenceIntegrity {
+        doc /* Vanguard shall validate typed release evidence, normalise multi-provider coverage, bind run provenance, and emit reproducible canonical bundles. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Release Evidence Integrity";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-016-01'> MatrixPlanGateReconciliation :> ReleaseEvidenceIntegrity {
+        doc /* The evidence validator shall reconcile executed matrix gates against the resolved plan and reject missing, duplicate, or unexpected gates. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Matrix Plan Gate Reconciliation";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-016-02'> TypedEvidenceFieldValidation :> ReleaseEvidenceIntegrity {
+        doc /* The evidence validator shall enforce typed counters, finite metrics, explicit non-applicability policies, and stable diagnostic reason codes. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Typed Evidence Field Validation";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-016-03'> MultiProviderCoverageAdapter :> ReleaseEvidenceIntegrity {
+        doc /* The coverage adapter shall normalise Python and C++ summaries using unrounded counts and reject missing applicable coverage providers. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Multi-Provider Coverage Adapter";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-016-04'> ProvenanceAndRevisionVerification :> ReleaseEvidenceIntegrity {
+        doc /* The provenance verifier shall match matrix context digests against fresh workspace, configuration, toolchain, and Vanguard revision identities. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Provenance Verification";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-016-05'> RunManifestBinding :> ReleaseEvidenceIntegrity {
+        doc /* The run manifest checker shall bind gate artefacts to one run identifier and reject stale or interrupted outputs. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Run Manifest Binding";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-016-06'> CanonicalBundleExport :> ReleaseEvidenceIntegrity {
+        doc /* The bundle exporter shall separate volatile execution metadata from canonical decision content across independent clean builds. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Canonical Bundle Export";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-017'> ReproducibleVerificationEnvironments {
+        doc /* Vanguard shall verify pinned container environments, execute isolated disposable verification runs, and compare candidate toolchain upgrades reproducibly. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Verification Environments";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-017-01'> EnvironmentIdentityValidation :> ReproducibleVerificationEnvironments {
+        doc /* The environment validator shall verify pinned image digests, tool inventories, target platforms, and runtime support with corrective diagnostics. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Environment Identity Validation";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-017-02'> EnvironmentHostMetadataCapture :> ReproducibleVerificationEnvironments {
+        doc /* The environment validator shall capture local runtime versions, resolved image digests, host kernel metadata, and effective resource limits. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Environment Host Metadata";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-017-03'> DisposableOfflineContainerLaunch :> ReproducibleVerificationEnvironments {
+        doc /* The container runner shall launch disposable non-privileged offline instances with read-only inputs, redirected caches, and zero host secrets. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Disposable Container Launch";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-017-04'> ContainerPolicyGuards :> ReproducibleVerificationEnvironments {
+        doc /* The container runner shall reject recursive container launches, automatic image pulls, and silent native fallbacks under container policy. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Container Policy Guards";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-017-05'> ContainerExitAndCleanup :> ReproducibleVerificationEnvironments {
+        doc /* The container runner shall propagate inner exits, classify runtime faults, retain partial diagnostics, and clean run-owned resources. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Container Exit and Cleanup";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-017-06'> EnvironmentUpgradeComparison :> ReproducibleVerificationEnvironments {
+        doc /* The environment comparator shall diff rule verdicts, proof outcomes, coverage counts, duration, and memory across candidate images. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Environment Upgrade Comparison";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-017-07'> ProofRegressionAndLaneSummary :> ReproducibleVerificationEnvironments {
+        doc /* The environment comparator shall classify proof regressions, verify rollback digests, and mark untested qualification lanes incomplete. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Proof Regression and Lane Summary";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-017-08'> DisposableWorkspaceStaging :> ReproducibleVerificationEnvironments {
+        doc /* The environment stager shall verify input digests before disposable copies, preserve submodule metadata, and gate optional device access. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Disposable Workspace Staging";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-018'> DefectEscapeAndRuleOwnership {
+        doc /* Vanguard shall validate project-local defect escape records and audit machine-readable verification rule registries fail closed. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Defect Escape and Rule Ownership";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-018-01'> EscapeSchemaAndClassification :> DefectEscapeAndRuleOwnership {
+        doc /* The escape registry shall validate versioned escape schemas, immutable offline evidence links, and distinct pre-release or post-release classifications. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Escape Schema and Classification";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-018-02'> EscapeLifecycleAndCauses :> DefectEscapeAndRuleOwnership {
+        doc /* The escape registry shall enforce lifecycle transitions, cause taxonomy codes, disposition rationales, and recurrence reopening without premature closure. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Escape Lifecycle and Causes";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-018-03'> EscapeIntegrityRejection :> DefectEscapeAndRuleOwnership {
+        doc /* The escape registry shall reject duplicate identifiers, unknown obligation references, missing evidence, and closure under ESC-UNKNOWN cause. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Escape Integrity Rejection";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-018-04'> RuleRegistrySchema :> DefectEscapeAndRuleOwnership {
+        doc /* The rule registry shall store existing rule identifiers, owners, severity, applicability, implementation links, limitations, status, and origin. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Rule Registry Schema";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-018-05'> RuleBidirectionalLinkAudit :> DefectEscapeAndRuleOwnership {
+        doc /* The rule auditor shall verify bidirectional requirement, escape, and discovered fixture links while keeping identifier namespaces distinct. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Rule Bidirectional Links";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-018-06'> RuleOwnershipAndLifecycleAudit :> DefectEscapeAndRuleOwnership {
+        doc /* The rule auditor shall reject duplicate rule identifiers, unknown owners, invalid lifecycle transitions, and promoted rules lacking controls. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Rule Ownership and Lifecycle";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-019'> RuleEffectivenessAndHistory {
+        doc /* Vanguard shall execute manifest-driven rule corpora, validate finding adjudications, recompute operational metrics, and govern rule promotions. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Rule Effectiveness and History";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-019-01'> RuleCorpusExecution :> RuleEffectivenessAndHistory {
+        doc /* The corpus runner shall execute isolated manifest fixtures by rule and profile while matching expected diagnostics and locations. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Rule Corpus Execution";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-019-02'> RuleCorpusPairedControls :> RuleEffectivenessAndHistory {
+        doc /* The corpus auditor shall verify paired negative controls alongside legitimate examples and reject missing, duplicate, undiscovered, or empty fixtures. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Rule Corpus Paired Controls";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-019-03'> FindingAdjudicationStore :> RuleEffectivenessAndHistory {
+        doc /* The adjudication store shall classify reviewed findings with reviewer, evidence, version, and date while keeping unresolved items separate. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Finding Adjudication Store";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-019-04'> ImmutableAssuranceHistory :> RuleEffectivenessAndHistory {
+        doc /* The history store shall keep run observations immutable, deduplicate identical imports, and reject conflicting records order independently. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Immutable Assurance History";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-019-05'> OperationalAssuranceMetrics :> RuleEffectivenessAndHistory {
+        doc /* The metrics engine shall compute eleven operational measures with numerators, denominators, SI units, and explicit unavailable ratios. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Operational Assurance Metrics";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-019-06'> GovernedRulePromotion :> RuleEffectivenessAndHistory {
+        doc /* The promotion evaluator shall gate rule enforcement on applicability, paired controls, measured cost, resolved false positives, and consumer evidence. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Governed Rule Promotion";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-020'> CrossProjectImpactAndAssuranceDebt {
+        doc /* Vanguard shall compare pinned downstream consumers safely, compute advisory change impact, and audit owned assurance debt fail closed. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Cross-Project Impact and Assurance Debt";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-020-01'> ConsumerOverlaySnapshotExecution :> CrossProjectImpactAndAssuranceDebt {
+        doc /* The portfolio runner shall validate opt-in consumer manifests, execute disposable overlay snapshots, and preserve consumer worktrees and gitlinks unchanged. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Consumer Overlay Snapshot Execution";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-020-02'> ConsumerFindingClassification :> CrossProjectImpactAndAssuranceDebt {
+        doc /* The portfolio comparator shall classify pinned versus candidate findings, report unavailable consumers explicitly, and separate synthetic checks from operational metrics. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Consumer Finding Classification";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-020-03'> ChangeImpactMapping :> CrossProjectImpactAndAssuranceDebt {
+        doc /* The impact analyser shall map repository diffs across models, code, proofs, tests, and consumers with explained dependency edges. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Change Impact Mapping";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-020-04'> AdvisoryImpactFallback :> CrossProjectImpactAndAssuranceDebt {
+        doc /* The impact analyser shall keep selection advisory and fall back to all applicable gates on unresolved dependency edges. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Advisory Impact Fallback";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-020-05'> AssuranceDebtInventory :> CrossProjectImpactAndAssuranceDebt {
+        doc /* The debt auditor shall inventory waivers, exclusions, assumptions, open escapes, advisory findings, and stale evidence while preserving existing formats. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Assurance Debt Inventory";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-020-06'> AssuranceDebtExpiryBlocking :> CrossProjectImpactAndAssuranceDebt {
+        doc /* The debt auditor shall record owners, review dates, and dispositions while blocking readiness on expired mandatory exceptions without auto-renewal. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Assurance Debt Expiry Blocking";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }

@@ -251,6 +251,31 @@ class IndependentCoverageValidationTests(unittest.TestCase):
             cbs = pc._build_monitoring_callbacks(scoped, state)
             self.assertTrue({"start", "line", "lr", "branch"}.issubset(cbs.keys()))
 
+    def test_coverage_adapter_and_non_clobbering_outputs(self) -> None:
+        from vanguard.evidence_schema import check_coverage_providers, normalise_coverage_summary
+        from vanguard.test_matrix_drivers import _write_raw_coverage_summary
+
+        norm_ok, issues_ok = normalise_coverage_summary(
+            "python",
+            {"lines_covered": 2, "lines_total": 3, "functions_covered": 1, "functions_total": 1, "branches_covered": 1, "branches_total": 2},
+            {"min_line_pct": 66.66, "min_function_pct": 100.0, "min_branch_pct": 50.0},
+        )
+        self.assertEqual(issues_ok, [])
+        self.assertEqual(norm_ok["result"], "PASS")
+        _, issues_bad = normalise_coverage_summary(
+            "cpp",
+            {"lines_covered": 2, "lines_total": 3},
+            {"min_line_pct": 66.67},
+        )
+        self.assertTrue(any(i.code == "COVERAGE_THRESHOLD_FAILED" for i in issues_bad))
+        self.assertTrue(any(i.code == "MISSING_COVERAGE_PROVIDER" for i in check_coverage_providers(["python", "cpp"], {"python": norm_ok})))
+        with tempfile.TemporaryDirectory() as tmp:
+            bdir = pathlib.Path(tmp)
+            p_a = _write_raw_coverage_summary(bdir, {"id": "cov_a"}, {"lines_covered": 5, "lines_total": 5}, "verification/python_coverage_summary.json")
+            p_b = _write_raw_coverage_summary(bdir, {"id": "cov_b"}, {"lines_covered": 3, "lines_total": 4}, "verification/python_coverage_summary.json")
+            self.assertNotEqual(p_a, p_b)
+            self.assertTrue(p_a.is_file() and p_b.is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

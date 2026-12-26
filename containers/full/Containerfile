@@ -1,0 +1,48 @@
+# Vanguard full verification environment image (network provisioning stage separated from offline runs).
+# Pinned to the locally observed Fedora 44 manifest digest.
+ARG BASE_IMAGE_DIGEST="sha256:7e55f997219c0827b1574a779b1a80b7bbb782fb02b82aa41f9fbdaf9e8a5324"
+FROM registry.fedoraproject.org/fedora@${BASE_IMAGE_DIGEST} AS base
+
+LABEL org.opencontainers.image.title="vanguard-full" \
+      org.opencontainers.image.description="Offline Vanguard formal verification and quality-gate runtime"
+
+ENV VANGUARD_TOOLS_DIR=/opt/vanguard-tools \
+    VANGUARD_IN_CONTAINER=1 \
+    CCACHE_DISABLE=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+ARG SYSTER_SHA256="73f5125181fbfd92a3ec5fa3182bf12d068548b92e8043ae2b89833ce755a5d8"
+ARG Z3_SOLVER_VERSION="4.13.4.0"
+ARG Z3_LIB_SHA256="89456c35d2deb579a6a73f012d366148baa54d750f547069b89d86ee616d89cb"
+ARG TLC_VERSION="1.7.4"
+ARG TLC_JAR_SHA256="936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+
+# Provisioning stage installs exact toolchain dependencies matching scripts/provision_tools.py and verification/toolchain.lock.
+RUN dnf -y install --setopt=install_weak_deps=False \
+        python3 python3-pip git cmake ninja-build gcc-c++ clang clang-libs clang-devel \
+        clang-tools-extra doxygen java-25-openjdk-headless && \
+    dnf clean all && \
+    git config --system safe.directory /work && \
+    mkdir -p /opt/vanguard-tools/bin /opt/vanguard-tools/tlc /work /out /tmp/vanguard && \
+    ln -sf /usr/bin/java /opt/vanguard-tools/bin/java && \
+    python3 -m venv /opt/vanguard-tools/z3-venv && \
+    /opt/vanguard-tools/z3-venv/bin/pip install --no-cache-dir "z3-solver==${Z3_SOLVER_VERSION}"
+
+RUN dnf -y install --setopt=install_weak_deps=False \
+        gtest-devel gmock-devel libasan libubsan compiler-rt && \
+    dnf clean all
+
+# Copy pinned syster and tla2tools.jar from build context (keep consumer repositories outside the image).
+COPY tools/syster /opt/vanguard-tools/bin/syster
+COPY tools/tla2tools.jar /opt/vanguard-tools/tlc/tla2tools.jar
+
+RUN chmod +x /opt/vanguard-tools/bin/syster && \
+    echo "${SYSTER_SHA256}  /opt/vanguard-tools/bin/syster" | sha256sum -c - && \
+    echo "${Z3_LIB_SHA256}  /opt/vanguard-tools/z3-venv/lib/python3.14/site-packages/z3/lib/libz3.so" | sha256sum -c - && \
+    echo "${TLC_JAR_SHA256}  /opt/vanguard-tools/tlc/tla2tools.jar" | sha256sum -c - && \
+    chown -R 65532:65532 /opt/vanguard-tools /work /out /tmp/vanguard
+
+USER 65532:65532
+WORKDIR /work
+ENTRYPOINT ["python3"]

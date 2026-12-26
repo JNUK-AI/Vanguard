@@ -209,6 +209,44 @@ def _run_ctest_driver(
     }
 
 
+def _resolve_coverage_output_path(
+    build_dir: pathlib.Path,
+    gate: dict[str, Any],
+    default_rel: str,
+) -> pathlib.Path:
+    """Resolve a distinct raw coverage summary path for one gate without clobbering siblings.
+
+    @satisfies REQ-VG-011-14
+    """
+    explicit = str(gate.get("output_path", "")).strip()
+    if explicit:
+        p = pathlib.Path(explicit)
+        return p if p.is_absolute() else (build_dir.resolve() / p)
+    return build_dir.resolve() / default_rel
+
+
+def _write_raw_coverage_summary(
+    build_dir: pathlib.Path,
+    gate: dict[str, Any],
+    summary: dict[str, Any],
+    default_rel: str,
+) -> pathlib.Path:
+    """Persist raw coverage summary JSON to its gate-scoped path and return that path.
+
+    @satisfies REQ-VG-011-14
+    """
+    gid = str(gate["id"])
+    scoped_path = build_dir.resolve() / "verification" / f"coverage_{gid}.json"
+    scoped_path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(summary, indent=2) + "\n"
+    scoped_path.write_text(text, encoding="utf-8")
+    compat_path = _resolve_coverage_output_path(build_dir, gate, default_rel)
+    if compat_path.resolve() != scoped_path.resolve():
+        compat_path.parent.mkdir(parents=True, exist_ok=True)
+        compat_path.write_text(text, encoding="utf-8")
+    return scoped_path
+
+
 def _run_cpp_coverage_driver(
     config: VanguardConfig,
     gate: dict[str, Any],
@@ -235,6 +273,8 @@ def _run_cpp_coverage_driver(
     per_file = summary.get("per_file", {})
     if int(summary.get("lines_total", 0)) < 1 or not per_file:
         raise RuntimeError(f"Gate '{gid}' (cpp_coverage) recorded zero covered files or lines")
+    summary["meets_thresholds"] = True
+    scoped_path = _write_raw_coverage_summary(target_build, gate, summary, "coverage/coverage_summary.json")
     _validate_gate_budgets(gate, elapsed, peak_rss)
     return {
         "id": gid,
@@ -248,6 +288,7 @@ def _run_cpp_coverage_driver(
             "line_pct": summary["line_pct"],
             "function_pct": summary["function_pct"],
             "branch_pct": summary["branch_pct"],
+            "summary_path": str(scoped_path),
             "rss_scope": "child_process_tree",
         },
     }
@@ -397,6 +438,7 @@ def _check_python_coverage_thresholds(gid: str, gate: dict[str, Any], summary: d
             f"branches {bc}/{bt} ({branch_txt}, min {min_branch}%)"
         )
     _check_python_per_file_coverage(gid, gate, summary)
+    summary["meets_thresholds"] = True
 
 
 def _run_python_coverage_driver(
@@ -436,10 +478,10 @@ def _run_python_coverage_driver(
             f"skipped={int(summary.get('skipped', 0))})"
         )
     _check_python_coverage_thresholds(gid, gate, summary)
+    summary_path_str = ""
     if build_dir is not None:
-        out_dir = build_dir / "verification"
-        out_dir.mkdir(parents=True, exist_ok=True)
-        (out_dir / "python_coverage_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        scoped_path = _write_raw_coverage_summary(build_dir, gate, summary, "verification/python_coverage_summary.json")
+        summary_path_str = str(scoped_path)
     _validate_gate_budgets(gate, elapsed, peak_rss)
     return {
         "id": gid,
@@ -455,6 +497,7 @@ def _run_python_coverage_driver(
             "branch_pct": summary["branch_pct"],
             "passed": passed,
             "skipped": int(summary.get("skipped", 0)),
+            "summary_path": summary_path_str,
             "rss_scope": "child_process_tree",
         },
     }

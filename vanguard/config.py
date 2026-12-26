@@ -168,6 +168,17 @@ class VanguardConfig:
         """
         return self.section("code_standards")
 
+    @property
+    def environment(self) -> dict[str, Any]:
+        """Return the optional [environment] section, defaulting to native execution.
+
+        @satisfies REQ-VG-006-12
+        """
+        env_cfg = self.section("environment")
+        if not env_cfg:
+            return {"provider": "native", "require_for_release": False}
+        return env_cfg
+
 
 def load_config(source_root: pathlib.Path, config_path: pathlib.Path | None = None) -> VanguardConfig:
     """Load vanguard.toml from source_root or an explicit config_path.

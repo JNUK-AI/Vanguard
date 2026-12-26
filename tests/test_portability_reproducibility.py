@@ -25,6 +25,47 @@ def _waivers_except(*kept: str) -> str:
     )
 
 
+def _build_canonical_fixture(base: pathlib.Path, files_order: list[tuple[str, str]], run_id: str, elapsed: float) -> dict[str, object]:
+    """Build a complete self-contained v2 release bundle inside base for determinism tests."""
+    import json
+
+    from vanguard.evidence_identity import compute_expected_context, create_run_manifest, finalise_run_manifest
+    from vanguard.release_assurance import build_release_bundle
+
+    base.mkdir(parents=True, exist_ok=True)
+    for name, content in files_order:
+        (base / name).write_text(content, encoding="utf-8")
+    (base / "vanguard.toml").write_text(
+        f'[project]\nname = "demo"\n[testing]\n{_waivers_except("smoke")}\n'
+        '[[testing.gates]]\nid = "s"\ncategory = "smoke"\ndriver = "command"\ncmd = ["{python}", "-c", "pass"]\n',
+        encoding="utf-8",
+    )
+    cfg = load_config(base)
+    bdir = base / "build"
+    ver = bdir / "verification"
+    ver.mkdir(parents=True, exist_ok=True)
+    ctx = compute_expected_context(cfg, bdir)
+    man = create_run_manifest(bdir, cfg, run_id=run_id)
+    m_path = ver / "test_matrix_report.json"
+    m_path.write_text(
+        json.dumps({
+            "status": "PASS", "profile": "full", "run_id": run_id, "build_context": ctx,
+            "waivers": [{"category": c, "rationale": "Portability fixture."} for c in CANONICAL_TEST_CATEGORIES if c != "smoke"],
+            "gates": [{"id": "s", "category": "smoke", "driver": "command", "status": "PASS", "tests_run": 0, "seconds": elapsed, "max_rss_kb": 1000}],
+        }),
+        encoding="utf-8",
+    )
+    c_path = ver / "python_coverage_summary.json"
+    c_path.write_text(json.dumps({"lines_covered": 1, "lines_total": 1, "meets_thresholds": True}), encoding="utf-8")
+    finalise_run_manifest(bdir, man, {m_path.name: m_path, c_path.name: c_path}, status="COMPLETE", post_source_digest=ctx["source_digest"])
+    ev = {
+        "traceability": {"status": "PASS", "orphans": 0},
+        "formal_verification": {"status": "PASS", "failed": 0, "inconclusive": 0},
+        "negative_fixtures": {"status": "PASS", "unexpected_passes": 0},
+    }
+    return build_release_bundle(cfg, bdir, verification_evidence=ev)
+
+
 class PortabilityAndReproducibilityTests(unittest.TestCase):
     """Verify path handling, deterministic ordering, and unavailable-RSS behaviour."""
 
@@ -86,6 +127,29 @@ class PortabilityAndReproducibilityTests(unittest.TestCase):
             _validate_gate_budgets(gate_budget, 0.1, None)
         _validate_gate_budgets(gate_budget, 0.1, 0)
         _validate_gate_budgets({"id": "g"}, 0.1, None)
+
+    def test_canonical_bundles_match_across_independent_roots_and_interruption_blocks(self) -> None:
+        import json
+
+        from vanguard.evidence_identity import create_run_manifest, split_canonical_bundle, write_execution_record
+        from vanguard.release_assurance import evaluate_release_readiness
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root_a = pathlib.Path(tmp) / "root_a"
+            root_b = pathlib.Path(tmp) / "root_b"
+            bundle_a = _build_canonical_fixture(root_a, [("a.py", "A=1\n"), ("b.py", "B=2\n")], "run-A", 0.1)
+            bundle_b = _build_canonical_fixture(root_b, [("b.py", "B=2\n"), ("a.py", "A=1\n")], "run-B", 2.9)
+            canon_a, exec_a = split_canonical_bundle(bundle_a)
+            canon_b, exec_b = split_canonical_bundle(bundle_b)
+            self.assertEqual(json.dumps(canon_a, sort_keys=True), json.dumps(canon_b, sort_keys=True))
+            self.assertNotEqual(exec_a["volatile_fields"], exec_b["volatile_fields"])
+            rec_path = write_execution_record(exec_a, root_a / "build" / "verification" / "execution_record.json")
+            self.assertTrue(rec_path.is_file())
+            cfg_a = load_config(root_a)
+            create_run_manifest(root_a / "build", cfg_a, run_id="run-interrupted")
+            ok, blockers = evaluate_release_readiness(bundle_a, config=cfg_a, build_dir=root_a / "build")
+            self.assertFalse(ok)
+            self.assertTrue(any("RUN_MANIFEST_MISMATCH" in b for b in blockers))
 
 
 if __name__ == "__main__":

@@ -95,6 +95,58 @@ package VanguardArchitecture {
         port reportIn : VerificationReportPort;
     }
 
+    part def ReleaseAssuranceEvaluator {
+        doc /* Reconciles matrix plans, typed evidence, provenance digests, and run manifests before authorising release bundles. */
+        port reportIn : VerificationReportPort;
+        port reportOut : VerificationReportPort;
+    }
+
+    part def EnvironmentVerifier {
+        doc /* Validates pinned container image digests, tool inventories, target platforms, and runtime metadata. */
+        port reportOut : VerificationReportPort;
+    }
+
+    part def ContainerRunner {
+        doc /* Stages verified disposable workspaces and executes offline non-privileged container runs. */
+        port reportIn : VerificationReportPort;
+        port reportOut : VerificationReportPort;
+    }
+
+    part def EscapeRegistryAuditor {
+        doc /* Validates project-local defect escape records, lifecycle transitions, cause codes, and offline evidence links. */
+        port reportOut : VerificationReportPort;
+    }
+
+    part def RuleOwnershipAuditor {
+        doc /* Audits machine-readable rule ownership, namespace disjointness, bidirectional links, and promoted rule controls. */
+        port reportOut : VerificationReportPort;
+    }
+
+    part def RuleCorpusRunner {
+        doc /* Executes isolated manifest-driven rule corpus fixtures, matches expected diagnostics, and audits finding adjudications. */
+        port reportOut : VerificationReportPort;
+    }
+
+    part def AssuranceHistoryEngine {
+        doc /* Stores immutable run observations, recomputes eleven operational assurance measures, and gates rule promotions. */
+        port reportOut : VerificationReportPort;
+    }
+
+    part def PortfolioComparisonRunner {
+        doc /* Executes disposable pinned-versus-candidate consumer overlays while preserving consumer worktrees and gitlinks. */
+        port reportOut : VerificationReportPort;
+    }
+
+    part def ChangeImpactAnalyser {
+        doc /* Maps repository diffs across models, code, proofs, tests, and consumers with advisory full-gate fallback. */
+        port reportOut : VerificationReportPort;
+    }
+
+    part def AssuranceDebtAuditor {
+        doc /* Inventories owned waivers, exclusions, assumptions, escapes, and stale evidence while blocking expired mandatory exceptions. */
+        port reportOut : VerificationReportPort;
+    }
+
     action def RunSysmlVerifyPipeline {
         doc /* Executes toolchain, model, ABI, traceability, orphan, proof-hygiene, proof, proof-closure, test-matrix, and quality stages. */
     }
@@ -102,9 +154,14 @@ package VanguardArchitecture {
     part def ModuleDagSpec {
         doc /* Allowed intra-package Python import edges for the Vanguard module DAG. */
         attribute abiDeps : String = "config, sysml";
-        attribute assurance_driversDeps : String = "config, test_matrix_runtime";
+        attribute adjudicationDeps : String = "config, rule_registry";
+        attribute assurance_driversDeps : String = "config, mutation_control, test_matrix_runtime";
+        attribute assurance_historyDeps : String = "adjudication, config, escape_registry, evidence_identity, rule_registry";
+        attribute assurance_debtDeps : String = "config, escape_registry, evidence_identity, rule_registry, traceability";
+        attribute change_impactDeps : String = "config, dag_check, sysml, traceability, traceability_granularity";
+        attribute mutation_controlDeps : String = "config";
         attribute clang_astDeps : String = "libclang_abi";
-        attribute cliDeps : String = "abi, code_standards, commit_report, config, coverage_check, dag_check, doxygen_check, format_check, hooks, project_init, proof_hygiene, proofs, release_assurance, sanitisers_check, ste100_check, sysml, test_matrix, toolchain, traceability, workbench_server";
+        attribute cliDeps : String = "abi, assurance_debt, assurance_history, code_standards, commit_report, config, consumer_portfolio, coverage_check, dag_check, doxygen_check, environment_identity, environment_runner, escape_registry, evidence_identity, evidence_schema, format_check, hooks, project_init, proof_hygiene, proofs, release_assurance, rule_corpus, rule_registry, sanitisers_check, ste100_check, sysml, test_matrix, toolchain, traceability, workbench_server";
         attribute code_standardsDeps : String = "clang_ast, code_standards_const, code_standards_misra, config, cpp_parser";
         attribute code_standards_constDeps : String = "";
         attribute code_standards_misraDeps : String = "clang_ast, code_standards_const, cpp_parser, misra_extra";
@@ -112,11 +169,20 @@ package VanguardArchitecture {
         attribute commit_report_scaffoldDeps : String = "commit_report_validate, config";
         attribute commit_report_validateDeps : String = "config, ste100_check";
         attribute configDeps : String = "config_schema";
-        attribute config_schemaDeps : String = "";
+        attribute config_schemaDeps : String = "config_schema_tables";
+        attribute config_schema_tablesDeps : String = "";
+        attribute consumer_portfolioDeps : String = "config, environment_runner, evidence_identity, rule_registry";
+        attribute evidence_identityDeps : String = "config, test_matrix_runtime";
+        attribute evidence_schemaDeps : String = "config, coverage_check";
         attribute coverage_checkDeps : String = "config";
         attribute cpp_parserDeps : String = "";
         attribute dag_checkDeps : String = "config";
         attribute doxygen_checkDeps : String = "config";
+        attribute environment_compareDeps : String = "config, environment_identity, evidence_identity";
+        attribute environment_identityDeps : String = "config, toolchain";
+        attribute environment_runnerDeps : String = "config, environment_identity, environment_workspace, test_matrix_runtime";
+        attribute environment_workspaceDeps : String = "config, evidence_identity, test_matrix_runtime";
+        attribute escape_registryDeps : String = "config, evidence_identity";
         attribute format_checkDeps : String = "config";
         attribute hooksDeps : String = "config";
         attribute libclang_abiDeps : String = "";
@@ -128,7 +194,10 @@ package VanguardArchitecture {
         attribute proof_hygieneDeps : String = "config, proofs, smt_hygiene";
         attribute proofsDeps : String = "config, toolchain";
         attribute python_coverageDeps : String = "";
-        attribute release_assuranceDeps : String = "config, test_matrix_runtime";
+        attribute release_assuranceDeps : String = "config, evidence_identity, evidence_schema, test_matrix, test_matrix_runtime";
+        attribute rule_corpusDeps : String = "adjudication, config, rule_registry, test_matrix_runtime";
+        attribute rule_promotionDeps : String = "assurance_history, config, rule_corpus, rule_registry";
+        attribute rule_registryDeps : String = "config, escape_registry";
         attribute sanitisers_checkDeps : String = "config";
         attribute smt_hygieneDeps : String = "config, proofs";
         attribute ste100_checkDeps : String = "config, ste100_prose, ste100_uk_si";
@@ -136,7 +205,7 @@ package VanguardArchitecture {
         attribute ste100_uk_siDeps : String = "";
         attribute svg_accessibilityDeps : String = "config, test_matrix_runtime";
         attribute sysmlDeps : String = "config, toolchain";
-        attribute test_matrixDeps : String = "assurance_drivers, config, svg_accessibility, test_matrix_audit, test_matrix_drivers, test_matrix_runtime";
+        attribute test_matrixDeps : String = "assurance_drivers, config, evidence_identity, svg_accessibility, test_matrix_audit, test_matrix_drivers, test_matrix_runtime";
         attribute test_matrix_auditDeps : String = "config, ste100_check, test_matrix_runtime";
         attribute test_matrix_driversDeps : String = "config, coverage_check, test_matrix_runtime";
         attribute test_matrix_runtimeDeps : String = "config";
@@ -167,6 +236,16 @@ package VanguardArchitecture {
         part qualityRunner : StyleAndQualityGateRunner;
         part hookManager : HookManager;
         part workbenchModelEngine : WorkbenchModelEngine;
+        part releaseAssuranceEvaluator : ReleaseAssuranceEvaluator;
+        part environmentVerifier : EnvironmentVerifier;
+        part containerRunner : ContainerRunner;
+        part escapeRegistryAuditor : EscapeRegistryAuditor;
+        part ruleOwnershipAuditor : RuleOwnershipAuditor;
+        part ruleCorpusRunner : RuleCorpusRunner;
+        part assuranceHistoryEngine : AssuranceHistoryEngine;
+        part portfolioComparisonRunner : PortfolioComparisonRunner;
+        part changeImpactAnalyser : ChangeImpactAnalyser;
+        part assuranceDebtAuditor : AssuranceDebtAuditor;
         part workbenchEditorEngine : WorkbenchEditorEngine;
         part workbenchHttpServer : WorkbenchHttpServer;
         part workbenchFrontendUi : WorkbenchFrontendUi;

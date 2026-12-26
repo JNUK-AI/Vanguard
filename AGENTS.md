@@ -20,17 +20,22 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-002` | `REQ-VG-002-01`..`REQ-VG-002-03` | `vanguard/sysml.py` | `verified` |
 | `REQ-VG-003` | `REQ-VG-003-01`..`REQ-VG-003-05` | `vanguard/traceability.py`, `vanguard/traceability_audit.py`, `vanguard/traceability_granularity.py` | `verified` |
 | `REQ-VG-004` | standalone leaf | `vanguard/abi.py` | `verified` |
-| `REQ-VG-005` | `REQ-VG-005-01`..`REQ-VG-005-06` | `vanguard/proofs.py`, `vanguard/proof_hygiene.py`, `verification/check_obligation.py` | `verified` |
-| `REQ-VG-006` | `REQ-VG-006-01`..`REQ-VG-006-09` | `vanguard/cli.py`, `vanguard.py`, `vanguard/config.py`, `vanguard/config_schema.py`, `vanguard/release_assurance.py` | `verified` / `runtime` |
+| `REQ-VG-005` | `REQ-VG-005-01`..`REQ-VG-005-08` | `vanguard/proofs.py`, `vanguard/proof_hygiene.py`, `vanguard/smt_hygiene.py`, `verification/check_obligation.py` | `verified` |
+| `REQ-VG-006` | `REQ-VG-006-01`..`REQ-VG-006-16` | `vanguard/cli.py`, `vanguard.py`, `vanguard/config.py`, `vanguard/config_schema.py`, `vanguard/config_schema_tables.py`, `vanguard/release_assurance.py` | `verified` / `runtime` |
 | `REQ-VG-007` | standalone leaf | `vanguard/dag_check.py` | `verified` |
 | `REQ-VG-008` | `REQ-VG-008-01`..`REQ-VG-008-05` | `vanguard/ste100_check.py`, `vanguard/ste100_prose.py`, `vanguard/ste100_uk_si.py` | `audited_tcb` |
-| `REQ-VG-009` | `REQ-VG-009-01`..`REQ-VG-009-05` | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py` | `audited_tcb` |
+| `REQ-VG-009` | `REQ-VG-009-01`..`REQ-VG-009-06` | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py` | `audited_tcb` |
 | `REQ-VG-010` | `REQ-VG-010-01`..`REQ-VG-010-03` | `vanguard/hooks.py`, `vanguard/__init__.py` | `audited_tcb` |
-| `REQ-VG-011` | `REQ-VG-011-01`..`REQ-VG-011-12` | `vanguard/test_matrix.py`, `vanguard/test_matrix_drivers.py`, `vanguard/test_matrix_audit.py`, `vanguard/test_matrix_runtime.py`, `vanguard/assurance_drivers.py`, `vanguard/svg_accessibility.py`, `vanguard/python_coverage.py` | `verified` |
+| `REQ-VG-011` | `REQ-VG-011-01`..`REQ-VG-011-14` | `vanguard/test_matrix.py`, `vanguard/test_matrix_drivers.py`, `vanguard/test_matrix_audit.py`, `vanguard/test_matrix_runtime.py`, `vanguard/assurance_drivers.py`, `vanguard/mutation_control.py`, `vanguard/svg_accessibility.py`, `vanguard/python_coverage.py` | `verified` |
 | `REQ-VG-012` | `REQ-VG-012-01`..`REQ-VG-012-05` | `vanguard/commit_report.py`, `vanguard/commit_report_validate.py`, `vanguard/commit_report_scaffold.py` | `verified` |
-| `REQ-VG-013` | `REQ-VG-013-01`..`REQ-VG-013-24` | `vanguard/code_standards.py`, `vanguard/code_standards_misra.py`, `vanguard/code_standards_const.py`, `vanguard/cpp_parser.py`, `vanguard/clang_ast.py`, `vanguard/misra_extra.py`, `vanguard/libclang_abi.py`, `vanguard/libclang_ast.py`, `vanguard/libclang_rules.py` | `verified` |
+| `REQ-VG-013` | `REQ-VG-013-01`..`REQ-VG-013-25` | `vanguard/code_standards.py`, `vanguard/code_standards_misra.py`, `vanguard/code_standards_const.py`, `vanguard/cpp_parser.py`, `vanguard/clang_ast.py`, `vanguard/misra_extra.py`, `vanguard/libclang_abi.py`, `vanguard/libclang_ast.py`, `vanguard/libclang_rules.py` | `verified` |
 | `REQ-VG-014` | `REQ-VG-014-01`..`REQ-VG-014-03` | `vanguard/project_init.py`, `vanguard/project_init_templates.py` | `verified` |
 | `REQ-VG-015` | `REQ-VG-015-01`..`REQ-VG-015-18` | `vanguard/workbench_*.py`, `vanguard/workbench_assets/*` | `verified` / `runtime` |
+| `REQ-VG-016` | `REQ-VG-016-01`..`REQ-VG-016-06` | `vanguard/evidence_schema.py`, `vanguard/evidence_identity.py` | `verified` |
+| `REQ-VG-017` | `REQ-VG-017-01`..`REQ-VG-017-08` | `vanguard/environment_identity.py`, `vanguard/environment_workspace.py`, `vanguard/environment_runner.py`, `vanguard/environment_compare.py` | `verified` / `runtime` |
+| `REQ-VG-018` | `REQ-VG-018-01`..`REQ-VG-018-06` | `vanguard/escape_registry.py`, `vanguard/rule_registry.py` | `verified` / `runtime` |
+| `REQ-VG-019` | `REQ-VG-019-01`..`REQ-VG-019-06` | `vanguard/adjudication.py`, `vanguard/rule_corpus.py`, `vanguard/assurance_history.py`, `vanguard/rule_promotion.py` | `verified` / `runtime` |
+| `REQ-VG-020` | `REQ-VG-020-01`..`REQ-VG-020-06` | `vanguard/consumer_portfolio.py`, `vanguard/change_impact.py`, `vanguard/assurance_debt.py` | `verified` / `runtime` |
 
 ## Mandatory Verification Commands
 
@@ -73,7 +78,10 @@ python3 vanguard.py sysml-verify . build
 
 ## Agent Skills
 
-Discover workspace skills under `.agents/skills/*/SKILL.md`:
+Discover workspace skills under `.agents/skills/*/SKILL.md` (`15` skills):
 
-- **Greenfield Requirements Capture (`greenfield-requirements-capture`):** Read `.agents/skills/greenfield-requirements-capture/SKILL.md` when starting a greenfield project, scoping requirements, or creating a phased plan. The skill captures the concept brief, splits regions of effort, records atomic `shall` requirements, and writes `PLAN.md` with `phases/phase-***.MD`.
-- **Feature Requirements Capture (`feature-requirements-capture`):** Read `.agents/skills/feature-requirements-capture/SKILL.md` when adding a feature or improvement to an existing project. The skill inspects the baseline, splits impacted regions, records requirement deltas, and writes `docs/plans/YYYY-MM-DD-<slug>/PLAN.md` with `phases/phase-***.MD`.
+- **Requirements Capture:** `greenfield-requirements-capture`, `feature-requirements-capture`.
+- **Environments and Reproducibility:** `verification-environment-provisioning`, `verification-environment-diagnosis`, `toolchain-upgrade-assessment`, `reproducibility-assessment`.
+- **Escapes and Rule Governance:** `defect-escape-analysis`, `verification-rule-development`, `verification-integrity-review`.
+- **Corpus and History:** `regression-corpus-maintenance`, `post-release-assessment`.
+- **Portfolio, Impact, Debt, and Releases:** `cross-project-validation`, `change-impact-analysis`, `assurance-debt-review`, `release-assurance-review`.

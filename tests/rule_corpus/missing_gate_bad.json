@@ -1,0 +1,4 @@
+{
+  "expected_gates": ["unit_core", "security_static"],
+  "executed_gates": ["unit_core"]
+}

@@ -418,7 +418,7 @@ package VanguardVerification {
             subsystem = "Core";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/cli.py, vanguard/config.py, vanguard/config_schema.py, vanguard.py, vanguard/release_assurance.py";
+            component = "vanguard/cli.py, vanguard/config.py, vanguard/config_schema.py, vanguard/config_schema_tables.py, vanguard.py, vanguard/release_assurance.py";
             smtProof = "verification/smt/manifest_schema_soundness.py";
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";
@@ -581,12 +581,138 @@ package VanguardVerification {
             status = "verified";
             targetPhase = "Phase 1";
             component = "vanguard/release_assurance.py";
-            smtProof = "verification/smt/test_taxonomy_soundness.py";
+            smtProof = "verification/smt/evidence_integrity_soundness.py";
             bmcProof = "";
             tlaModel = "";
             runtimeTest = "tests/test_release_assurance.py";
-            testCategories = "unit, integration, coverage";
-            testTargets = "unit_core, integration_pipeline, coverage_python";
+            testCategories = "unit, integration, coverage, resilience";
+            testTargets = "unit_core, integration_pipeline, coverage_python, resilience_faults";
+        }
+    }
+
+    verification def VerifyReleaseEvidenceCliDispatch {
+        doc /* Traces release-bundle and evidence-check CLI dispatch and fail-closed exits to CLI tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-006-10";
+            parentRequirementId = "REQ-VG-006";
+            subsystem = "Core";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/cli.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_release_assurance.py";
+            testCategories = "unit, smoke, integration, usability, accessibility";
+            testTargets = "unit_core, smoke_cli, integration_pipeline, usability_cli, accessibility_cli";
+        }
+    }
+
+    verification def VerifyConfigSchemaTableDefinitions {
+        doc /* Traces modular TOML schema table definitions to SMT proofs and schema tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-006-11";
+            parentRequirementId = "REQ-VG-006";
+            subsystem = "Core";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/config_schema_tables.py";
+            smtProof = "verification/smt/manifest_schema_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_config_schema.py";
+            testCategories = "unit, fuzz, coverage";
+            testTargets = "unit_core, fuzz_parsers, coverage_python";
+        }
+    }
+
+    verification def VerifyEnvironmentConfigAccessor {
+        doc /* Traces optional versioned environment manifest accessor and native default fallback. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-006-12";
+            parentRequirementId = "REQ-VG-006";
+            subsystem = "Core";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/config.py";
+            smtProof = "verification/smt/environment_policy_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_environment_identity.py";
+            testCategories = "unit, coverage, resilience";
+            testTargets = "unit_core, coverage_python, resilience_faults";
+        }
+    }
+
+    verification def VerifyEnvironmentCliDispatch {
+        doc /* Traces environment-check and container execution CLI flags fail closed. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-006-13";
+            parentRequirementId = "REQ-VG-006";
+            subsystem = "Core";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/cli.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_environment_runner.py";
+            testCategories = "unit, smoke, integration, usability, accessibility";
+            testTargets = "unit_core, smoke_cli, integration_pipeline, usability_cli, accessibility_cli";
+        }
+    }
+
+    verification def VerifyEscapeAndRuleCliDispatch {
+        doc /* Traces escape-check and rule-audit CLI subcommands and non-zero failure exits. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-006-14";
+            parentRequirementId = "REQ-VG-006";
+            subsystem = "Core";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/cli.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_escape_registry.py";
+            testCategories = "unit, smoke, integration, usability, accessibility";
+            testTargets = "unit_core, smoke_cli, integration_pipeline, usability_cli, accessibility_cli";
+        }
+    }
+
+    verification def VerifyEffectivenessCliDispatch {
+        doc /* Traces rule-test and assurance-history CLI dispatch with filtering and fail-closed exits. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-006-15";
+            parentRequirementId = "REQ-VG-006";
+            subsystem = "Core";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/cli.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_rule_corpus.py";
+            testCategories = "unit, smoke, integration, usability, accessibility";
+            testTargets = "unit_core, smoke_cli, integration_pipeline, usability_cli, accessibility_cli";
+        }
+    }
+
+    verification def VerifyPortfolioAndDebtCliDispatch {
+        doc /* Traces consumer-check and assurance-debt CLI dispatch and non-zero failure exits. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-006-16";
+            parentRequirementId = "REQ-VG-006";
+            subsystem = "Core";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/cli.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_consumer_portfolio.py";
+            testCategories = "unit, smoke, integration, usability, accessibility";
+            testTargets = "unit_core, smoke_cli, integration_pipeline, usability_cli, accessibility_cli";
         }
     }
 
@@ -917,7 +1043,7 @@ package VanguardVerification {
             subsystem = "Testing";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/test_matrix.py, vanguard/test_matrix_drivers.py, vanguard/test_matrix_audit.py, vanguard/test_matrix_runtime.py, vanguard/assurance_drivers.py, vanguard/svg_accessibility.py, vanguard/python_coverage.py";
+            component = "vanguard/test_matrix.py, vanguard/test_matrix_drivers.py, vanguard/test_matrix_audit.py, vanguard/test_matrix_runtime.py, vanguard/assurance_drivers.py, vanguard/mutation_control.py, vanguard/svg_accessibility.py, vanguard/python_coverage.py";
             smtProof = "verification/smt/test_taxonomy_soundness.py";
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";
@@ -1032,6 +1158,42 @@ package VanguardVerification {
             runtimeTest = "tests/test_integration_gates.py";
             testCategories = "integration, resilience";
             testTargets = "integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyMutationOutcomeClassification {
+        doc /* Traces distinct mutation outcome classification to SMT and mutation tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-011-13";
+            parentRequirementId = "REQ-VG-011";
+            subsystem = "Testing";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/mutation_control.py";
+            smtProof = "verification/smt/evidence_integrity_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_assurance_gates.py";
+            testCategories = "unit, resilience, coverage";
+            testTargets = "unit_core, resilience_faults, coverage_python";
+        }
+    }
+
+    verification def VerifyPerGateCoverageOutputs {
+        doc /* Traces distinct per-gate coverage output paths to unit, integration, and coverage tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-011-14";
+            parentRequirementId = "REQ-VG-011";
+            subsystem = "Testing";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/test_matrix_drivers.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_coverage_validation.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
         }
     }
 
@@ -2126,6 +2288,667 @@ package VanguardVerification {
             runtimeTest = "tests/test_workbench_ui.py";
             testCategories = "unit, integration, usability";
             testTargets = "unit_core, integration_pipeline, usability_cli";
+        }
+    }
+
+    verification def VerifyReleaseEvidenceIntegrity {
+        doc /* Parent trace for typed release evidence validation, provenance verification, and run manifest binding. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-016";
+            subsystem = "Assurance";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/evidence_schema.py, vanguard/evidence_identity.py";
+            smtProof = "verification/smt/evidence_integrity_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_release_assurance.py";
+            testCategories = "unit, integration, coverage, resilience";
+            testTargets = "unit_core, integration_pipeline, coverage_python, resilience_faults";
+        }
+    }
+
+    verification def VerifyMatrixPlanGateReconciliation {
+        doc /* Traces matrix plan gate reconciliation against missing, duplicate, and unexpected gates. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-016-01";
+            parentRequirementId = "REQ-VG-016";
+            subsystem = "Assurance";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/evidence_schema.py";
+            smtProof = "verification/smt/evidence_integrity_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_release_assurance.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyTypedEvidenceFieldValidation {
+        doc /* Traces typed counters, finite metrics, non-applicability policy checks, and reason codes. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-016-02";
+            parentRequirementId = "REQ-VG-016";
+            subsystem = "Assurance";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/evidence_schema.py";
+            smtProof = "verification/smt/evidence_integrity_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_release_assurance.py";
+            testCategories = "unit, fuzz, resilience";
+            testTargets = "unit_core, fuzz_parsers, resilience_faults";
+        }
+    }
+
+    verification def VerifyMultiProviderCoverageAdapter {
+        doc /* Traces unrounded Python and C++ coverage summary normalisation to coverage and integration tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-016-03";
+            parentRequirementId = "REQ-VG-016";
+            subsystem = "Assurance";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/evidence_schema.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_coverage_validation.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyProvenanceAndRevisionVerification {
+        doc /* Traces build context provenance and independent Vanguard revision verification. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-016-04";
+            parentRequirementId = "REQ-VG-016";
+            subsystem = "Assurance";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/evidence_identity.py";
+            smtProof = "verification/smt/evidence_integrity_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_release_assurance.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyRunManifestBinding {
+        doc /* Traces run manifest creation, artefact hashing, and stale rerun rejection. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-016-05";
+            parentRequirementId = "REQ-VG-016";
+            subsystem = "Assurance";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/evidence_identity.py";
+            smtProof = "verification/smt/evidence_integrity_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_release_assurance.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyCanonicalBundleExport {
+        doc /* Traces separation of volatile execution metadata from canonical release decision content. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-016-06";
+            parentRequirementId = "REQ-VG-016";
+            subsystem = "Assurance";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/evidence_identity.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_portability_reproducibility.py";
+            testCategories = "unit, integration, system, coverage";
+            testTargets = "unit_core, integration_pipeline, system_e2e, coverage_python";
+        }
+    }
+
+    verification def VerifyReproducibleVerificationEnvironments {
+        doc /* Parent trace for pinned container environment validation, execution, and upgrade comparison. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-017";
+            subsystem = "Environment";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/environment_identity.py, vanguard/environment_runner.py, vanguard/environment_workspace.py, vanguard/environment_compare.py";
+            smtProof = "verification/smt/environment_policy_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_environment_identity.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyEnvironmentIdentityValidation {
+        doc /* Traces pinned image digest, tool inventory, platform, and runtime validation. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-017-01";
+            parentRequirementId = "REQ-VG-017";
+            subsystem = "Environment";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/environment_identity.py";
+            smtProof = "verification/smt/environment_policy_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_environment_identity.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyEnvironmentHostMetadataCapture {
+        doc /* Traces local runtime version, resolved digest, host kernel, and resource limit capture. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-017-02";
+            parentRequirementId = "REQ-VG-017";
+            subsystem = "Environment";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/environment_identity.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_environment_identity.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyDisposableOfflineContainerLaunch {
+        doc /* Traces disposable non-privileged offline container argument construction and cache isolation. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-017-03";
+            parentRequirementId = "REQ-VG-017";
+            subsystem = "Environment";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/environment_runner.py";
+            smtProof = "verification/smt/environment_policy_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_environment_runner.py";
+            testCategories = "unit, integration, security, resilience";
+            testTargets = "unit_core, integration_pipeline, security_static, resilience_faults";
+        }
+    }
+
+    verification def VerifyContainerPolicyGuards {
+        doc /* Traces recursive launch, automatic pull, and silent native fallback rejection. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-017-04";
+            parentRequirementId = "REQ-VG-017";
+            subsystem = "Environment";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/environment_runner.py";
+            smtProof = "verification/smt/environment_policy_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_environment_runner.py";
+            testCategories = "unit, security, resilience";
+            testTargets = "unit_core, security_static, resilience_faults";
+        }
+    }
+
+    verification def VerifyContainerExitAndCleanup {
+        doc /* Traces inner exit propagation, fault classification, and run-scoped cleanup. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-017-05";
+            parentRequirementId = "REQ-VG-017";
+            subsystem = "Environment";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/environment_runner.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_environment_runner.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyDisposableWorkspaceStaging {
+        doc /* Traces pre-copy digest verification, Git metadata preservation, and KVM mount gating. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-017-08";
+            parentRequirementId = "REQ-VG-017";
+            subsystem = "Environment";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/environment_workspace.py";
+            smtProof = "verification/smt/environment_policy_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_environment_runner.py";
+            testCategories = "unit, integration, security, resilience";
+            testTargets = "unit_core, integration_pipeline, security_static, resilience_faults";
+        }
+    }
+
+    verification def VerifyEnvironmentUpgradeComparison {
+        doc /* Traces rule verdict, proof, coverage, duration, and memory diffs across candidate images. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-017-06";
+            parentRequirementId = "REQ-VG-017";
+            subsystem = "Environment";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/environment_compare.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_environment_compare.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyProofRegressionAndLaneSummary {
+        doc /* Traces proof regression holds, rollback digest verification, and incomplete lane markers. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-017-07";
+            parentRequirementId = "REQ-VG-017";
+            subsystem = "Environment";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/environment_compare.py";
+            smtProof = "verification/smt/environment_policy_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_environment_compare.py";
+            testCategories = "unit, resilience";
+            testTargets = "unit_core, resilience_faults";
+        }
+    }
+
+    verification def VerifyDefectEscapeAndRuleOwnership {
+        doc /* Parent trace for defect escape registry validation and verification rule ownership audits. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-018";
+            subsystem = "Assurance";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/escape_registry.py, vanguard/rule_registry.py";
+            smtProof = "verification/smt/escape_rule_lifecycle_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_escape_registry.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyEscapeSchemaAndClassification {
+        doc /* Traces versioned escape schemas, offline evidence links, and release-exposure classification. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-018-01";
+            parentRequirementId = "REQ-VG-018";
+            subsystem = "Assurance";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/escape_registry.py";
+            smtProof = "verification/smt/escape_rule_lifecycle_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_escape_registry.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyEscapeLifecycleAndCauses {
+        doc /* Traces escape lifecycle transitions, cause codes, disposition rationales, and reopening. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-018-02";
+            parentRequirementId = "REQ-VG-018";
+            subsystem = "Assurance";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/escape_registry.py";
+            smtProof = "verification/smt/escape_rule_lifecycle_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_escape_registry.py";
+            testCategories = "unit, resilience";
+            testTargets = "unit_core, resilience_faults";
+        }
+    }
+
+    verification def VerifyEscapeIntegrityRejection {
+        doc /* Traces duplicate ID, unknown obligation, missing evidence, and ESC-UNKNOWN closure rejection. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-018-03";
+            parentRequirementId = "REQ-VG-018";
+            subsystem = "Assurance";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/escape_registry.py";
+            smtProof = "verification/smt/escape_rule_lifecycle_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_escape_registry.py";
+            testCategories = "unit, resilience, fuzz";
+            testTargets = "unit_core, resilience_faults, fuzz_parsers";
+        }
+    }
+
+    verification def VerifyRuleRegistrySchema {
+        doc /* Traces machine-readable rule registry storage for existing rule identifiers and metadata. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-018-04";
+            parentRequirementId = "REQ-VG-018";
+            subsystem = "Assurance";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/rule_registry.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_rule_registry.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyRuleBidirectionalLinkAudit {
+        doc /* Traces bidirectional link checks and distinct namespace enforcement across IDs. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-018-05";
+            parentRequirementId = "REQ-VG-018";
+            subsystem = "Assurance";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/rule_registry.py";
+            smtProof = "verification/smt/escape_rule_lifecycle_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_rule_registry.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyRuleOwnershipAndLifecycleAudit {
+        doc /* Traces duplicate rule ID, unknown owner, transition, and promoted control enforcement. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-018-06";
+            parentRequirementId = "REQ-VG-018";
+            subsystem = "Assurance";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/rule_registry.py";
+            smtProof = "verification/smt/escape_rule_lifecycle_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_rule_registry.py";
+            testCategories = "unit, resilience";
+            testTargets = "unit_core, resilience_faults";
+        }
+    }
+
+    verification def VerifyRuleEffectivenessAndHistory {
+        doc /* Parent trace for manifest-driven rule corpora, finding adjudications, operational metrics, and promotion gating. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-019";
+            subsystem = "Assurance";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/adjudication.py, vanguard/rule_corpus.py, vanguard/assurance_history.py, vanguard/rule_promotion.py";
+            smtProof = "verification/smt/effectiveness_history_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_rule_corpus.py";
+            testCategories = "unit, integration, coverage, resilience";
+            testTargets = "unit_core, integration_pipeline, coverage_python, resilience_faults";
+        }
+    }
+
+    verification def VerifyRuleCorpusExecution {
+        doc /* Traces isolated manifest fixture execution and exact diagnostic location matching. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-019-01";
+            parentRequirementId = "REQ-VG-019";
+            subsystem = "Assurance";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/rule_corpus.py";
+            smtProof = "verification/smt/effectiveness_history_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_rule_corpus.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyRuleCorpusPairedControls {
+        doc /* Traces paired legitimate and negative fixture enforcement and inventory anomaly rejection. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-019-02";
+            parentRequirementId = "REQ-VG-019";
+            subsystem = "Assurance";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/rule_corpus.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_rule_corpus.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyFindingAdjudicationStore {
+        doc /* Traces structured finding adjudications and separation of unresolved findings. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-019-03";
+            parentRequirementId = "REQ-VG-019";
+            subsystem = "Assurance";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/adjudication.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_rule_corpus.py";
+            testCategories = "unit, coverage, resilience";
+            testTargets = "unit_core, coverage_python, resilience_faults";
+        }
+    }
+
+    verification def VerifyImmutableAssuranceHistory {
+        doc /* Traces immutable observation storage, idempotent deduplication, and order-independent conflict rejection. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-019-04";
+            parentRequirementId = "REQ-VG-019";
+            subsystem = "Assurance";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/assurance_history.py";
+            smtProof = "verification/smt/effectiveness_history_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_assurance_history.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyOperationalAssuranceMetrics {
+        doc /* Traces eleven operational measures with explicit numerators, denominators, SI units, and unavailable ratios. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-019-05";
+            parentRequirementId = "REQ-VG-019";
+            subsystem = "Assurance";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/assurance_history.py";
+            smtProof = "verification/smt/effectiveness_history_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_assurance_history.py";
+            testCategories = "unit, coverage";
+            testTargets = "unit_core, coverage_python";
+        }
+    }
+
+    verification def VerifyGovernedRulePromotion {
+        doc /* Traces promotion stage transitions, enforcement prerequisite gating, and documented demotions. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-019-06";
+            parentRequirementId = "REQ-VG-019";
+            subsystem = "Assurance";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/rule_promotion.py";
+            smtProof = "verification/smt/effectiveness_history_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_assurance_history.py";
+            testCategories = "unit, resilience";
+            testTargets = "unit_core, resilience_faults";
+        }
+    }
+
+    verification def VerifyCrossProjectImpactAndAssuranceDebt {
+        doc /* Parent trace for consumer portfolio comparisons, advisory change impact, and assurance debt auditing. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-020";
+            subsystem = "Portfolio";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/consumer_portfolio.py, vanguard/change_impact.py, vanguard/assurance_debt.py";
+            smtProof = "verification/smt/portfolio_debt_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_consumer_portfolio.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyConsumerOverlaySnapshotExecution {
+        doc /* Traces opt-in consumer manifests, disposable overlay snapshots, and unchanged worktrees and gitlinks. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-020-01";
+            parentRequirementId = "REQ-VG-020";
+            subsystem = "Portfolio";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/consumer_portfolio.py";
+            smtProof = "verification/smt/portfolio_debt_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_consumer_portfolio.py";
+            testCategories = "unit, integration, security, resilience";
+            testTargets = "unit_core, integration_pipeline, security_static, resilience_faults";
+        }
+    }
+
+    verification def VerifyConsumerFindingClassification {
+        doc /* Traces pinned-versus-candidate finding deltas, unavailable consumer reporting, and synthetic metric segregation. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-020-02";
+            parentRequirementId = "REQ-VG-020";
+            subsystem = "Portfolio";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/consumer_portfolio.py";
+            smtProof = "verification/smt/portfolio_debt_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_consumer_portfolio.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyChangeImpactMapping {
+        doc /* Traces diff-to-obligation mapping across models, code, proofs, tests, and consumers with explained edges. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-020-03";
+            parentRequirementId = "REQ-VG-020";
+            subsystem = "Portfolio";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/change_impact.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_change_impact.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyAdvisoryImpactFallback {
+        doc /* Traces advisory selection and full applicable gate fallback on unresolved dependency edges. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-020-04";
+            parentRequirementId = "REQ-VG-020";
+            subsystem = "Portfolio";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/change_impact.py";
+            smtProof = "verification/smt/portfolio_debt_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_change_impact.py";
+            testCategories = "unit, resilience";
+            testTargets = "unit_core, resilience_faults";
+        }
+    }
+
+    verification def VerifyAssuranceDebtInventory {
+        doc /* Traces unified debt inventory preserving existing TCB.md and waiver formats. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-020-05";
+            parentRequirementId = "REQ-VG-020";
+            subsystem = "Portfolio";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/assurance_debt.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_assurance_debt.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyAssuranceDebtExpiryBlocking {
+        doc /* Traces owner, review date, disposition checks, and expired mandatory exception blocking without auto-renewal. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-020-06";
+            parentRequirementId = "REQ-VG-020";
+            subsystem = "Portfolio";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/assurance_debt.py";
+            smtProof = "verification/smt/portfolio_debt_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_assurance_debt.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
         }
     }
 }

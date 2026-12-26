@@ -24,12 +24,33 @@ def sha256_file(path: pathlib.Path) -> str:
     return h.hexdigest()
 
 
+def translate_tool_path(raw_path: str, path_map: dict[str, str] | None = None) -> str:
+    """Translate documented tool path prefixes without altering locked hashes or files.
+
+    @satisfies REQ-VG-001-01
+    """
+    translated = raw_path
+    mapping = dict(path_map or {})
+    env_map = os.environ.get("VANGUARD_TOOL_PATH_MAP", "").strip()
+    if env_map:
+        try:
+            loaded = json.loads(env_map)
+            if isinstance(loaded, dict):
+                mapping = {**{str(k): str(v) for k, v in loaded.items()}, **mapping}
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f"Invalid JSON in VANGUARD_TOOL_PATH_MAP: {exc}") from exc
+    for prefix, replacement in mapping.items():
+        if prefix and translated.startswith(prefix):
+            return replacement + translated[len(prefix):]
+    return translated
+
+
 def resolve_tool_path(source_root: pathlib.Path, raw_path: str) -> pathlib.Path:
     """Resolve a tool path, supporting ${VANGUARD_TOOLS_DIR} and source_root-relative paths.
 
     @satisfies REQ-VG-001-01
     """
-    expanded = raw_path
+    expanded = translate_tool_path(raw_path)
     if "${VANGUARD_TOOLS_DIR}" in expanded:
         tools_dir = os.environ.get("VANGUARD_TOOLS_DIR")
         if tools_dir:

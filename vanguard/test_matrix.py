@@ -9,6 +9,12 @@ from typing import Any, Callable
 
 from .assurance_drivers import _run_cpp_stack_budget_driver, _run_source_mutation_driver
 from .config import VanguardConfig
+from .evidence_identity import (
+    compute_expected_context,
+    create_run_manifest,
+    finalise_run_manifest,
+    resolve_vanguard_revision,
+)
 from .svg_accessibility import _run_svg_accessibility_driver
 from .test_matrix_audit import (
     _run_cli_ux_a11y_driver,
@@ -218,16 +224,16 @@ def resolve_test_matrix_plan(config: VanguardConfig) -> tuple[str, list[dict[str
     return profile, gates, waivers
 
 
-def run_test_matrix(config: VanguardConfig, build_dir: pathlib.Path | None = None) -> dict[str, Any]:
-    """Execute all configured testing-matrix gates and emit a structured summary report.
+def _execute_matrix_gates(
+    config: VanguardConfig,
+    gates: list[dict[str, Any]],
+    build_dir: pathlib.Path | None,
+    default_timeout: float,
+) -> list[dict[str, Any]]:
+    """Execute each configured matrix gate sequentially and emit progress lines.
 
     @satisfies REQ-VG-011-01
     """
-    profile, gates, waivers = resolve_test_matrix_plan(config)
-    fallback_timeout = config.testing.get("timeout_s", config.testing.get("timeout_sec", 60.0))  # si-compat
-    default_timeout = float(
-        config.testing.get("default_timeout_s", config.testing.get("default_timeout_sec", fallback_timeout))  # si-compat
-    )
     results: list[dict[str, Any]] = []
     for gate in gates:
         driver = str(gate["driver"])
@@ -242,31 +248,71 @@ def run_test_matrix(config: VanguardConfig, build_dir: pathlib.Path | None = Non
             f"({res['tests_run']} checks, {res['seconds']} s, {rss_txt})"
         )
         results.append(res)
-    categories_passed = sorted({
-        r["category"]
-        for r in results
-        if _gate_satisfies_closure(r)
-    })
-    excluded = _collect_excluded_paths(config)
+    return results
+
+
+def _finalise_matrix_run(
+    build_dir: pathlib.Path | None,
+    manifest: dict[str, Any] | None,
+    report: dict[str, Any],
+    post_source_digest: str,
+) -> None:
+    """Write test_matrix_report.json and finalise the run manifest with artefact hashes.
+
+    @satisfies REQ-VG-011-01
+    """
+    if build_dir is None or manifest is None:
+        return
+    out_dir = build_dir.resolve() / "verification"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    report_path = out_dir / "test_matrix_report.json"
+    report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    artefacts: dict[str, pathlib.Path] = {report_path.name: report_path}
+    for res in report["gates"]:
+        sp = res.get("details", {}).get("summary_path")
+        if isinstance(sp, str) and pathlib.Path(sp).is_file():
+            p = pathlib.Path(sp)
+            artefacts[p.name] = p
+    finalise_run_manifest(build_dir, manifest, artefacts, status="COMPLETE", post_source_digest=post_source_digest)
+    print(f"Wrote test matrix report to {report_path}")
+
+
+def run_test_matrix(config: VanguardConfig, build_dir: pathlib.Path | None = None) -> dict[str, Any]:
+    """Execute all configured testing-matrix gates and emit a structured summary report.
+
+    @satisfies REQ-VG-011-01
+    """
+    profile, gates, waivers = resolve_test_matrix_plan(config)
+    fallback_timeout = config.testing.get("timeout_s", config.testing.get("timeout_sec", 60.0))  # si-compat
+    default_timeout = float(
+        config.testing.get("default_timeout_s", config.testing.get("default_timeout_sec", fallback_timeout))  # si-compat
+    )
+    pre_ctx = compute_expected_context(config, build_dir)
+    manifest = create_run_manifest(build_dir, config) if build_dir is not None else None
+    try:
+        results = _execute_matrix_gates(config, gates, build_dir, default_timeout)
+    except Exception:
+        if build_dir is not None and manifest is not None:
+            finalise_run_manifest(build_dir, manifest, {}, status="FAILED")
+        raise
+    post_ctx = compute_expected_context(config, build_dir)
+    if post_ctx["source_digest"] != pre_ctx["source_digest"]:
+        if build_dir is not None and manifest is not None:
+            finalise_run_manifest(build_dir, manifest, {}, status="SOURCE_DRIFT", post_source_digest=post_ctx["source_digest"])
+        raise RuntimeError("Source digest changed during test-matrix execution (SOURCE_DRIFT_DETECTED)")
+    categories_passed = sorted({r["category"] for r in results if _gate_satisfies_closure(r)})
     report: dict[str, Any] = {
         "status": "PASS",
         "profile": profile,
-        "build_context": {
-            "source_digest": compute_source_digest(config.source_root, None, excluded),
-            "config_digest": compute_config_digest(config),
-            "toolchain_identity": compute_toolchain_identity(config),
-        },
+        "run_id": manifest["run_id"] if manifest is not None else "",
+        "vanguard_revision": resolve_vanguard_revision(),
+        "build_context": pre_ctx,
         "categories_canonical": list(CANONICAL_TEST_CATEGORIES),
         "categories_passed": categories_passed,
         "waivers": waivers,
         "gates": results,
     }
-    if build_dir is not None:
-        out_dir = build_dir.resolve() / "verification"
-        out_dir.mkdir(parents=True, exist_ok=True)
-        report_path = out_dir / "test_matrix_report.json"
-        report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-        print(f"Wrote test matrix report to {report_path}")
+    _finalise_matrix_run(build_dir, manifest, report, post_ctx["source_digest"])
     print(
         f"[PASS] Test matrix passed (profile={profile}, gates={len(results)}, "
         f"categories={len(categories_passed)}/{len(CANONICAL_TEST_CATEGORIES)}, waivers={len(waivers)})"
