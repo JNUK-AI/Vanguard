@@ -305,6 +305,10 @@ def _audit_bmc_mutator_coverage(
     if not trace_rows or not bool(proofs_cfg.get("require_bmc_mutator_coverage", False)):
         return []
     waivers = {str(w) for w in proofs_cfg.get("bmc_mutator_waivers", [])}
+    findings: list[str] = []
+    if "max_bmc_mutator_waivers" in proofs_cfg and len(waivers) > int(proofs_cfg["max_bmc_mutator_waivers"]):
+        limit = int(proofs_cfg["max_bmc_mutator_waivers"])
+        findings.append(f"BMC mutator waiver count {len(waivers)} exceeds cap {limit}")
     raw_prefixes = list(proofs_cfg.get("bmc_linkage_prefixes", proofs_cfg.get("bmc_include_dirs", ["include"])))
     prefixes = tuple(p.rstrip("/") + "/" for p in raw_prefixes if p)
     texts = {
@@ -312,7 +316,6 @@ def _audit_bmc_mutator_coverage(
         for h in harnesses
     }
     eligible = [r for r in trace_rows if r.get("status") == "verified" and not r.get("is_parent")]
-    findings: list[str] = []
     for row in eligible:
         findings.extend(_check_row_mutator_coverage(row, config.source_root, texts, prefixes, waivers))
     return findings

@@ -28,6 +28,23 @@ _FLOAT_TYPES = frozenset({"float", "double", "long double"})
 _AMBIGUOUS_NAMES = frozenset({"l", "O"})
 _SIDE_EFFECT_OPCODES = frozenset({"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=", "++", "--"})
 _TERMINAL_KIND_NAMES = frozenset({"BreakStmt", "ReturnStmt", "CXXThrowExpr"})
+_VOID_CAST_CALL_RE = re.compile(
+    r"(?:\(\s*void\s*\)|static_cast\s*<\s*void\s*>\s*\()\s*[A-Za-z_][A-Za-z0-9_:]*\s*\("
+)
+
+
+def check_discarded_void_calls(masked_lines: list[str]) -> list[tuple[int, str, str]]:
+    """Flag C and C++ calls whose return values are discarded through void casts.
+
+    @satisfies REQ-VG-013-11
+    """
+    findings: list[tuple[int, str, str]] = []
+    for lineno, line in enumerate(masked_lines, start=1):
+        if _VOID_CAST_CALL_RE.search(line):
+            findings.append(
+                (lineno, "MISRA-M23-039", "Discarded function return value via void cast; handle status explicitly.")
+            )
+    return findings
 
 
 def _desugared_type(type_info: Any) -> str:

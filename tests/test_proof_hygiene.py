@@ -16,9 +16,10 @@ sys.path.insert(0, str(ROOT))
 
 from vanguard.config import load_config
 from vanguard.coverage_check import run_coverage_check
+from vanguard.misra_extra import check_discarded_void_calls
 from vanguard.proof_hygiene import audit_proof_hygiene
 from vanguard.proofs import run_bmc_proofs, run_tla_checks
-from vanguard.sanitisers_check import _check_stateful_differential_policy
+from vanguard.sanitisers_check import _check_no_ndebug_flags, _check_stateful_differential_policy
 from vanguard.test_matrix import resolve_test_matrix_plan
 
 
@@ -332,7 +333,7 @@ class ProofHygieneAndVacuityTests(unittest.TestCase):
             src.write_text("int LLVMFuzzerTestOneInput() { return 0; }\n", encoding="utf-8")
             targets = [{"name": "seq", "kind": "stateful_differential", "source": "fuzz_seq.cpp", "run_args": ["-runs=1000"]}]
             self.assertFalse(_check_stateful_differential_policy(root, cfg, targets))
-            src.write_text("void f(int n){ for (int i = 0; i < n; ++i) { if (i) { assert(i > 0); } } }\n", encoding="utf-8")
+            src.write_text("void f(int n){ for (int i = 0; i < n; ++i) { if (i) { assert(i == i); } } }\n", encoding="utf-8")
             low_targets = [{"name": "seq", "kind": "stateful_differential", "source": "fuzz_seq.cpp", "run_args": ["-runs=10"]}]
             self.assertFalse(_check_stateful_differential_policy(root, cfg, low_targets))
             self.assertTrue(_check_stateful_differential_policy(root, cfg, targets))
@@ -365,6 +366,29 @@ class ProofHygieneAndVacuityTests(unittest.TestCase):
             (root / "vanguard.toml").write_text(text + "fault_injection = true\n", encoding="utf-8")
             _, gates, _ = resolve_test_matrix_plan(load_config(root))
             self.assertEqual(len(gates), 8)
+
+    def test_void_cast_ndebug_and_waiver_cap_policies(self) -> None:
+        hits = check_discarded_void_calls(["(void)releaseExtent(a, r);", "static_cast<void>(foo(x));", "ok(x);"])
+        self.assertEqual([h[1] for h in hits], ["MISRA-M23-039", "MISRA-M23-039"])
+        cfg = {"forbid_ndebug_in_sanitisers": True}
+        self.assertFalse(_check_no_ndebug_flags(cfg, [{"name": "f", "flags": ["-O1", "-DNDEBUG"]}], []))
+        self.assertTrue(_check_no_ndebug_flags(cfg, [{"name": "f", "flags": ["-O1"]}], []))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            inc, bmc = root / "include" / "core", root / "bmc"
+            inc.mkdir(parents=True)
+            bmc.mkdir(parents=True)
+            (inc / "a.hpp").write_text("inline void mut(int& x) { x = 1; }\n", encoding="utf-8")
+            (bmc / "b.cpp").write_text('#include "core/a.hpp"\nextern int nondet_int(void);\nint main(){return nondet_int();}\n', encoding="utf-8")
+            (root / "vanguard.toml").write_text(
+                '[proofs]\nbmc_dirs = ["bmc"]\nbmc_include_dirs = ["include"]\n'
+                'require_bmc_mutator_coverage = true\nbmc_mutator_waivers = ["include/core/a.hpp", "include/core/b.hpp"]\n'
+                "max_bmc_mutator_waivers = 1\n",
+                encoding="utf-8",
+            )
+            rows: list[dict[str, object]] = [{"id": "R1", "status": "verified", "is_parent": False, "component": "include/core/a.hpp", "proofs": ["bmc/b.cpp"]}]
+            with self.assertRaisesRegex(RuntimeError, "Proof hygiene audit failed"):
+                audit_proof_hygiene(load_config(root), rows)
 
 
 if __name__ == "__main__":

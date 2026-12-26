@@ -20,7 +20,7 @@ from .code_standards_const import (
     _track_static_method_line,
 )
 from .cpp_parser import CppParsedUnit, extract_cpp_namespaces, parse_cpp_source
-from .misra_extra import check_misra_extra_lexical, evaluate_misra_extra_ast
+from .misra_extra import check_discarded_void_calls, check_misra_extra_lexical, evaluate_misra_extra_ast
 
 _CPP23_EXEMPTIONS: dict[str, str] = {
     "std-expected": "Monadic error return values with std::expected and std::unexpected.",
@@ -235,6 +235,12 @@ def analyse_cpp_misra_lexical(
         StandardsFinding(rel, lineno, rule_id, "misra_cpp23", message)
         for lineno, rule_id, message in check_misra_extra_lexical(list(unit.masked_lines), lines, exempt_map)
     )
+    if bool(cfg.get("forbid_void_cast_calls", False)):
+        findings.extend(
+            StandardsFinding(rel, lineno, rule_id, "misra_cpp23", message)
+            for lineno, rule_id, message in check_discarded_void_calls(list(unit.masked_lines))
+            if not _is_rule_exempt(lineno, rule_id, exempt_map)
+        )
     return findings, exempt_map, valid_count
 
 

@@ -17,6 +17,28 @@ _FUZZ_COV_RE = re.compile(r"\bcov:\s*(\d+)")
 _FUZZ_LOOP_RE = re.compile(r"\b(?:for|while)\s*\(")
 _FUZZ_DISPATCH_RE = re.compile(r"\b(?:switch|if)\s*\(")
 _FUZZ_RUNS_ARG_RE = re.compile(r"^-runs=(\d+)$")
+_FUZZ_EQ_ASSERT_RE = re.compile(r"\bassert\s*\([^;\n]*==[^;\n]*\)")
+_NDEBUG_FLAG_RE = re.compile(r"^-DNDEBUG(?:=.*)?$")
+
+
+def _check_no_ndebug_flags(
+    san_cfg: dict[str, Any],
+    fuzz_targets: list[dict[str, Any]],
+    test_suites: list[dict[str, Any]],
+) -> bool:
+    """Reject `-DNDEBUG` compiler flags across fuzz targets and sanitiser suites when opted in.
+
+    @satisfies REQ-VG-009-04
+    """
+    if not bool(san_cfg.get("forbid_ndebug_in_sanitisers", False)):
+        return True
+    for entry in [*fuzz_targets, *test_suites]:
+        name = str(entry.get("name", "target"))
+        for flag in entry.get("flags", []):
+            if _NDEBUG_FLAG_RE.match(str(flag).strip()):
+                print(f"[FAIL] Target {name} disables assertions with {flag}", file=sys.stderr)
+                return False
+    return True
 
 
 def _parse_fuzz_runs(run_args: list[str]) -> int:
@@ -52,8 +74,8 @@ def _check_stateful_differential_policy(
         if not (_FUZZ_LOOP_RE.search(text) and _FUZZ_DISPATCH_RE.search(text)):
             print(f"[FAIL] Stateful fuzz target {name} lacks operation loop or branch dispatch", file=sys.stderr)
             return False
-        if not _FUZZ_ASSERT_RE.search(text):
-            print(f"[FAIL] Stateful fuzz target {name} lacks invariant assertion check", file=sys.stderr)
+        if not _FUZZ_ASSERT_RE.search(text) or not _FUZZ_EQ_ASSERT_RE.search(text):
+            print(f"[FAIL] Stateful fuzz target {name} lacks exact equality invariant assertion", file=sys.stderr)
             return False
         runs = _parse_fuzz_runs(list(ft.get("run_args", [])))
         if runs < min_runs:
@@ -243,6 +265,9 @@ def run_sanitisers_check(config: VanguardConfig, build_dir: pathlib.Path) -> int
         return 1
 
     if not _check_stateful_differential_policy(root, san_cfg, fuzz_targets):
+        return 1
+
+    if not _check_no_ndebug_flags(san_cfg, fuzz_targets, test_suites):
         return 1
 
     default_incs = [f"-I{root / inc}" for inc in san_cfg.get("include_dirs", ["include"])]
