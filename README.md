@@ -59,6 +59,46 @@ esbmc --version
 
 Pin `esbmc` in `verification/toolchain.lock` with `executable`, `version`, and `sha256` fields under `"tools"`.
 
+**Rootless Podman (optional, no `KVM` required):**
+
+Use rootless Podman for offline containerised verification without `/dev/kvm`.
+`KVM` applies only to optional `QEMU` `VM` boot tests.
+Install Podman with `sudo dnf install -y podman` on Fedora or `sudo apt-get install -y podman` on Debian and Ubuntu.
+Stage pinned tools, build `containers/full/Containerfile`, and print the immutable `@sha256:` image digest:
+
+```bash
+mkdir -p /tmp/vanguard-image-ctx/tools
+cp containers/full/Containerfile /tmp/vanguard-image-ctx/Containerfile
+cp -L .cache/verify-tools/bin/syster /tmp/vanguard-image-ctx/tools/syster
+cp -L .cache/verify-tools/tlc/tla2tools.jar /tmp/vanguard-image-ctx/tools/tla2tools.jar
+podman build -t localhost/vanguard-full:local -f /tmp/vanguard-image-ctx/Containerfile /tmp/vanguard-image-ctx
+podman inspect --format '{{index .RepoDigests 0}}' localhost/vanguard-full:local
+rm -rf /tmp/vanguard-image-ctx
+```
+
+Enable offline Podman runs in `vanguard.toml` (or an opt-in override passed via `--config`):
+
+```toml
+[environment]
+provider = "oci"
+runtime = "podman"
+image = "localhost/vanguard-full@sha256:<observed-digest>"
+platform = "linux/amd64"
+require_for_release = false
+
+[environment.resources]
+cpus = 4
+memory_bytes = 8000000000
+pids_limit = 2048
+```
+
+Verify the image identity and run offline checks (`--pull=never --network=none --read-only`):
+
+```bash
+python3 vanguard.py environment-check .
+python3 vanguard.py sysml-verify . build/podman_out --container
+```
+
 ## Consumption via Git Submodule
 
 Add Vanguard to a project repository:
