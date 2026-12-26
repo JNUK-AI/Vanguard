@@ -399,22 +399,22 @@ def _render_svg_bar_rows(
         del_w = int(round((deleted / max_val) * plot_w))
         label = f"{name} ({file_count}f)"
         elements.extend([
-            f'  <text x="{left_pad - 10}" y="{y_base + 22}" text-anchor="end" font-family="monospace" font-size="11" fill="#0f172a">{html.escape(label)}</text>',
-            f'  <rect x="{left_pad}" y="{y_base + 6}" width="{max(add_w, 1 if added else 0)}" height="12" fill="#15803d" rx="2"/>',
-            f'  <text x="{left_pad + add_w + 6}" y="{y_base + 16}" font-family="monospace" font-size="10" fill="#166534">+{added}</text>',
-            f'  <rect x="{left_pad}" y="{y_base + 21}" width="{max(del_w, 1 if deleted else 0)}" height="12" fill="#b91c1c" rx="2"/>',
-            f'  <text x="{left_pad + del_w + 6}" y="{y_base + 31}" font-family="monospace" font-size="10" fill="#991b1b">-{deleted}</text>',
+            f'  <text x="{left_pad - 12}" y="{y_base + 23}" text-anchor="end" font-family="monospace" font-size="11.5" font-weight="700" fill="#ffffff">{html.escape(label)}</text>',
+            f'  <rect x="{left_pad}" y="{y_base + 6}" width="{max(add_w, 2 if added else 0)}" height="12" fill="#67e8f9" rx="2"/>',
+            f'  <text x="{left_pad + add_w + 8}" y="{y_base + 16}" font-family="monospace" font-size="11" font-weight="700" fill="#67e8f9">+{added}</text>',
+            f'  <rect x="{left_pad}" y="{y_base + 22}" width="{max(del_w, 2 if deleted else 0)}" height="12" fill="#fcd34d" rx="2"/>',
+            f'  <text x="{left_pad + del_w + 8}" y="{y_base + 32}" font-family="monospace" font-size="11" font-weight="700" fill="#fcd34d">-{deleted}</text>',
         ])
     return elements
 
 
 def render_diff_profile_svg(title: str, subsystem_rows: list[tuple[str, int, int, int]]) -> str:
-    """Render a standalone vector SVG horizontal bar chart of line additions and deletions.
+    """Render an accessible cyber-nautical SVG bar chart of additions and deletions.
 
     @satisfies REQ-VG-012-03
     """
     rows = subsystem_rows[:10] if subsystem_rows else [("(empty)", 0, 0, 0)]
-    row_h, top_pad, bottom_pad, left_pad, right_pad, width = 38, 78, 64, 165, 95, 820
+    row_h, top_pad, bottom_pad, left_pad, right_pad, width = 40, 96, 66, 178, 98, 900
     plot_w = width - left_pad - right_pad
     height = top_pad + len(rows) * row_h + bottom_pad
 
@@ -424,28 +424,33 @@ def render_diff_profile_svg(title: str, subsystem_rows: list[tuple[str, int, int
     max_val = max(max(max(added, deleted) for _, _, added, deleted in rows), 10)
     mean_churn = statistics.fmean(totals) if totals else 0.0
     stdev_churn = statistics.pstdev(totals) if len(totals) > 1 else 0.0
+    safe_title = html.escape(title)
 
     parts = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{html.escape(title)}">',  # sec-allow svg-ns
-        f'  <title>{html.escape(title)}</title>',
-        f'  <rect x="0" y="0" width="{width}" height="{height}" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>',
-        f'  <text x="{width // 2}" y="28" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="700" fill="#0f172a">{html.escape(title)}</text>',
-        f'  <text x="{width // 2}" y="48" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#475569">Total +{total_added} / -{total_deleted} LOC | mean = {mean_churn:.1f} LOC | sigma = {stdev_churn:.1f} LOC</text>',
-        f'  <rect x="{left_pad}" y="58" width="12" height="10" fill="#15803d"/>',
-        f'  <text x="{left_pad + 18}" y="67" font-family="sans-serif" font-size="11" fill="#1e293b">Added lines</text>',
-        f'  <rect x="{left_pad + 108}" y="58" width="12" height="10" fill="#b91c1c"/>',
-        f'  <text x="{left_pad + 126}" y="67" font-family="sans-serif" font-size="11" fill="#1e293b">Deleted lines</text>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-labelledby="dp-title dp-desc">',  # sec-allow svg-ns
+        f'  <title id="dp-title">{safe_title}</title>',
+        f'  <desc id="dp-desc">Accessible diff profile chart showing +{total_added} added and -{total_deleted} deleted lines.</desc>',
+        f'  <rect x="0" y="0" width="{width}" height="{height}" rx="14" fill="#080d14"/>',
+        f'  <rect x="8" y="8" width="{width - 16}" height="{height - 16}" rx="10" fill="none" stroke="#4f6d8c" stroke-width="1.5"/>',
+        f'  <path d="M 8 34 L 8 18 Q 8 8 18 8 L 40 8" fill="none" stroke="#67e8f9" stroke-width="3" stroke-linecap="round"/>',
+        f'  <path d="M {width - 40} 8 L {width - 18} 8 Q {width - 8} 8 {width - 8} 18 L {width - 8} 34" fill="none" stroke="#67e8f9" stroke-width="3" stroke-linecap="round"/>',
+        f'  <text x="26" y="34" font-family="sans-serif" font-size="17" font-weight="700" fill="#ffffff">{safe_title}</text>',
+        f'  <text x="26" y="54" font-family="monospace" font-size="11" fill="#cbd5e1">Total +{total_added} / -{total_deleted} LOC · mean = {mean_churn:.1f} · sigma = {stdev_churn:.1f}</text>',
+        f'  <rect x="{width - 230}" y="25" width="12" height="10" rx="2" fill="#67e8f9"/>',
+        f'  <text x="{width - 212}" y="34" font-family="sans-serif" font-size="11" fill="#e2e8f0">Added</text>',
+        f'  <rect x="{width - 140}" y="25" width="12" height="10" rx="2" fill="#fcd34d"/>',
+        f'  <text x="{width - 122}" y="34" font-family="sans-serif" font-size="11" fill="#e2e8f0">Deleted</text>',
+        f'  <rect x="20" y="68" width="{width - 40}" height="{height - 88}" rx="8" fill="#0f1621" stroke="#506c8a" stroke-width="1.2"/>',
     ]
 
-    ticks = 5
-    for idx in range(ticks + 1):
-        val = int(round(max_val * idx / ticks))
-        x = left_pad + int(round(plot_w * idx / ticks))
-        parts.append(f'  <line x1="{x}" y1="{top_pad}" x2="{x}" y2="{height - bottom_pad}" stroke="#e2e8f0" stroke-width="1"/>')
-        parts.append(f'  <text x="{x}" y="{height - bottom_pad + 18}" text-anchor="middle" font-family="monospace" font-size="10" fill="#475569">{val}</text>')
+    for idx in range(6):
+        val = int(round(max_val * idx / 5))
+        x = left_pad + int(round(plot_w * idx / 5))
+        parts.append(f'  <line x1="{x}" y1="{top_pad}" x2="{x}" y2="{height - bottom_pad}" stroke="#3b526b" stroke-width="1" stroke-dasharray="4,4"/>')
+        parts.append(f'  <text x="{x}" y="{height - bottom_pad + 18}" text-anchor="middle" font-family="monospace" font-size="11" fill="#cbd5e1">{val}</text>')
 
-    parts.append(f'  <line x1="{left_pad}" y1="{top_pad}" x2="{left_pad}" y2="{height - bottom_pad}" stroke="#334155" stroke-width="1.2"/>')
-    parts.append(f'  <text x="{left_pad + plot_w // 2}" y="{height - 18}" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#334155">Lines Changed (LOC)</text>')
+    parts.append(f'  <line x1="{left_pad}" y1="{top_pad}" x2="{left_pad}" y2="{height - bottom_pad}" stroke="#6685a6" stroke-width="1.4"/>')
+    parts.append(f'  <text x="{left_pad + plot_w // 2}" y="{height - 26}" text-anchor="middle" font-family="sans-serif" font-size="11.5" fill="#e2e8f0">Lines Changed (LOC)</text>')
     parts.extend(_render_svg_bar_rows(rows, max_val, (top_pad, row_h, left_pad, plot_w)))
     parts.append("</svg>")
     return "\n".join(parts) + "\n"

@@ -9,6 +9,7 @@ from typing import Any, Callable
 
 from .assurance_drivers import _run_cpp_stack_budget_driver, _run_source_mutation_driver
 from .config import VanguardConfig
+from .svg_accessibility import _run_svg_accessibility_driver
 from .test_matrix_audit import (
     _run_cli_ux_a11y_driver,
     _run_static_security_driver,
@@ -105,6 +106,7 @@ _DRIVER_DISPATCH: dict[
     "cpp_sanitizers": _run_cpp_sanitisers_driver,  # uk-compat
     "cpp_stack_budget": _run_cpp_stack_budget_driver,
     "source_mutation": _run_source_mutation_driver,
+    "svg_accessibility": _run_svg_accessibility_driver,
     "python_unittest": _run_python_unittest_driver,
     "python_coverage": _run_python_coverage_driver,
     "python_fuzz": _run_python_fuzz_driver,

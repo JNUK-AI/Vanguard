@@ -899,7 +899,7 @@ package VanguardVerification {
             subsystem = "Testing";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/test_matrix.py, vanguard/test_matrix_drivers.py, vanguard/test_matrix_audit.py, vanguard/test_matrix_runtime.py, vanguard/assurance_drivers.py";
+            component = "vanguard/test_matrix.py, vanguard/test_matrix_drivers.py, vanguard/test_matrix_audit.py, vanguard/test_matrix_runtime.py, vanguard/assurance_drivers.py, vanguard/svg_accessibility.py";
             smtProof = "verification/smt/test_taxonomy_soundness.py";
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";
@@ -1049,6 +1049,42 @@ package VanguardVerification {
             tlaModel = "";
             runtimeTest = "tests/test_assurance_gates.py";
             testCategories = "unit, coverage";
+            testTargets = "unit_core, coverage_python";
+        }
+    }
+
+    verification def VerifySvgColourContrastAndCvdAnalysis {
+        doc /* Traces SVG WCAG 2.1 luminance contrast, CSS paint resolution, and CVD simulation helpers to SMT and unit tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-011-09";
+            parentRequirementId = "REQ-VG-011";
+            subsystem = "Testing";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/svg_accessibility.py";
+            smtProof = "verification/smt/test_taxonomy_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_svg_accessibility.py";
+            testCategories = "unit, coverage, accessibility";
+            testTargets = "unit_core, coverage_python";
+        }
+    }
+
+    verification def VerifySvgAccessibilityTestMatrixDriver {
+        doc /* Traces the opt-in svg_accessibility test-matrix driver to SMT, coverage, and accessibility unit tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-011-10";
+            parentRequirementId = "REQ-VG-011";
+            subsystem = "Testing";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/svg_accessibility.py";
+            smtProof = "verification/smt/test_taxonomy_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_svg_accessibility.py";
+            testCategories = "unit, coverage, accessibility";
             testTargets = "unit_core, coverage_python";
         }
     }

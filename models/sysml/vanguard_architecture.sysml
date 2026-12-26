@@ -132,8 +132,9 @@ package VanguardArchitecture {
         attribute ste100_checkDeps : String = "config, ste100_prose, ste100_uk_si";
         attribute ste100_proseDeps : String = "config, ste100_uk_si";
         attribute ste100_uk_siDeps : String = "";
+        attribute svg_accessibilityDeps : String = "config, test_matrix_runtime";
         attribute sysmlDeps : String = "config, toolchain";
-        attribute test_matrixDeps : String = "assurance_drivers, config, test_matrix_audit, test_matrix_drivers, test_matrix_runtime";
+        attribute test_matrixDeps : String = "assurance_drivers, config, svg_accessibility, test_matrix_audit, test_matrix_drivers, test_matrix_runtime";
         attribute test_matrix_auditDeps : String = "config, ste100_check, test_matrix_runtime";
         attribute test_matrix_driversDeps : String = "config, coverage_check, test_matrix_runtime";
         attribute test_matrix_runtimeDeps : String = "config";

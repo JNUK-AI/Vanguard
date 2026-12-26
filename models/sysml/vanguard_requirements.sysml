@@ -651,6 +651,28 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-011-09'> SvgColourContrastAndCvdAnalysis :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall compute WCAG 2.1 luminance contrast, CSS paint resolution, and colour-vision deficiency separation for SVG elements. */
+        @NormativeRef {
+            'standard' = "W3C WCAG 2.1";
+            volume = "1";
+            clause = "Contrast and CVD Analysis";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-10'> SvgAccessibilityTestMatrixDriver :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall execute the opt-in svg_accessibility driver enforcing ARIA semantics, font minimums, contrast, CVD, and optional palette tokens. */
+        @NormativeRef {
+            'standard' = "W3C WCAG 2.1";
+            volume = "1";
+            clause = "SVG Accessibility Gate";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-012'> CommitEngineeringReportEnforcement {
         doc /* Vanguard shall enforce technical engineering reports with visual and mathematical analysis for substantive commits. */
         @NormativeRef {
