@@ -15,6 +15,7 @@ def _build_hygiene_guards() -> list[tuple[str, z3.BoolRef]]:
         ("header_linked", z3.Bool("header_linked")),
         ("tla_non_tautology", z3.Bool("tla_non_tautology")),
         ("tla_liveness_ok", z3.Bool("tla_liveness_ok")),
+        ("smt_non_vacuous", z3.Bool("smt_non_vacuous")),
     ]
 
 
@@ -40,7 +41,7 @@ def main() -> int:
     assert witness.check() == z3.sat, "Vacuity check failed: hygiene_pass is unsatisfiable"
 
     _check_guard_mutants(guards)
-    print("PASS: proof_hygiene_soundness (unsat soundness, sat model, 6 sat mutants)")
+    print("PASS: proof_hygiene_soundness (unsat soundness, sat model, 7 sat mutants)")
     return 0
 
 

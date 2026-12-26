@@ -22,6 +22,7 @@ from .test_matrix_runtime import (
 )
 
 _CTEST_TOTAL_RE = re.compile(r"\b(\d+)\s+tests?\s+failed\s+out\s+of\s+(\d+)\b|\b100%\s+tests\s+passed,\s+0\s+tests\s+failed\s+out\s+of\s+(\d+)\b")
+_GTEST_PASSED_RE = re.compile(r"\[\s*PASSED\s*\]\s*(\d+)\s+tests?\.")
 
 
 _PY_COV_HELPER = r'''
@@ -285,6 +286,37 @@ print(json.dumps(res))
 '''
 
 
+def _resolve_command_tests_run(gate: dict[str, Any], stdout: str) -> int:
+    """Resolve executed test count from command output regex, GoogleTest, or config.
+
+    @satisfies REQ-VG-011-02
+    """
+    gid = str(gate["id"])
+    regex_raw = gate.get("tests_run_regex")
+    if regex_raw:
+        match = re.search(str(regex_raw), stdout)
+        if match is None:
+            raise RuntimeError(f"Gate '{gid}' tests_run_regex /{regex_raw}/ did not match stdout")
+        count = int(match.group(1))
+        if count < 1:
+            raise RuntimeError(f"Gate '{gid}' reported zero tests run")
+        return count
+    gtest_match = _GTEST_PASSED_RE.search(stdout)
+    if gtest_match is not None:
+        actual = int(gtest_match.group(1))
+        if actual < 1:
+            raise RuntimeError(f"Gate '{gid}' GoogleTest summary reported zero passed tests")
+        if "tests_run" in gate and int(gate["tests_run"]) > actual:
+            raise RuntimeError(
+                f"Gate '{gid}' declared tests_run={gate['tests_run']} exceeds GoogleTest passed={actual}"
+            )
+        return actual
+    count = int(gate.get("tests_run", 1))
+    if count < 1:
+        raise RuntimeError(f"Gate '{gid}' reported zero tests run")
+    return count
+
+
 def _run_command_driver(
     config: VanguardConfig,
     gate: dict[str, Any],
@@ -319,9 +351,7 @@ def _run_command_driver(
     if forbid_re and re.search(str(forbid_re), proc.stdout):
         raise RuntimeError(f"Gate '{gate['id']}' stdout matched forbidden /{forbid_re}/")
     _validate_gate_budgets(gate, elapsed, peak_rss)
-    tests_run = int(gate.get("tests_run", 1))
-    if tests_run < 1:
-        raise RuntimeError(f"Gate '{gate['id']}' reported zero tests run")
+    tests_run = _resolve_command_tests_run(gate, proc.stdout)
     return {
         "id": str(gate["id"]),
         "category": str(gate["category"]),

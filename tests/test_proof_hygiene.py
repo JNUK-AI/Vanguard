@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 from vanguard.config import load_config
 from vanguard.coverage_check import run_coverage_check
 from vanguard.proof_hygiene import audit_proof_hygiene
-from vanguard.proofs import run_bmc_proofs
+from vanguard.proofs import run_bmc_proofs, run_tla_checks
 
 
 def _write_mock_script(root: pathlib.Path, name: str, body: str) -> pathlib.Path:
@@ -65,7 +65,7 @@ class ProofHygieneAndVacuityTests(unittest.TestCase):
             root = pathlib.Path(tmp)
             bmc, _, good_bmc, rows = self._stage_hygiene_fixture(root)
             cfg = load_config(root)
-            self.assertEqual(audit_proof_hygiene(cfg, rows), {"bmc_harnesses_audited": 1, "tla_specs_audited": 1})
+            self.assertEqual(audit_proof_hygiene(cfg, rows), {"smt_scripts_audited": 0, "bmc_harnesses_audited": 1, "tla_specs_audited": 1})
             (bmc / "orphan_bmc.cpp").write_text(good_bmc, encoding="utf-8")
             with self.assertRaisesRegex(RuntimeError, "Proof hygiene audit failed"):
                 audit_proof_hygiene(cfg, rows)
@@ -208,6 +208,74 @@ class ProofHygieneAndVacuityTests(unittest.TestCase):
                 self.assertIn(expected, err_buf.getvalue())
             (root / "vanguard.toml").write_text(base_cfg + "min_file_line_pct = 50.0\nmin_file_branch_pct = 50.0\n", encoding="utf-8")
             self.assertEqual(run_coverage_check(load_config(root), build_dir), 0)
+
+    def test_smt_hygiene_tautology_and_vacuous_mutant(self) -> None:
+        from vanguard.smt_hygiene import audit_smt_hygiene
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            smt_dir = root / "smt"
+            smt_dir.mkdir()
+            (root / "vanguard.toml").write_text('[proofs]\nsmt_dirs = ["smt"]\n', encoding="utf-8")
+            rows: list[dict[str, object]] = [{"id": "R1", "status": "verified", "is_parent": False, "component": "x.hpp", "proofs": ["smt/p.py"]}]
+            cfg = load_config(root)
+            for bad_smt, needle in (
+                ("print('ok')\n", "Solver check"),
+                ("from z3 import *\nx = Int('x')\ndomain = x >= 0\nclaim = x >= 0\ns = Solver(); s.add(domain, Not(claim)); s.check()\n# sat unsat\n", "Tautological SMT"),
+                ("from z3 import *\nx = Int('x')\ndomain = x >= 0\nclaim = x + 1 > 0\nmutant = x > 0\ns = Solver(); s.add(domain, And(claim, Not(mutant))); s.check()\n# sat unsat\n", "vacuous mutant"),
+            ):
+                (smt_dir / "p.py").write_text(bad_smt, encoding="utf-8")
+                self.assertTrue(any(needle in item for item in audit_smt_hygiene(cfg, rows)[1]))
+            (smt_dir / "p.py").write_text(
+                "from z3 import *\nx = Int('x')\ndomain = x >= 0\nclaim = x + 1 > 0\nmutant_domain = x >= -2\n"
+                "s = Solver(); s.add(domain, Not(claim)); assert s.check() == unsat\n"
+                "m = Solver(); m.add(mutant_domain, Not(claim)); assert m.check() == sat\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(audit_smt_hygiene(cfg, rows), (1, []))
+            (smt_dir / "orphan.py").write_text("from z3 import *\ns = Solver(); assert s.check() == sat\n# unsat\n", encoding="utf-8")
+            self.assertTrue(any("Unreferenced SMT" in item for item in audit_smt_hygiene(cfg, rows)[1]))
+            (smt_dir / "orphan.py").unlink()
+            (root / "vanguard.toml").write_text('[proofs]\nsmt_dirs = ["smt"]\nper_requirement = true\n', encoding="utf-8")
+            (smt_dir / "p.py").write_text("from z3 import Int\nx = Int('x')\ndomain = x >= 0\n", encoding="utf-8")
+            self.assertTrue(any("required bindings" in e for e in audit_smt_hygiene(load_config(root), rows)[1]))
+
+    def test_typeok_duplicate_bmc_symbol_and_tlc_state_floor(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            tla_dir, bmc_dir, inc_dir = root / "tla", root / "bmc", root / "include" / "core"
+            for d in (tla_dir, bmc_dir, inc_dir):
+                d.mkdir(parents=True)
+            (inc_dir / "widget.hpp").write_text("struct Widget { int x; };\n", encoding="utf-8")
+            (bmc_dir / "w_bmc.cpp").write_text(
+                '#include "core/widget.hpp"\nextern unsigned nondet_uint(void);\nint main() { return (int)nondet_uint(); }\n',
+                encoding="utf-8",
+            )
+            (root / "vanguard.toml").write_text(
+                '[proofs]\nbmc_dirs = ["bmc"]\ntla_dirs = ["tla"]\nbmc_include_dirs = ["include"]\n',
+                encoding="utf-8",
+            )
+            (tla_dir / "Demo.tla").write_text(
+                "---- MODULE Demo ----\nVARIABLE x\nTypeOK ==\n  /\\ x \\in {0, 1}\nDup == x \\in {0, 1}\n====\n",
+                encoding="utf-8",
+            )
+            (tla_dir / "Demo.cfg").write_text("SPECIFICATION Spec\nINVARIANTS\n  TypeOK\n  Dup\n", encoding="utf-8")
+            rows: list[dict[str, object]] = [{"id": "R1", "status": "verified", "is_parent": False, "component": "include/core/widget.hpp", "proofs": ["bmc/w_bmc.cpp"]}]
+            cfg = load_config(root)
+            with self.assertRaisesRegex(RuntimeError, "Proof hygiene audit failed"):
+                audit_proof_hygiene(cfg, rows)
+            (bmc_dir / "w_bmc.cpp").write_text(
+                '#include "core/widget.hpp"\nextern unsigned nondet_uint(void);\nint main() { Widget w{}; return (int)nondet_uint() + w.x; }\n',
+                encoding="utf-8",
+            )
+            (tla_dir / "Demo.tla").write_text(
+                "---- MODULE Demo ----\nVARIABLE x\nTypeOK ==\n  /\\ x \\in {0, 1}\nDup == x >= 0\n====\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(audit_proof_hygiene(cfg, rows)["tla_specs_audited"], 1)
+            mock_tlc = _write_mock_script(root, "mock_tlc.py", "print('No error has been found.\\n1 distinct states found')")
+            with self.assertRaisesRegex(RuntimeError, "degenerate state space"):
+                run_tla_checks(cfg, {"tlc": {"java": str(mock_tlc), "jar": str(mock_tlc)}})
 
 
 if __name__ == "__main__":

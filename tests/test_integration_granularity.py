@@ -253,6 +253,56 @@ class VerificationIntegrityRegressionTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "configuration digest mismatch"):
                 run_test_matrix(self._cfg(root, cfg_body.replace("min_checks = 1", "min_checks = 2")))
 
+    def test_cpp_doxygen_granularity_runs_without_ratchet(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            inc_dir = root / "include" / "core"
+            xml_dir = root / "xml"
+            inc_dir.mkdir(parents=True)
+            xml_dir.mkdir(parents=True)
+            (inc_dir / "a.hpp").write_text("/// @satisfies REQ-C-001-01\nstruct A {};\n", encoding="utf-8")
+            (inc_dir / "b.hpp").write_text("/// @satisfies REQ-C-001-02\nstruct B {};\n", encoding="utf-8")
+            model = root / "m.sysml"
+            model.write_text(
+                "package Demo {\n  doc /* Demo. */\n"
+                "  requirement def <'REQ-C-001'> P { doc /* System shall split checks. */\n"
+                '    @NormativeRef { \'standard\' = "ISO"; volume = "1"; clause = "1"; normType = "shall"; } }\n'
+                "  requirement def <'REQ-C-001-01'> L1 :> P { doc /* System shall verify alpha. */\n"
+                '    @NormativeRef { \'standard\' = "ISO"; volume = "1"; clause = "1.1"; normType = "shall"; } }\n'
+                "  requirement def <'REQ-C-001-02'> L2 :> P { doc /* System shall verify beta. */\n"
+                '    @NormativeRef { \'standard\' = "ISO"; volume = "1"; clause = "1.2"; normType = "shall"; } }\n'
+                '  verification def VP { doc /* P. */ @VerificationTrace { requirementId = "REQ-C-001"; status = "audited_tcb"; component = "include/core/a.hpp, include/core/b.hpp"; } }\n'
+                '  verification def V1 { doc /* L1. */ @VerificationTrace { requirementId = "REQ-C-001-01"; status = "audited_tcb"; component = "include/core/a.hpp"; } }\n'
+                '  verification def V2 { doc /* L2. */ @VerificationTrace { requirementId = "REQ-C-001-02"; status = "audited_tcb"; component = "include/core/b.hpp"; } }\n}\n',
+                encoding="utf-8",
+            )
+            (xml_dir / "a.xml").write_text(
+                "<doxygen>"
+                "<compounddef kind='struct'><compoundname>A</compoundname>"
+                f"<location file='{inc_dir / 'a.hpp'}'/>"
+                "<detaileddescription><simplesect><title>Satisfies:</title><para>REQ-C-001-01</para></simplesect></detaileddescription>"
+                "</compounddef>"
+                "<compounddef kind='namespace'><compoundname>core</compoundname>"
+                f"<memberdef kind='function'><name>f1</name><location file='{inc_dir / 'a.hpp'}'/><detaileddescription><simplesect><title>Satisfies:</title><para>REQ-C-001-01</para></simplesect></detaileddescription></memberdef>"
+                f"<memberdef kind='function'><name>f2</name><location file='{inc_dir / 'a.hpp'}'/><detaileddescription><simplesect><title>Satisfies:</title><para>REQ-C-001-01</para></simplesect></detaileddescription></memberdef>"
+                "</compounddef></doxygen>",
+                encoding="utf-8",
+            )
+            cfg = self._cfg(
+                root,
+                '[traceability]\nimpl_roots = ["include"]\ninline_req_roots = ["include"]\n'
+                'inline_req_regex = "\\\\bREQ-C-\\\\d+(?:-\\\\d+)?\\\\b"\n'
+                'satisfies_id_regex = "\\\\bREQ-C-\\\\d+(?:-\\\\d+)?\\\\b"\n'
+                'strict_symbol_component_match = true\nextensions = [".hpp"]\n'
+                "[granularity]\nenabled = true\nmax_symbols_per_leaf = 2\nrequire_leaf_symbol_binding = true\n"
+                '[doxygen]\ndoxyfile = "Doxyfile"\n',
+            )
+            _, rows = audit_requirements_and_traceability(cfg, [model])
+            with self.assertRaisesRegex(RuntimeError, "fan-out"):
+                audit_zero_orphan_code(cfg, rows, xml_dir)
+            with self.assertRaisesRegex(RuntimeError, "Doxygen XML directory missing"):
+                audit_zero_orphan_code(cfg, rows, None)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -310,17 +310,30 @@ class SelfVerificationMutationTests(unittest.TestCase):
                 (source.replace("x + 1", "x - 1"), "counterexample"),
                 (source.replace("x == 1", "x < 0"), "witness"),
                 (source.replace("mutant = x > 0", "mutant = claim"), "mutant"),
+                (source.replace("mutant = x > 0", "mutant = x < 0"), "mutant_feasible"),
             ]:
                 proof.write_text(broken)
                 result = subprocess.run(command, capture_output=True, text=True)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(expected + ": expected", result.stderr)
+            proof.write_text(source.replace("claim = x + 1 > 0", "claim = x >= 0"))
+            taut_res = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(taut_res.returncode, 0)
+            self.assertIn("Tautological obligation", taut_res.stderr)
+            proof.write_text(source.replace("mutant = x > 0", "mutant_domain = x >= -2"))
+            relaxed_ok = json.loads(subprocess.check_output(command, text=True))
+            self.assertEqual(relaxed_ok["mutant"], "sat")
+            self.assertEqual(relaxed_ok["mutant_feasible"], "sat")
+            proof.write_text(source.replace("mutant = x > 0", "mutant_domain = x >= 0"))
+            relaxed_bad = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(relaxed_bad.returncode, 0)
+            self.assertIn("mutant: expected", relaxed_bad.stderr)
             proof.write_text(source)
             result = json.loads(subprocess.check_output(command, text=True))
             self.assertEqual(result["counterexample"], "unsat")
             self.assertEqual(result["witness_model"], {"x": "1"})
             self.assertEqual(result["mutant_model"], {"x": "0"})
-            for name in ("counterexample", "witness", "mutant"):
+            for name in ("counterexample", "witness", "mutant", "mutant_feasible"):
                 self.assertIn("(check-sat)", result["smt2"][name])
 
     def test_scoped_proof_closure(self):

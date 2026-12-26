@@ -257,7 +257,7 @@ package VanguardVerification {
             subsystem = "Proofs";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/proofs.py, vanguard/proof_hygiene.py, verification/check_obligation.py";
+            component = "vanguard/proofs.py, vanguard/proof_hygiene.py, vanguard/smt_hygiene.py, verification/check_obligation.py";
             smtProof = "verification/smt/proof_vacuity_soundness.py";
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";
@@ -370,6 +370,24 @@ package VanguardVerification {
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";
             runtimeTest = "tests/test_self_verification.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifySmtProofHygiene {
+        doc /* Traces SMT proof orphan, tautology, solver presence, and vacuous-mutant checks to SMT and tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-005-07";
+            parentRequirementId = "REQ-VG-005";
+            subsystem = "Proofs";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/smt_hygiene.py";
+            smtProof = "verification/smt/proof_hygiene_soundness.py";
+            bmcProof = "";
+            tlaModel = "verification/tla/VanguardGatePipeline.tla";
+            runtimeTest = "tests/test_proof_hygiene.py";
             testCategories = "unit, integration, resilience";
             testTargets = "unit_core, integration_pipeline, resilience_faults";
         }

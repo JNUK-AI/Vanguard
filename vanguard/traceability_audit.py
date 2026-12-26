@@ -369,12 +369,12 @@ def _run_symbol_audits(
     satisfies_re = re.compile(trace_cfg.get("satisfies_id_regex", r"\bREQ-[A-Z0-9.\-]+\b"))
     module_re_raw = trace_cfg.get("module_path_regex", "")
 
-    if ratcheted and module_re_raw and doxygen_xml_dir is not None and doxygen_xml_dir.is_dir():
-        symbol_checked, symbol_orphans, dangling_ids, dox_counts = _audit_doxygen_symbols(
-            doxygen_xml_dir, ratcheted, known_req_ids, satisfies_re, re.compile(module_re_raw)
+    dox_opts = _build_doxygen_audit_opts(config, doxygen_xml_dir, req_maps)
+    if dox_opts is not None:
+        symbol_checked, symbol_orphans, dangling_ids, component_mismatches, dox_counts = _audit_doxygen_symbols(
+            doxygen_xml_dir, known_req_ids, satisfies_re, dox_opts  # type: ignore[arg-type]
         )
-        for rid, count in dox_counts.items():
-            symbol_counts[rid] = symbol_counts.get(rid, 0) + count
+        symbol_counts.update(dox_counts)
 
     py_symbol_roots = list(trace_cfg.get("python_symbol_roots", []))
     if py_symbol_roots:
@@ -465,6 +465,59 @@ def _extract_satisfies_ids(elem: ET.Element, satisfies_re: re.Pattern[str]) -> l
     return ids
 
 
+def _build_doxygen_audit_opts(
+    config: VanguardConfig,
+    doxygen_xml_dir: pathlib.Path | None,
+    req_maps: tuple[dict[str, set[str]], dict[str, set[pathlib.Path]]],
+) -> dict[str, Any] | None:
+    """Resolve Doxygen symbol audit options for ratcheted or full C++ granularity mode.
+
+    @satisfies REQ-VG-003-05
+    """
+    trace_cfg = config.traceability
+    ratcheted = set(trace_cfg.get("ratcheted_modules", []))
+    module_re_raw = trace_cfg.get("module_path_regex", "")
+    ratcheted_active = bool(ratcheted and module_re_raw)
+    exts = set(trace_cfg.get("extensions", [".hpp", ".cpp", ".h", ".c", ".S"]))
+    cpp_flags = (
+        not ratcheted_active,
+        bool(exts & {".hpp", ".h", ".hh", ".hxx", ".cpp", ".cc", ".c"}),
+        bool(config.granularity.get("enabled", False)),
+        bool(config.granularity.get("require_leaf_symbol_binding", True)),
+    )
+    cpp_active = all(cpp_flags)
+    if not (ratcheted_active or cpp_active):
+        return None
+    xml_ready = doxygen_xml_dir is not None and doxygen_xml_dir.is_dir()
+    if not xml_ready:
+        if cpp_active and config.doxygen:
+            raise RuntimeError("Doxygen XML directory missing for C++ symbol granularity audit; run doxygen gate first")
+        return None
+    impl_files = _iter_scoped_files(config.source_root, list(trace_cfg.get("impl_roots", [])), exts, trace_cfg.get("exclude_under", {}))
+    return {
+        "ratcheted": ratcheted if ratcheted_active else set(),
+        "module_re": re.compile(module_re_raw) if module_re_raw else None,
+        "source_root": config.source_root,
+        "req_to_files": req_maps[0],
+        "req_to_dirs": req_maps[1],
+        "strict_match": bool(trace_cfg.get("strict_symbol_component_match", False)),
+        "scoped_files": set() if ratcheted_active else {p.relative_to(config.source_root).as_posix() for p in impl_files},
+    }
+
+
+def _normalise_doxygen_path(file_path: str, source_root: pathlib.Path) -> str:
+    """Convert an absolute Doxygen source path under source_root to relative POSIX form.
+
+    @satisfies REQ-VG-003-05
+    """
+    raw_norm = file_path.replace("\\", "/")
+    cand_path = pathlib.Path(raw_norm)
+    root_resolved = source_root.resolve()
+    if cand_path.is_absolute() and root_resolved in cand_path.resolve().parents:
+        return cand_path.resolve().relative_to(root_resolved).as_posix()
+    return raw_norm
+
+
 def _record_doxygen_symbol(
     kind: str,
     label: str,
@@ -472,26 +525,36 @@ def _record_doxygen_symbol(
     desc: ET.Element | None,
     state: dict[str, Any],
 ) -> None:
-    """Record @satisfies IDs, dangling citations, and ratcheted orphans for one Doxygen symbol.
+    """Record @satisfies IDs, dangling citations, mismatches, and orphans for one Doxygen symbol.
 
     @satisfies REQ-VG-003-05
     """
+    raw_norm = file_path.replace("\\", "/")
+    rel_file = _normalise_doxygen_path(file_path, state["source_root"])
     ids = _extract_satisfies_ids(desc, state["satisfies_re"]) if desc is not None else []
-    for rid in ids:
-        if rid not in state["known_req_ids"]:
-            state["dangling"].append(f"{label} ({file_path}): {rid}")
-        else:
-            state["symbol_counts"][rid] = state["symbol_counts"].get(rid, 0) + 1
-    match = state["module_re"].search(file_path.replace("\\", "/"))
-    module_name = match.group(1) if match else None
-    if module_name in state["ratcheted"]:
-        state["checked"] += 1
-        if not ids:
-            state["orphans"].append(f"{kind} {label} ({file_path})")
+    known = state["known_req_ids"]
+    state["dangling"].extend(f"{label} ({rel_file}): {rid}" for rid in ids if rid not in known)
+    valid_ids = [r for r in ids if r in known]
+    for rid in valid_ids:
+        state["symbol_counts"][rid] = state["symbol_counts"].get(rid, 0) + 1
+    if state["strict_match"]:
+        state["mismatches"].extend(
+            f"{label} ({rel_file}): cites {rid}, whose component does not cover {rel_file}"
+            for rid in valid_ids
+            if not _file_matches_req(state["source_root"], rel_file, rid, state["req_to_files"], state["req_to_dirs"])
+        )
+    match = state["module_re"].search(raw_norm) if state["module_re"] is not None else None
+    in_scope = (match is not None and match.group(1) in state["ratcheted"]) if state["ratcheted"] else (rel_file in state["scoped_files"])
+    if not in_scope:
+        return
+    state["checked"] += 1
+    require_id = bool(state["ratcheted"]) or kind in {"class", "struct", "enum", "function"}
+    if not ids and require_id:
+        state["orphans"].append(f"{kind} {label} ({rel_file})")
 
 
 def _audit_doxygen_compound(comp: ET.Element, state: dict[str, Any]) -> None:
-    """Audit one Doxygen compounddef and its enum and function memberdefs.
+    """Audit one Doxygen compounddef and its member declarations.
 
     @satisfies REQ-VG-003-05
     """
@@ -501,9 +564,13 @@ def _audit_doxygen_compound(comp: ET.Element, state: dict[str, Any]) -> None:
     comp_file = loc_el.attrib.get("file", "") if loc_el is not None else ""
     if kind in {"class", "struct"}:
         _record_doxygen_symbol(kind, comp_name, comp_file, comp.find("detaileddescription"), state)
+    is_full_gran = not state["ratcheted"]
+    if is_full_gran and kind not in {"namespace", "file"}:
+        return
+    allowed_members = {"enum", "function", "typedef", "variable"} if is_full_gran else {"enum", "function"}
     for member in comp.findall(".//memberdef"):
         mkind = member.attrib.get("kind", "")
-        if mkind not in {"enum", "function"}:
+        if mkind not in allowed_members:
             continue
         mname = (member.findtext("name") or "").strip()
         mloc = member.find("location")
@@ -515,23 +582,28 @@ def _audit_doxygen_compound(comp: ET.Element, state: dict[str, Any]) -> None:
 
 def _audit_doxygen_symbols(
     doxygen_xml_dir: pathlib.Path,
-    ratcheted: set[str],
     known_req_ids: set[str],
     satisfies_re: re.Pattern[str],
-    module_re: re.Pattern[str],
-) -> tuple[int, list[str], list[str], dict[str, int]]:
+    opts: dict[str, Any],
+) -> tuple[int, list[str], list[str], list[str], dict[str, int]]:
     """Audit Doxygen XML compounds and members for @satisfies annotations.
 
     @satisfies REQ-VG-003-05
     """
     state: dict[str, Any] = {
-        "ratcheted": ratcheted,
+        "ratcheted": opts["ratcheted"],
+        "module_re": opts["module_re"],
+        "source_root": opts["source_root"],
+        "req_to_files": opts["req_to_files"],
+        "req_to_dirs": opts["req_to_dirs"],
+        "strict_match": opts["strict_match"],
+        "scoped_files": opts["scoped_files"],
         "known_req_ids": known_req_ids,
         "satisfies_re": satisfies_re,
-        "module_re": module_re,
         "checked": 0,
         "orphans": [],
         "dangling": [],
+        "mismatches": [],
         "symbol_counts": {},
     }
     for xml_file in sorted(doxygen_xml_dir.glob("*.xml")):
@@ -540,5 +612,5 @@ def _audit_doxygen_symbols(
         root = ET.parse(xml_file).getroot()
         for comp in root.findall("compounddef"):
             _audit_doxygen_compound(comp, state)
-    return state["checked"], state["orphans"], state["dangling"], state["symbol_counts"]
+    return state["checked"], state["orphans"], state["dangling"], state["mismatches"], state["symbol_counts"]
 

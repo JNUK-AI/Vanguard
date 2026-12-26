@@ -4,11 +4,30 @@ from __future__ import annotations
 
 import os
 import pathlib
+import re
 import subprocess
 import sys
 from typing import Any
 
 from .config import VanguardConfig
+
+_FUZZ_ASSERT_RE = re.compile(r"\b(?:assert\s*\(|__builtin_trap\s*\(|abort\s*\(|throw\b)")
+_FUZZ_DONE_RE = re.compile(r"Done\s+(\d+)\s+runs")
+_FUZZ_COV_RE = re.compile(r"\bcov:\s*(\d+)")
+
+
+def _check_fuzz_target_hygiene(src: pathlib.Path, require_assertions: bool) -> bool:
+    """Reject fuzz target source files that lack assertion checks when required.
+
+    @satisfies REQ-VG-009-04
+    """
+    if not require_assertions:
+        return True
+    text = src.read_text(encoding="utf-8", errors="ignore")
+    if _FUZZ_ASSERT_RE.search(text):
+        return True
+    print(f"[FAIL] Fuzz target lacks assertion or trap check: {src.name}", file=sys.stderr)
+    return False
 
 
 def _run_step(
@@ -32,14 +51,27 @@ def _run_step(
         sys.stderr.write(proc.stdout)
         sys.stderr.write(proc.stderr)
         return False
+    combined = proc.stdout + "\n" + proc.stderr
+    done_match = _FUZZ_DONE_RE.search(combined)
+    if done_match is not None and int(done_match.group(1)) < 1:
+        print(f"[FAIL] {label}: libFuzzer executed zero runs", file=sys.stderr)
+        return False
+    cov_values = [int(v) for v in _FUZZ_COV_RE.findall(combined)]
+    if cov_values and max(cov_values) <= 0:
+        print(f"[FAIL] {label}: libFuzzer reported zero edge coverage", file=sys.stderr)
+        return False
     print(f"[PASS] {label}")
     return True
 
 
 def _check_suite_completeness(
-    root: pathlib.Path, raw_globs: Any, test_suites: list[dict[str, Any]]
+    root: pathlib.Path,
+    raw_globs: Any,
+    entries: list[dict[str, Any]],
+    source_key: str = "sources",
+    label: str = "Sanitiser test suites",
 ) -> bool:
-    """Verify configured sanitiser test suites cover all files matched by require_all_globs.
+    """Verify configured sanitiser or fuzz entries cover all files matched by globs.
 
     @satisfies REQ-VG-009-04
     """
@@ -52,21 +84,21 @@ def _check_suite_completeness(
             if p.is_file()
         }
     )
-    configured = {
-        pathlib.PurePosixPath(str(s)).as_posix()
-        for suite in test_suites
-        for s in suite.get("sources", [])
-    }
+    configured: set[str] = set()
+    for entry in entries:
+        raw_val = entry.get(source_key, [])
+        items = [raw_val] if isinstance(raw_val, str) else list(raw_val)
+        configured.update(pathlib.PurePosixPath(str(s)).as_posix() for s in items)
     missing = [rel for rel in matched if rel not in configured]
     if missing:
         print(
-            f"[FAIL] Sanitiser test suites omit {len(missing)} file(s) matched by require_all_glob:",
+            f"[FAIL] {label} omit {len(missing)} file(s) matched by completeness glob:",
             file=sys.stderr,
         )
         for rel in missing:
             print(f"  - {rel}", file=sys.stderr)
         return False
-    print(f"[PASS] Sanitiser suite completeness verified ({len(matched)}/{len(matched)} files)")
+    print(f"[PASS] {label} completeness verified ({len(matched)}/{len(matched)} files)")
     return True
 
 
@@ -80,11 +112,14 @@ def _run_fuzz_targets(
     root = config.source_root
     san_cfg = config.sanitisers
     compiler = str(san_cfg.get("compiler", "/usr/bin/clang++"))
+    require_assertions = bool(san_cfg.get("require_fuzz_assertions", False))
     for ft in san_cfg.get("fuzz_targets", []):
         name = str(ft.get("name", "fuzz_target"))
         out_bin = build_dir / name
         flags = list(ft.get("flags", ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined"]))
         src = root / ft["source"]
+        if not _check_fuzz_target_hygiene(src, require_assertions):
+            return False
         if not _run_step(
             f"build {name} (libFuzzer+ASan+UBSan)",
             [compiler, *flags, *default_incs, str(src), "-o", str(out_bin)],
@@ -154,6 +189,10 @@ def run_sanitisers_check(config: VanguardConfig, build_dir: pathlib.Path) -> int
 
     raw_globs = san_cfg.get("require_all_globs", san_cfg.get("require_all_glob"))
     if raw_globs and not _check_suite_completeness(root, raw_globs, test_suites):
+        return 1
+
+    fuzz_globs = san_cfg.get("require_all_fuzz_globs", san_cfg.get("require_all_fuzz_glob"))
+    if fuzz_globs and not _check_suite_completeness(root, fuzz_globs, fuzz_targets, "source", "Fuzz targets"):
         return 1
 
     default_incs = [f"-I{root / inc}" for inc in san_cfg.get("include_dirs", ["include"])]

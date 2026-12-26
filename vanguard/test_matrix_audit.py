@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 from .config import VANGUARD_ROOT, VanguardConfig
 from .ste100_check import check_british_english, check_metric_si_units
 from .test_matrix_runtime import (
+    _expand_cmd_args,
     _run_bounded,
     _validate_gate_budgets,
     _validate_report_provenance,
@@ -492,10 +493,31 @@ def _run_structured_report_driver(
     }
 
 
+def _resolve_cli_cmd_prefix(
+    config: VanguardConfig,
+    gate: dict[str, Any],
+    build_dir: pathlib.Path | None,
+) -> tuple[list[str], str]:
+    """Resolve a Python or native executable CLI entrypoint for UX and a11y probes.
+
+    @satisfies REQ-VG-011-03
+    """
+    gid = str(gate["id"])
+    raw_entry = _expand_cmd_args([str(gate.get("entrypoint", "vanguard.py"))], config.source_root, build_dir)[0]
+    entry = pathlib.Path(raw_entry)
+    if not entry.is_absolute():
+        entry = config.source_root / entry
+    if not entry.is_file():
+        raise RuntimeError(f"Gate '{gid}' missing CLI entrypoint: {entry}")
+    prefix = [sys.executable, str(entry)] if entry.suffix == ".py" else [str(entry)]
+    return prefix, entry.name
+
+
 def _run_cli_usability_probes(
     config: VanguardConfig,
     gate: dict[str, Any],
-    entry: pathlib.Path,
+    cmd_prefix: list[str],
+    entry_name: str,
     timeout_s: float,
 ) -> tuple[int, float, int]:
     """Run CLI usability probes for help text, British English, SI units, and errors.
@@ -504,22 +526,22 @@ def _run_cli_usability_probes(
     """
     gid = str(gate["id"])
     help_proc, total_elapsed, peak_rss = _run_bounded(
-        [sys.executable, str(entry), "--help"], cwd=config.source_root, timeout_s=timeout_s
+        [*cmd_prefix, "--help"], cwd=config.source_root, timeout_s=timeout_s
     )
     probes = 1
     if help_proc.returncode != 0 or not help_proc.stdout.strip():
         raise RuntimeError(f"Gate '{gid}' --help probe failed")
     uk_exempt = {str(x).lower() for x in gate.get("british_english_allowlist", [])}
-    uk_issues = check_british_english(f"{entry.name} --help", help_proc.stdout, kind="prose", exempt_tokens=uk_exempt)
+    uk_issues = check_british_english(f"{entry_name} --help", help_proc.stdout, kind="prose", exempt_tokens=uk_exempt)
     if uk_issues:
         raise RuntimeError(f"Gate '{gid}' CLI help failed British English check:\n" + "\n".join(uk_issues[:10]))
     si_exempt = {str(x).lower() for x in gate.get("si_units_allowlist", [])}
-    si_issues = check_metric_si_units(f"{entry.name} --help", help_proc.stdout, kind="prose", exempt_tokens=si_exempt)
+    si_issues = check_metric_si_units(f"{entry_name} --help", help_proc.stdout, kind="prose", exempt_tokens=si_exempt)
     if si_issues:
         raise RuntimeError(f"Gate '{gid}' CLI help failed metric SI unit check:\n" + "\n".join(si_issues[:10]))
     for subcmd in gate.get("subcommands", []):
         sub_proc, elapsed, rss = _run_bounded(
-            [sys.executable, str(entry), str(subcmd), "--help"], cwd=config.source_root, timeout_s=timeout_s
+            [*cmd_prefix, str(subcmd), "--help"], cwd=config.source_root, timeout_s=timeout_s
         )
         total_elapsed += elapsed
         peak_rss = max(peak_rss, rss)
@@ -527,7 +549,7 @@ def _run_cli_usability_probes(
         if sub_proc.returncode != 0 or "usage:" not in sub_proc.stdout.lower():
             raise RuntimeError(f"Gate '{gid}' subcommand '{subcmd} --help' lacked usage text")
     bad_proc, elapsed, rss = _run_bounded(
-        [sys.executable, str(entry), "__invalid_subcommand__"], cwd=config.source_root, timeout_s=timeout_s
+        [*cmd_prefix, "__invalid_subcommand__"], cwd=config.source_root, timeout_s=timeout_s
     )
     total_elapsed += elapsed
     peak_rss = max(peak_rss, rss)
@@ -542,7 +564,7 @@ def _run_cli_usability_probes(
 def _run_cli_accessibility_probes(
     config: VanguardConfig,
     gate: dict[str, Any],
-    entry: pathlib.Path,
+    cmd_prefix: list[str],
     timeout_s: float,
 ) -> tuple[int, float, int]:
     """Run CLI accessibility probes for NO_COLOR plain-text and stream separation.
@@ -553,25 +575,24 @@ def _run_cli_accessibility_probes(
     env = os.environ.copy()
     env["NO_COLOR"] = "1"  # uk-compat
     env["NO_COLOUR"] = "1"
-    help_proc, total_elapsed, peak_rss = _run_bounded(
-        [sys.executable, str(entry), "--help"], cwd=config.source_root, timeout_s=timeout_s, env=env
-    )
-    if help_proc.returncode != 0 or not help_proc.stdout.strip():
-        raise RuntimeError(f"Gate '{gid}' accessibility --help probe failed")
-    if help_proc.stderr.strip():
-        raise RuntimeError(f"Gate '{gid}' accessibility violation: --help wrote to stderr")
-    if _ANSI_RE.search(help_proc.stdout) or _BOX_DRAWING_RE.search(help_proc.stdout):
-        raise RuntimeError(f"Gate '{gid}' accessibility violation: ANSI or box-drawing output under NO_COLOR=1")  # uk-compat
-    err_proc, elapsed, rss = _run_bounded(
-        [sys.executable, str(entry), "__invalid_subcommand__"], cwd=config.source_root, timeout_s=timeout_s, env=env
-    )
-    total_elapsed += elapsed
-    peak_rss = max(peak_rss, rss)
-    if err_proc.returncode == 0 or not err_proc.stderr.strip():
-        raise RuntimeError(f"Gate '{gid}' accessibility error probe failed stream check")
-    if _ANSI_RE.search(err_proc.stderr) or _BOX_DRAWING_RE.search(err_proc.stderr):
-        raise RuntimeError(f"Gate '{gid}' accessibility violation: ANSI or box-drawing output in stderr")
-    return 2, total_elapsed, peak_rss
+    probe_specs = [
+        (["--help"], True),
+        *(([str(a) for a in raw], True) for raw in gate.get("extra_probes", [])),
+        (["__invalid_subcommand__"], False),
+    ]
+    total_elapsed = 0.0
+    peak_rss = 0
+    for args, expect_ok in probe_specs:
+        proc, elapsed, rss = _run_bounded([*cmd_prefix, *args], cwd=config.source_root, timeout_s=timeout_s, env=env)
+        total_elapsed += elapsed
+        peak_rss = max(peak_rss, rss)
+        primary = proc.stdout if expect_ok else proc.stderr
+        rc_ok = (proc.returncode == 0 and not proc.stderr.strip()) if expect_ok else (proc.returncode != 0)
+        if not rc_ok or not primary.strip():
+            raise RuntimeError(f"Gate '{gid}' accessibility probe {args} failed stream or exit check")
+        if _ANSI_RE.search(primary) or _BOX_DRAWING_RE.search(primary):
+            raise RuntimeError(f"Gate '{gid}' accessibility violation: ANSI or box-drawing output in {args}")
+    return len(probe_specs), total_elapsed, peak_rss
 
 
 def _run_cli_ux_a11y_driver(
@@ -584,16 +605,13 @@ def _run_cli_ux_a11y_driver(
 
     @satisfies REQ-VG-011-03
     """
-    del build_dir
     gid = str(gate["id"])
     mode = str(gate.get("mode", "usability"))
-    entry = config.source_root / str(gate.get("entrypoint", "vanguard.py"))
-    if not entry.is_file():
-        raise RuntimeError(f"Gate '{gid}' missing CLI entrypoint: {entry}")
+    cmd_prefix, entry_name = _resolve_cli_cmd_prefix(config, gate, build_dir)
     if mode == "usability":
-        probes, total_elapsed, peak_rss = _run_cli_usability_probes(config, gate, entry, timeout_s)
+        probes, total_elapsed, peak_rss = _run_cli_usability_probes(config, gate, cmd_prefix, entry_name, timeout_s)
     elif mode == "accessibility":
-        probes, total_elapsed, peak_rss = _run_cli_accessibility_probes(config, gate, entry, timeout_s)
+        probes, total_elapsed, peak_rss = _run_cli_accessibility_probes(config, gate, cmd_prefix, timeout_s)
     else:
         raise RuntimeError(f"Gate '{gid}' unsupported cli_ux_a11y mode: '{mode}'")
     _validate_gate_budgets(gate, round(total_elapsed, 3), peak_rss)

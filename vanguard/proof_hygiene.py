@@ -9,6 +9,7 @@ from typing import Any
 
 from .config import VanguardConfig
 from .proofs import _collect_files, _parse_bmc_directives
+from .smt_hygiene import audit_smt_hygiene
 
 _C_COMMENT_RE = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
 _NONDET_CALL_RE = re.compile(r"\b(?:__VERIFIER_|__ESBMC_|__CPROVER_)?nondet_[A-Za-z0-9_]*\s*\(|\b__ESBMC_nondet\b")
@@ -18,6 +19,13 @@ _HEADER_EXTS = (".hpp", ".h", ".hh", ".hxx")
 _LIVENESS_NAME_RE = re.compile(r"(?:liveness|progress|starvation)", re.IGNORECASE)
 _TLA_DEF_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*==\s*(.+?)(?=\n[A-Za-z_][A-Za-z0-9_]*\s*==|\n====|\Z)", re.MULTILINE | re.DOTALL)
 _TLA_TAUTOLOGY_RE = re.compile(r"^(?:\(\s*)?(?:TRUE|1\s*=\s*1)(?:\s*\))?\.?$", re.DOTALL)
+_CPP_SYMBOL_RE = re.compile(r"\b(?:class|struct|enum(?:\s+class)?|using)\s+([A-Za-z_][A-Za-z0-9_]*)|\b([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+_CPP_KEYWORDS = frozenset({
+    "if", "for", "while", "switch", "return", "static_assert", "sizeof", "alignof",
+    "decltype", "noexcept", "override", "final", "namespace", "operator", "true",
+    "false", "nullptr", "explicit", "virtual", "delete", "default", "catch", "throw",
+    "const_cast", "static_cast", "reinterpret_cast", "dynamic_cast", "requires",
+})
 
 
 def _strip_c_comments(text: str) -> str:
@@ -167,33 +175,37 @@ def _audit_bmc_harnesses(
 def _check_row_bmc_linkage(
     row: dict[str, Any],
     prefixes: tuple[str, ...],
-    inc_cache: dict[str, set[str]],
+    link_ctx: tuple[pathlib.Path, dict[str, set[str]], dict[str, str]],
     findings: list[str],
 ) -> None:
-    """Verify traced header components are transitively included by referenced `BMC` harnesses.
+    """Verify traced headers are transitively included and referenced by `BMC` harnesses.
 
     @satisfies REQ-VG-005-05
     """
     bmc_refs = [p for p in row.get("proofs", ()) if p.endswith(".cpp")]
-    if not bmc_refs:
-        return
     comps = [
         c.strip()
         for c in row.get("component", "").split(",")
         if c.strip().endswith(_HEADER_EXTS) and c.strip().startswith(prefixes)
     ]
-    if not comps:
+    if not bmc_refs or not comps:
         return
-    covered: set[str] = set()
-    for ref in bmc_refs:
-        covered |= inc_cache.get(ref, set())
+    source_root, inc_cache, harness_texts = link_ctx
+    covered = set().union(*(inc_cache.get(ref, set()) for ref in bmc_refs))
     if row.get("is_parent"):
         if not (set(comps) & covered):
             findings.append(f"BMC linkage mismatch: {row['id']}: parent has no header included by {bmc_refs}")
         return
+    combined = "\n".join(harness_texts.get(ref, "") for ref in bmc_refs)
     for hdr in comps:
         if hdr not in covered:
             findings.append(f"BMC linkage mismatch: {row['id']}: {hdr} not included by {bmc_refs}")
+            continue
+        hdr_path = source_root / hdr
+        hdr_clean = _strip_c_comments(hdr_path.read_text(encoding="utf-8", errors="ignore")) if hdr_path.is_file() else ""
+        declared = {m.group(1) or m.group(2) for m in _CPP_SYMBOL_RE.finditer(hdr_clean)} - _CPP_KEYWORDS
+        if declared and not any(re.search(rf"\b{re.escape(sym)}\b", combined) for sym in declared):
+            findings.append(f"BMC linkage mismatch: {row['id']}: {hdr} included but no declared symbol referenced by {bmc_refs}")
 
 
 def _audit_bmc_component_linkage(
@@ -212,15 +224,18 @@ def _audit_bmc_component_linkage(
     raw_prefixes = list(proofs_cfg.get("bmc_linkage_prefixes", proofs_cfg.get("bmc_include_dirs", ["include"])))
     prefix_list = [p.rstrip("/") + "/" for p in raw_prefixes if p]
     inc_cache: dict[str, set[str]] = {}
+    harness_texts: dict[str, str] = {}
     for harness in harnesses:
         rel = harness.relative_to(source_root).as_posix()
         inc_dirs = _resolve_linkage_prefixes(source_root, proofs_cfg, harness)
         inc_cache[rel] = _collect_transitive_includes(source_root, harness, inc_dirs)
+        harness_texts[rel] = _strip_c_comments(harness.read_text(encoding="utf-8", errors="ignore"))
     prefixes = tuple(prefix_list)
+    link_ctx = (source_root, inc_cache, harness_texts)
     findings: list[str] = []
     for row in trace_rows:
         if row.get("status") == "verified":
-            _check_row_bmc_linkage(row, prefixes, inc_cache, findings)
+            _check_row_bmc_linkage(row, prefixes, link_ctx, findings)
     return findings
 
 
@@ -282,18 +297,47 @@ def _parse_tla_cfg_lists(cfg_text: str) -> tuple[list[str], list[str]]:
     return invariants, properties
 
 
+def _extract_typeok_conjuncts(defs: dict[str, str]) -> set[str]:
+    """Return normalised conjunct expressions extracted from a `TLA+` `TypeOK` definition.
+
+    @satisfies REQ-VG-005-06
+    """
+    body = defs.get("TypeOK", "")
+    if not body:
+        return set()
+    conjuncts: set[str] = set()
+    for part in re.split(r"(?m)^\s*/\\\s*", body):
+        norm = " ".join(part.split()).strip()
+        if not norm:
+            continue
+        conjuncts.add(norm)
+        if norm.startswith("(") and norm.endswith(")"):
+            conjuncts.add(norm[1:-1].strip())
+    return conjuncts
+
+
 def _find_tautology_invariants(rel: str, spec_text: str, invariants: list[str]) -> list[str]:
-    """Reject configured `TLA+` invariants whose definition is trivially true.
+    """Reject configured `TLA+` invariants that are trivially true or duplicate `TypeOK`.
 
     @satisfies REQ-VG-005-06
     """
     cleaned = _strip_tla_comments(spec_text)
     defs = {m.group(1): m.group(2).strip() for m in _TLA_DEF_RE.finditer(cleaned)}
+    typeok_conjuncts = _extract_typeok_conjuncts(defs)
     findings: list[str] = []
     for inv in invariants:
         body = defs.get(inv, "")
-        if body and _TLA_TAUTOLOGY_RE.fullmatch(body):
+        if not body:
+            continue
+        if _TLA_TAUTOLOGY_RE.fullmatch(body):
             findings.append(f"Tautological TLA+ invariant '{inv}' in {rel}: {body}")
+            continue
+        if inv == "TypeOK" or not typeok_conjuncts:
+            continue
+        norm = " ".join(body.split()).strip()
+        inner = norm[1:-1].strip() if (norm.startswith("(") and norm.endswith(")")) else norm
+        if norm in typeok_conjuncts or inner in typeok_conjuncts:
+            findings.append(f"TLA+ invariant '{inv}' duplicates a TypeOK conjunct in {rel}")
     return findings
 
 
@@ -351,11 +395,13 @@ def audit_proof_hygiene(config: VanguardConfig, trace_rows: list[dict[str, Any]]
         list(proofs_cfg.get("tla_globs", [])),
         ".tla",
     )
+    smt_count, smt_findings = audit_smt_hygiene(config, trace_rows)
     findings = [
+        *smt_findings,
         *_audit_bmc_harnesses(config, harnesses, trace_rows),
         *_audit_bmc_component_linkage(config, harnesses, trace_rows),
         *_audit_tla_hygiene(config, specs),
     ]
     _fail_if_findings(findings)
-    print(f"[PASS] Proof hygiene verified ({len(harnesses)} BMC harnesses, {len(specs)} TLA+ specs)")
-    return {"bmc_harnesses_audited": len(harnesses), "tla_specs_audited": len(specs)}
+    print(f"[PASS] Proof hygiene verified ({smt_count} SMT scripts, {len(harnesses)} BMC harnesses, {len(specs)} TLA+ specs)")
+    return {"smt_scripts_audited": smt_count, "bmc_harnesses_audited": len(harnesses), "tla_specs_audited": len(specs)}

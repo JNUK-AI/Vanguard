@@ -233,6 +233,17 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-005-07'> SmtProofHygiene :> ProofClosureAndVacuity {
+        doc /* Vanguard shall reject orphan, tautological, solver-free, and vacuous-mutant SMT proof scripts. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "SMT Proof Hygiene";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-006'> FailClosedCliAndConfig {
         doc /* Vanguard shall load TOML configuration deterministically and fail closed on verification errors. */
         @NormativeRef {

@@ -457,6 +457,14 @@ def run_tla_checks(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
         if proc.returncode != 0 or "No error has been found." not in combined:
             sys.stderr.write(combined)
             raise RuntimeError(f"TLA+ model check failed: {rel}")
+        states_match = re.search(r"(\d+)\s+distinct states found", combined)
+        if states_match is not None:
+            distinct_states = int(states_match.group(1))
+            min_states = int(proofs_cfg.get("min_tla_distinct_states", 2))
+            if distinct_states < min_states:
+                raise RuntimeError(
+                    f"TLA+ model check explored degenerate state space ({distinct_states} distinct states): {rel}"
+                )
         print(f"[PASS] TLA+ {rel} ({elapsed} s)")
         results.append({"file": rel, "seconds": elapsed, "status": "PASS"})
     return results

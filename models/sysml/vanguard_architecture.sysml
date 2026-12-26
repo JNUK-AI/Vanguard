@@ -30,7 +30,7 @@ package VanguardArchitecture {
 
     part def ProofOrchestrator {
         doc /* Runs Z3 SMT proofs, TLA+ model checks, and ESBMC harnesses with vacuity probes.
-            Enforces BMC harness hygiene, traced header linkage, and TLA+ specification hygiene.
+            Enforces SMT, BMC, and TLA+ specification hygiene plus traced header linkage.
             In per-requirement mode, matches each obligation to its declared scope and records
             replayable queries for counterexamples, reachable witnesses, and faulty variants. */
         port reportIn : VerificationReportPort;
@@ -124,9 +124,10 @@ package VanguardArchitecture {
         attribute misra_extraDeps : String = "cpp_parser";
         attribute project_initDeps : String = "config, config_schema, hooks, project_init_templates";
         attribute project_init_templatesDeps : String = "config";
-        attribute proof_hygieneDeps : String = "config, proofs";
+        attribute proof_hygieneDeps : String = "config, proofs, smt_hygiene";
         attribute proofsDeps : String = "config, toolchain";
         attribute sanitisers_checkDeps : String = "config";
+        attribute smt_hygieneDeps : String = "config, proofs";
         attribute ste100_checkDeps : String = "config, ste100_prose, ste100_uk_si";
         attribute ste100_proseDeps : String = "config, ste100_uk_si";
         attribute ste100_uk_siDeps : String = "";

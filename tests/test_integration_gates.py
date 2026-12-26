@@ -479,6 +479,74 @@ class TestMatrixIntegrationTests(unittest.TestCase):
             errs = check_strict_hygiene(root, [model])
             self.assertTrue(any("non-SI unit package" in e for e in errs))
 
+    def test_fuzz_completeness_assertions_and_zero_cov(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            bdir = root / "build"
+            fdir = root / "tests" / "fuzz"
+            bdir.mkdir(parents=True)
+            fdir.mkdir(parents=True)
+            (fdir / "f1.cpp").write_text("int LLVMFuzzerTestOneInput(const char*, long) { return 0; }\n", encoding="utf-8")
+            (fdir / "f2.cpp").write_text("#include <cassert>\nint main() { assert(1); return 0; }\n", encoding="utf-8")
+            mock_cc = root / "mock_cc.py"
+            mock_cc.write_text(
+                "#!/usr/bin/env python3\nimport pathlib, stat, sys\n"
+                "out = pathlib.Path(sys.argv[sys.argv.index('-o') + 1])\n"
+                "out.write_text('#!/usr/bin/env python3\\nimport sys; print(\"Done 5 runs\\\\ncov: 0\", file=sys.stderr)\\n', encoding='utf-8')\n"
+                "out.chmod(out.stat().st_mode | stat.S_IXUSR)\n",
+                encoding="utf-8",
+            )
+            mock_cc.chmod(mock_cc.stat().st_mode | stat.S_IXUSR)
+            for extra, src in (
+                ('require_all_fuzz_glob = "tests/fuzz/*.cpp"\n', "tests/fuzz/f1.cpp"),
+                ("require_fuzz_assertions = true\n", "tests/fuzz/f1.cpp"),
+                ("require_fuzz_assertions = true\n", "tests/fuzz/f2.cpp"),
+            ):
+                cfg = self._minimal_config(
+                    root,
+                    f'[sanitisers]\ncompiler = "{mock_cc}"\n{extra}'
+                    f'[[sanitisers.fuzz_targets]]\nname = "ft"\nsource = "{src}"\n',
+                )
+                self.assertEqual(run_sanitisers_check(cfg, bdir), 1)
+
+    def test_command_gtest_count_and_native_cli_probes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            bdir = root / "build"
+            bdir.mkdir()
+            waivers_u = "\n".join(
+                f'[[testing.waivers]]\ncategory = "{c}"\nrationale = "Fixture."\n'
+                for c in CANONICAL_TEST_CATEGORIES if c != "unit"
+            )
+            bad_gtest = self._minimal_config(
+                root,
+                f'[testing]\n{waivers_u}\n[[testing.gates]]\nid = "g_bad"\ncategory = "unit"\ndriver = "command"\n'
+                'cmd = ["{python}", "-c", "print(\'[  PASSED  ] 1 test.\')"]\ntests_run = 3\n',
+            )
+            with self.assertRaisesRegex(RuntimeError, "exceeds GoogleTest passed"):
+                run_test_matrix(bad_gtest, bdir)
+            native_cli = bdir / "demo_cli"
+            native_cli.write_text(
+                "#!/usr/bin/env python3\nimport sys\n"
+                "a = sys.argv[1] if len(sys.argv) > 1 else '--help'\n"
+                "if a in ('--help', 'status'):\n    print('Usage: demo_cli <status|--help>')\n    sys.exit(0)\n"
+                "print('[ERROR] unknown command', file=sys.stderr)\nsys.exit(2)\n",
+                encoding="utf-8",
+            )
+            native_cli.chmod(native_cli.stat().st_mode | stat.S_IXUSR)
+            waivers_a = "\n".join(
+                f'[[testing.waivers]]\ncategory = "{c}"\nrationale = "Fixture."\n'
+                for c in CANONICAL_TEST_CATEGORIES if c not in {"usability", "accessibility"}
+            )
+            native_cfg = self._minimal_config(
+                root,
+                f'[testing]\n{waivers_a}\n'
+                '[[testing.gates]]\nid = "ux"\ncategory = "usability"\ndriver = "cli_ux_a11y"\n'
+                'mode = "usability"\nentrypoint = "{build_dir}/demo_cli"\n'
+                '[[testing.gates]]\nid = "a11y"\ncategory = "accessibility"\ndriver = "cli_ux_a11y"\n'
+                'mode = "accessibility"\nentrypoint = "{build_dir}/demo_cli"\nextra_probes = [["status"]]\n',
+            )
+            self.assertEqual(run_test_matrix(native_cfg, bdir)["gates"][1]["tests_run"], 3)
 
 
 if __name__ == "__main__":
