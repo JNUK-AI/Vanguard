@@ -239,6 +239,85 @@ def _audit_bmc_component_linkage(
     return findings
 
 
+_CPP_FUNC_SIG_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(([^()]*)\)\s*(?:const\b|noexcept\b|override\b|final\b|->\s*[^;{]+|\s)*(?:[;{])")
+
+
+def _extract_mutating_cpp_functions(hdr_clean: str) -> set[str]:
+    """Return `C++` function names that take at least one non-const pointer or reference parameter.
+
+    @satisfies REQ-VG-005-08
+    """
+    excluded = _CPP_KEYWORDS | {"main", "assert"}
+    mutators: set[str] = set()
+    for match in _CPP_FUNC_SIG_RE.finditer(hdr_clean):
+        name, params = match.group(1), match.group(2).strip()
+        if not params or name in excluded:
+            continue
+        for raw_param in params.split(","):
+            param = " ".join(raw_param.split()).strip()
+            if ("&" not in param and "*" not in param) or param.startswith("const "):
+                continue
+            head = re.split(r"[&*]", param, maxsplit=1)[0]
+            if not re.search(r"\bconst\b", head):
+                mutators.add(name)
+                break
+    return mutators
+
+
+def _check_row_mutator_coverage(
+    row: dict[str, Any],
+    source_root: pathlib.Path,
+    texts: dict[str, str],
+    prefixes: tuple[str, ...],
+    waivers: set[str],
+) -> list[str]:
+    """Check one verified trace row for mutating-function calls in its `BMC` harnesses.
+
+    @satisfies REQ-VG-005-08
+    """
+    bmc_refs = [p for p in row.get("proofs", ()) if p.endswith(".cpp")]
+    if not bmc_refs or str(row.get("id", "")) in waivers:
+        return []
+    combined = "\n".join(texts.get(ref, "") for ref in bmc_refs)
+    comps = [c.strip() for c in row.get("component", "").split(",")]
+    headers = [h for h in comps if h.endswith(_HEADER_EXTS) and h.startswith(prefixes) and h not in waivers]
+    gaps: list[str] = []
+    for hdr in headers:
+        hdr_path = source_root / hdr
+        if not hdr_path.is_file():
+            continue
+        mutators = _extract_mutating_cpp_functions(_strip_c_comments(hdr_path.read_text(encoding="utf-8", errors="ignore")))
+        if mutators and not any(re.search(rf"\b{re.escape(fn)}\s*\(", combined) for fn in mutators):
+            gaps.append(f"BMC mutator coverage gap: {row['id']}: {hdr} mutators not called by {bmc_refs}")
+    return gaps
+
+
+def _audit_bmc_mutator_coverage(
+    config: VanguardConfig,
+    harnesses: list[pathlib.Path],
+    trace_rows: list[dict[str, Any]],
+) -> list[str]:
+    """Verify opted-in `BMC` harnesses invoke at least one mutator from each traced header.
+
+    @satisfies REQ-VG-005-08
+    """
+    proofs_cfg = config.proofs
+    if not trace_rows or not bool(proofs_cfg.get("require_bmc_mutator_coverage", False)):
+        return []
+    waivers = {str(w) for w in proofs_cfg.get("bmc_mutator_waivers", [])}
+    raw_prefixes = list(proofs_cfg.get("bmc_linkage_prefixes", proofs_cfg.get("bmc_include_dirs", ["include"])))
+    prefixes = tuple(p.rstrip("/") + "/" for p in raw_prefixes if p)
+    texts = {
+        h.relative_to(config.source_root).as_posix(): _strip_c_comments(h.read_text(encoding="utf-8", errors="ignore"))
+        for h in harnesses
+    }
+    eligible = [r for r in trace_rows if r.get("status") == "verified" and not r.get("is_parent")]
+    findings: list[str] = []
+    for row in eligible:
+        findings.extend(_check_row_mutator_coverage(row, config.source_root, texts, prefixes, waivers))
+    return findings
+
+
 def _strip_tla_comments(text: str) -> str:
     """Strip `TLA+` line comments and nested block comments.
 
@@ -400,6 +479,7 @@ def audit_proof_hygiene(config: VanguardConfig, trace_rows: list[dict[str, Any]]
         *smt_findings,
         *_audit_bmc_harnesses(config, harnesses, trace_rows),
         *_audit_bmc_component_linkage(config, harnesses, trace_rows),
+        *_audit_bmc_mutator_coverage(config, harnesses, trace_rows),
         *_audit_tla_hygiene(config, specs),
     ]
     _fail_if_findings(findings)

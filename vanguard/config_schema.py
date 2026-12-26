@@ -56,6 +56,7 @@ _AST_PROFILE_SCHEMA: dict[str, str] = {
 
 _FUZZ_TARGET_SCHEMA: dict[str, str] = {
     "name": "str",
+    "kind": "str",
     "source": "str",
     "sources": "list_str",
     "flags": "list_str",
@@ -156,6 +157,9 @@ _GATE_SCHEMA: dict[str, str] = {
     "require_all_fuzz_glob": "str_or_list_str",
     "require_all_fuzz_globs": "str_or_list_str",
     "require_fuzz_assertions": "bool",
+    "require_stateful_differential_fuzz": "bool",
+    "min_stateful_fuzz_runs": "int",
+    "fault_injection": "bool",
     "fuzz_targets": "table_list:fuzz_targets",
     "test_suites": "table_list:test_suites",
 }
@@ -176,6 +180,8 @@ _SANITISER_SECTION_SCHEMA: dict[str, str] = {
     "require_all_fuzz_glob": "str_or_list_str",
     "require_all_fuzz_globs": "str_or_list_str",
     "require_fuzz_assertions": "bool",
+    "require_stateful_differential_fuzz": "bool",
+    "min_stateful_fuzz_runs": "int",
     "timeout_s": "float",
     "timeout_sec": "float",  # si-compat
     "fuzz_targets": "table_list:fuzz_targets",
@@ -270,6 +276,8 @@ _SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "min_tla_distinct_states": "int",
         "require_all_tla_liveness": "bool",
         "require_bmc_component_linkage": "bool",
+        "require_bmc_mutator_coverage": "bool",
+        "bmc_mutator_waivers": "list_str",
         "require_bmc_symbolic_inputs": "bool",
         "require_liveness_for_named_tla": "bool",
         "require_smt_solver_checks": "bool",
@@ -333,6 +341,8 @@ _SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "report_reuse_policy": "str",
         "run_id": "str",
         "require_explicit_waivers": "bool",
+        "require_resilience_rollback_gates": "bool",
+        "min_resilience_fault_gates": "int",
         "waivers": "table_list:waivers",
         "gates": "table_list:gates",
     },

@@ -244,6 +244,17 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-005-08'> BmcMutatorCoverageHygiene :> ProofClosureAndVacuity {
+        doc /* Vanguard shall verify that BMC harnesses invoke at least one state-mutating function from each opted-in traced header. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "BMC Mutator Coverage Hygiene";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-006'> FailClosedCliAndConfig {
         doc /* Vanguard shall load TOML configuration deterministically and fail closed on verification errors. */
         @NormativeRef {

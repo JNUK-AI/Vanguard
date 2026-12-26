@@ -18,6 +18,8 @@ from vanguard.config import load_config
 from vanguard.coverage_check import run_coverage_check
 from vanguard.proof_hygiene import audit_proof_hygiene
 from vanguard.proofs import run_bmc_proofs, run_tla_checks
+from vanguard.sanitisers_check import _check_stateful_differential_policy
+from vanguard.test_matrix import resolve_test_matrix_plan
 
 
 def _write_mock_script(root: pathlib.Path, name: str, body: str) -> pathlib.Path:
@@ -276,6 +278,93 @@ class ProofHygieneAndVacuityTests(unittest.TestCase):
             mock_tlc = _write_mock_script(root, "mock_tlc.py", "print('No error has been found.\\n1 distinct states found')")
             with self.assertRaisesRegex(RuntimeError, "degenerate state space"):
                 run_tla_checks(cfg, {"tlc": {"java": str(mock_tlc), "jar": str(mock_tlc)}})
+
+    def test_bmc_mutator_coverage_policy(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            inc, bmc = root / "include" / "core", root / "bmc"
+            inc.mkdir(parents=True)
+            bmc.mkdir(parents=True)
+            (inc / "store.hpp").write_text(
+                "struct Store { int x; };\n"
+                "inline bool isValid(const Store& s) { return s.x >= 0; }\n"
+                "inline void mutate(Store& s) { s.x = 1; }\n",
+                encoding="utf-8",
+            )
+            (bmc / "s_bmc.cpp").write_text(
+                '#include "core/store.hpp"\nextern int nondet_int(void);\n'
+                "int main() { Store s{nondet_int()}; return isValid(s) ? 0 : 1; }\n",
+                encoding="utf-8",
+            )
+            (root / "vanguard.toml").write_text(
+                '[proofs]\nbmc_dirs = ["bmc"]\nbmc_include_dirs = ["include"]\nrequire_bmc_mutator_coverage = true\n',
+                encoding="utf-8",
+            )
+            rows: list[dict[str, object]] = [
+                {"id": "R1", "status": "verified", "is_parent": False, "component": "include/core/store.hpp", "proofs": ["bmc/s_bmc.cpp"]}
+            ]
+            with self.assertRaisesRegex(RuntimeError, "Proof hygiene audit failed"):
+                audit_proof_hygiene(load_config(root), rows)
+            (bmc / "s_bmc.cpp").write_text(
+                '#include "core/store.hpp"\nextern int nondet_int(void);\n'
+                "int main() { Store s{nondet_int()}; mutate(s); return isValid(s) ? 0 : 1; }\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(audit_proof_hygiene(load_config(root), rows)["bmc_harnesses_audited"], 1)
+            (root / "vanguard.toml").write_text(
+                '[proofs]\nbmc_dirs = ["bmc"]\nbmc_include_dirs = ["include"]\n'
+                'require_bmc_mutator_coverage = true\nbmc_mutator_waivers = ["include/core/store.hpp"]\n',
+                encoding="utf-8",
+            )
+            (bmc / "s_bmc.cpp").write_text(
+                '#include "core/store.hpp"\nextern int nondet_int(void);\n'
+                "int main() { Store s{nondet_int()}; return isValid(s) ? 0 : 1; }\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(audit_proof_hygiene(load_config(root), rows)["bmc_harnesses_audited"], 1)
+
+    def test_stateful_differential_fuzz_policy(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            src = root / "fuzz_seq.cpp"
+            cfg = {"require_stateful_differential_fuzz": True, "min_stateful_fuzz_runs": 1000}
+            self.assertFalse(_check_stateful_differential_policy(root, cfg, [{"name": "c", "source": "fuzz_seq.cpp"}]))
+            src.write_text("int LLVMFuzzerTestOneInput() { return 0; }\n", encoding="utf-8")
+            targets = [{"name": "seq", "kind": "stateful_differential", "source": "fuzz_seq.cpp", "run_args": ["-runs=1000"]}]
+            self.assertFalse(_check_stateful_differential_policy(root, cfg, targets))
+            src.write_text("void f(int n){ for (int i = 0; i < n; ++i) { if (i) { assert(i > 0); } } }\n", encoding="utf-8")
+            low_targets = [{"name": "seq", "kind": "stateful_differential", "source": "fuzz_seq.cpp", "run_args": ["-runs=10"]}]
+            self.assertFalse(_check_stateful_differential_policy(root, cfg, low_targets))
+            self.assertTrue(_check_stateful_differential_policy(root, cfg, targets))
+
+    def test_resilience_rollback_policy(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text(
+                '[testing]\nprofile = "library"\nrequire_explicit_waivers = false\n'
+                'require_resilience_rollback_gates = true\nmin_resilience_fault_gates = 1\n'
+                '[[testing.gates]]\nid = "u"\ncategory = "unit"\ndriver = "command"\nmin_tests = 1\n'
+                '[[testing.gates]]\nid = "s"\ncategory = "smoke"\ndriver = "command"\nmin_tests = 1\n'
+                '[[testing.gates]]\nid = "i"\ncategory = "integration"\ndriver = "command"\nmin_tests = 1\n'
+                '[[testing.gates]]\nid = "c"\ncategory = "coverage"\ndriver = "cpp_coverage"\n'
+                '[[testing.gates]]\nid = "f"\ncategory = "fuzz"\ndriver = "cpp_sanitisers"\n'
+                '[[testing.gates]]\nid = "p"\ncategory = "performance"\ndriver = "command"\nmin_tests = 1\n'
+                '[[testing.gates]]\nid = "sec"\ncategory = "security"\ndriver = "static_security"\n'
+                '[[testing.gates]]\nid = "r"\ncategory = "resilience"\ndriver = "command"\nmin_tests = 1\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(RuntimeError, "fault_injection"):
+                resolve_test_matrix_plan(load_config(root))
+            text = (root / "vanguard.toml").read_text(encoding="utf-8")
+            (root / "vanguard.toml").write_text(
+                text.replace("min_tests = 1\n", "fault_injection = true\n", 8),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(RuntimeError, "executed-test count"):
+                resolve_test_matrix_plan(load_config(root))
+            (root / "vanguard.toml").write_text(text + "fault_injection = true\n", encoding="utf-8")
+            _, gates, _ = resolve_test_matrix_plan(load_config(root))
+            self.assertEqual(len(gates), 8)
 
 
 if __name__ == "__main__":

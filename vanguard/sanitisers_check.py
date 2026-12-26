@@ -14,6 +14,53 @@ from .config import VanguardConfig
 _FUZZ_ASSERT_RE = re.compile(r"\b(?:assert\s*\(|__builtin_trap\s*\(|abort\s*\(|throw\b)")
 _FUZZ_DONE_RE = re.compile(r"Done\s+(\d+)\s+runs")
 _FUZZ_COV_RE = re.compile(r"\bcov:\s*(\d+)")
+_FUZZ_LOOP_RE = re.compile(r"\b(?:for|while)\s*\(")
+_FUZZ_DISPATCH_RE = re.compile(r"\b(?:switch|if)\s*\(")
+_FUZZ_RUNS_ARG_RE = re.compile(r"^-runs=(\d+)$")
+
+
+def _parse_fuzz_runs(run_args: list[str]) -> int:
+    """Extract the configured `-runs=N` count from libFuzzer run arguments.
+
+    @satisfies REQ-VG-009-04
+    """
+    for arg in run_args:
+        match = _FUZZ_RUNS_ARG_RE.match(str(arg).strip())
+        if match is not None:
+            return int(match.group(1))
+    return 0
+
+
+def _check_stateful_differential_policy(
+    root: pathlib.Path, san_cfg: dict[str, Any], fuzz_targets: list[dict[str, Any]]
+) -> bool:
+    """Enforce stateful differential fuzz target structure and run-count floors when opted in.
+
+    @satisfies REQ-VG-009-04
+    """
+    if not bool(san_cfg.get("require_stateful_differential_fuzz", False)):
+        return True
+    min_runs = int(san_cfg.get("min_stateful_fuzz_runs", 5000))
+    stateful = [ft for ft in fuzz_targets if str(ft.get("kind", "")).strip() == "stateful_differential"]
+    if not stateful:
+        print("[FAIL] Stateful differential fuzzing required but no target sets kind = 'stateful_differential'", file=sys.stderr)
+        return False
+    for ft in stateful:
+        name = str(ft.get("name", "fuzz_target"))
+        src = root / str(ft.get("source", ""))
+        text = src.read_text(encoding="utf-8", errors="ignore") if src.is_file() else ""
+        if not (_FUZZ_LOOP_RE.search(text) and _FUZZ_DISPATCH_RE.search(text)):
+            print(f"[FAIL] Stateful fuzz target {name} lacks operation loop or branch dispatch", file=sys.stderr)
+            return False
+        if not _FUZZ_ASSERT_RE.search(text):
+            print(f"[FAIL] Stateful fuzz target {name} lacks invariant assertion check", file=sys.stderr)
+            return False
+        runs = _parse_fuzz_runs(list(ft.get("run_args", [])))
+        if runs < min_runs:
+            print(f"[FAIL] Stateful fuzz target {name} configures -runs={runs} below required {min_runs}", file=sys.stderr)
+            return False
+    print(f"[PASS] Stateful differential fuzz policy verified ({len(stateful)} target(s), min_runs={min_runs})")
+    return True
 
 
 def _check_fuzz_target_hygiene(src: pathlib.Path, require_assertions: bool) -> bool:
@@ -193,6 +240,9 @@ def run_sanitisers_check(config: VanguardConfig, build_dir: pathlib.Path) -> int
 
     fuzz_globs = san_cfg.get("require_all_fuzz_globs", san_cfg.get("require_all_fuzz_glob"))
     if fuzz_globs and not _check_suite_completeness(root, fuzz_globs, fuzz_targets, "source", "Fuzz targets"):
+        return 1
+
+    if not _check_stateful_differential_policy(root, san_cfg, fuzz_targets):
         return 1
 
     default_incs = [f"-I{root / inc}" for inc in san_cfg.get("include_dirs", ["include"])]

@@ -139,6 +139,25 @@ def _parse_testing_waivers(raw_waivers: list[dict[str, Any]]) -> tuple[list[dict
     return waivers, waived_cats
 
 
+def _validate_resilience_rollback_policy(cfg: dict[str, Any], gates: list[dict[str, Any]]) -> None:
+    """Enforce opted-in fault-injection resilience gates with live executed-test counting.
+
+    @satisfies REQ-VG-011-01
+    """
+    if not bool(cfg.get("require_resilience_rollback_gates", False)):
+        return
+    min_gates = max(1, int(cfg.get("min_resilience_fault_gates", 1)))
+    fault_gates = [g for g in gates if g.get("category") == "resilience" and bool(g.get("fault_injection", False))]
+    if len(fault_gates) < min_gates:
+        raise RuntimeError(
+            f"Resilience rollback policy requires at least {min_gates} fault_injection gate(s); found {len(fault_gates)}"
+        )
+    for gate in fault_gates:
+        has_count = bool(gate.get("tests_run_regex")) or int(gate.get("min_tests", 0)) >= 1 or int(gate.get("tests_run", 0)) >= 1
+        if not has_count:
+            raise RuntimeError(f"Fault-injection resilience gate '{gate['id']}' lacks executed-test count enforcement")
+
+
 def resolve_test_matrix_plan(config: VanguardConfig) -> tuple[str, list[dict[str, Any]], list[dict[str, str]]]:
     """Validate [testing] profile, gates, and waivers against the 11-discipline taxonomy.
 
@@ -171,6 +190,7 @@ def resolve_test_matrix_plan(config: VanguardConfig) -> tuple[str, list[dict[str
         raise RuntimeError(
             f"Testing taxonomy incomplete for profile '{profile}'; missing gates or explicit waivers for: {missing}"
         )
+    _validate_resilience_rollback_policy(cfg, gates)
     return profile, gates, waivers
 
 

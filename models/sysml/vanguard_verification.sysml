@@ -393,6 +393,24 @@ package VanguardVerification {
         }
     }
 
+    verification def VerifyBmcMutatorCoverageHygiene {
+        doc /* Traces BMC mutator coverage checks for opted-in traced headers to SMT and tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-005-08";
+            parentRequirementId = "REQ-VG-005";
+            subsystem = "Proofs";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/proof_hygiene.py";
+            smtProof = "verification/smt/proof_hygiene_soundness.py";
+            bmcProof = "";
+            tlaModel = "verification/tla/VanguardGatePipeline.tla";
+            runtimeTest = "tests/test_proof_hygiene.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
     verification def VerifyCliAndConfig {
         doc /* Parent trace for fail-closed CLI orchestration and TOML config loading. */
         @VerificationTrace {
