@@ -83,8 +83,8 @@ vanguard_register_gates(
 Invoke subcommands directly through `python3 tools/vanguard/vanguard.py`:
 
 - `gtest-trace <source_root> <executables>...`: Check allocations and verification objectives against active suites in compiled GoogleTest executables.
-- `sysml-verify <source_root> [build_dir]`: Validate toolchain pins, `SysML` v2 models, ABI refinement, traceability, granularity, proofs, test matrices, and closure.
-- `test-matrix <source_root> [build_dir]`: Execute all configured domain-profile testing gates, explicit waivers, resource budgets, and executed-test closure.
+- `sysml-verify <source_root> [build_dir] [--container]`: Validate toolchain pins, `SysML` v2 models, ABI refinement, traceability, granularity, proofs, test matrices, and closure.
+- `test-matrix <source_root> [build_dir] [--container]`: Execute all configured domain-profile testing gates, explicit waivers, resource budgets, and executed-test closure.
 - `format <source_root>`: Verify WebKit formatting with `clang-format --dry-run --Werror`.
 - `doxygen <source_root> <build_dir>`: Run `doxygen` and verify 100% Clang JSON-AST declaration comment coverage.
 - `ste100 <source_root> [build_dir]`: Check `ASD-STE100`, British English, and metric SI unit rules across Markdown, `SysML`, Python, C++ `///` comments, and optional Doxygen XML.
@@ -97,6 +97,15 @@ Invoke subcommands directly through `python3 tools/vanguard/vanguard.py`:
 - `hook-run <hook_name> [source_root] [build_dir]`: Execute manifest-configured quality gates for `pre-commit`, `commit-msg`, or `pre-push` Git hooks.
 - `install-hooks <source_root>`: Install the Git `pre-commit`, `commit-msg`, and `pre-push` hook templates.
 - `workbench <source_root> [--host H] [--port P] [--no-browser] [--read-only]`: Launch the offline local browser `GUI` workbench for inspecting, editing, and tracing `SysML` v2 models.
+- `release-bundle <source_root> <build_dir> [--evidence-json F] [--output F] [--check-readiness] [--container]`: Assemble canonical v2 release assurance bundles and block ineligible releases.
+- `evidence-check <source_root> <build_dir> [--bundle F] [--evidence-json F]`: Validate release bundles, matrix plans, typed counters, provenance digests, and run manifests fail closed.
+- `environment-check <source_root> [--json-out F]`: Verify configured `OCI` image digests, platform support, runtime availability, tool inventories, and `toolchain.lock`.
+- `escape-check <source_root> [--escapes-dir D]`: Validate project-local defect escape records, lifecycle transitions, cause codes, and offline evidence links.
+- `rule-audit <source_root> [--registry F]`: Audit verification rule ownership, namespace disjointness, bidirectional requirement links, and promoted rule controls.
+- `rule-test <source_root> [--manifest F] [--id RULE] [--profile P]`: Run isolated manifest-driven rule corpus fixtures with exact diagnostics and paired legitimate controls.
+- `assurance-history <source_root> [build_dir] [--history-dir D]`: Replay immutable assurance history observations and report eleven operational measures without composite scores.
+- `consumer-check <source_root> --manifest F`: Execute pinned versus candidate consumer overlays inside disposable snapshots without altering consumer worktrees or gitlinks.
+- `assurance-debt <source_root> [--metadata F]`: Inventory `TCB` files, waivers, open escapes, and supplemental exceptions while blocking expired mandatory items.
 
 ## Resource Limits and Memory Safety
 
@@ -205,6 +214,23 @@ Configure declarative ABI equivalence, Doxygen AST profiles, and module `DAG` is
 - `[doxygen]`: Set `doxyfile`, `project_roots`, and `[[doxygen.ast_profiles]]` (`name`, `flags` supporting `{source_root}` and `{clang_resource_dir}`, `umbrella_header_dirs`, `tu_dirs`).
 - `[dag]`: Set `sysml_file`, `spec_name` (`ModuleDagSpec`), and `python_package` for Python import checks. For C++ modules, configure `scan_roots`, `extensions`, `include_regex`, `module_path_regex`, and `[[dag.library_isolation]]`.
 
+## Release Evidence, Offline Environments, and Assurance Governance
+
+Vanguard enforces typed v2 release evidence under `evidence_schema.py` and `evidence_identity.py`.
+Bundles reconcile executed gates against the resolved plan, verify provenance digests and run manifests, and split volatile execution metadata from canonical content.
+Coverage drivers write `meets_thresholds` on passing summaries, and mutation drivers classify seven distinct outcomes against isolated unmodified baselines.
+
+Configure `[environment]` in `vanguard.toml` to run verification inside disposable offline rootless Podman containers (`--pull=never --network=none --read-only`).
+Native execution stays the default when `[environment]` is omitted.
+Build the pinned Fedora 44 image from `containers/full/Containerfile`; Podman requires zero `KVM` (`KVM` applies only to optional `QEMU` `VM` boot tests).
+
+Vanguard tracks defect escapes under `verification/escapes/`, rule ownership under `verification/rules/registry.json`, and isolated corpus fixtures under `tests/rule_corpus/`.
+`assurance-history` stores immutable observations under `build/verification/history/` and reports eleven operational measures with explicit unavailable zero-denominator ratios.
+`consumer-check` runs opt-in disposable overlay comparisons without mutating consumer repositories or gitlinks.
+`change_impact.py` keeps diff selection strictly advisory with full-gate fallback on unresolved edges.
+`assurance-debt` preserves `verification/TCB.md` and `[[testing.waivers]]` while blocking expired mandatory exceptions without auto-renewal.
+Discover all `15` workflow skills under `.agents/skills/*/SKILL.md`.
+
 ## Self-Hosting Verification
 
 Vanguard verifies its own models, traceability bijection, Python AST symbols, `Z3` `SMT` proofs, `TLA+` pipeline, test matrix, and docs:
@@ -219,12 +245,21 @@ python3 vanguard.py code-standards .
 python3 vanguard.py commit-report . --rev HEAD
 python3 vanguard.py test-matrix . build
 python3 vanguard.py sysml-verify . build
+python3 vanguard.py environment-check .
+python3 vanguard.py escape-check .
+python3 vanguard.py rule-audit .
+python3 vanguard.py rule-test .
+python3 vanguard.py assurance-history . build
+python3 vanguard.py assurance-debt .
 ```
 
 ## Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): Pipeline stages, module map, traceability layers, test matrix, and proof summary.
 - [AGENTS.md](AGENTS.md): Contributor and agent workflow, requirement ownership map, and mandatory checks.
+- [verification/CORRESPONDENCE_AUDIT.md](verification/CORRESPONDENCE_AUDIT.md): Level 1 formal verification correspondence matrix for all `165` requirements.
+- [docs/guides/evidence-migration.md](docs/guides/evidence-migration.md): Migration guide from legacy v1 reports to typed v2 release bundles.
+- [docs/guides/offline-environment-operator.md](docs/guides/offline-environment-operator.md): Offline `OCI` environment build, inventory, and qualification operator guide.
 - [rules/VERIFICATION_RULES.md](rules/VERIFICATION_RULES.md): Baseline verification rules for consuming projects.
 - [rules/CODING_STANDARDS.md](rules/CODING_STANDARDS.md): Shared Clean Code and MISRA C++:2023 rules with C++23 exemptions.
 - [verification/TCB.md](verification/TCB.md): Trusted Computing Base (`TCB`) boundary and soundness limits.
