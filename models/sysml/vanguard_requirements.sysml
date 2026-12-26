@@ -497,6 +497,17 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-009-06'> StatefulFuzzAndOverflowPolicies :> CppQualityGateWrappers {
+        doc /* Vanguard shall enforce stateful observer readback, fuzz coverage floors, corpus paths, and scoped unsigned overflow ignorelists. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Stateful Fuzz and Overflow Policies";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-010'> HookAndEntryPointTcb {
         doc /* Vanguard shall isolate package markers and optional project hooks within the TCB. */
         @NormativeRef {
@@ -624,6 +635,17 @@ package VanguardRequirements {
             'standard' = "ISO/IEC/IEEE 29119";
             volume = "1";
             clause = "Imported Evidence Provenance";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-08'> StackBudgetAndSourceMutationDrivers :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall execute C++ stack budget and isolated source mutation drivers with fail-closed verdicts. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "Stack Budget and Mutation Drivers";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }
@@ -965,6 +987,17 @@ package VanguardRequirements {
             'standard' = "MISRA C++:2023";
             volume = "1";
             clause = "Extended AST Safety Helpers";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-25'> ExtendedCorrectnessMisraRules :> CodeStandardsEnforcement {
+        doc /* Vanguard shall detect lossy status collapses, inclusive span overflows, and cross-module field mutations in C++ sources. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Extended Correctness Rules";
             normType = "shall";
             uri = "rules/CODING_STANDARDS.md";
         }

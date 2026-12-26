@@ -61,9 +61,22 @@ _FUZZ_TARGET_SCHEMA: dict[str, str] = {
     "sources": "list_str",
     "flags": "list_str",
     "run_args": "list_str",
+    "observer_symbols": "list_str",
+    "corpus_dir": "str",
     "env": "dict_str",
     "libs": "list_str",
     "include_dirs": "list_str",
+}
+
+_MUTANT_SCHEMA: dict[str, str] = {
+    "id": "str",
+    "file": "str",
+    "target": "str",
+    "replacement": "str",
+    "build_cmd": "list_str",
+    "check_cmd": "list_str",
+    "description": "str",
+    "timeout_s": "float",
 }
 
 _TEST_SUITE_SCHEMA: dict[str, str] = {
@@ -159,9 +172,18 @@ _GATE_SCHEMA: dict[str, str] = {
     "require_fuzz_assertions": "bool",
     "forbid_ndebug_in_sanitisers": "bool",
     "require_unsigned_overflow_sanitiser": "bool",
+    "unsigned_overflow_ignorelist": "list_str",
     "require_stateful_differential_fuzz": "bool",
+    "require_stateful_observer_readback": "bool",
+    "forbid_unconditional_fuzz_error_accept": "bool",
     "min_stateful_fuzz_runs": "int",
+    "min_fuzz_cov_edges": "int",
     "fault_injection": "bool",
+    "stack_sources": "list_str",
+    "max_function_stack_bytes": "int",
+    "stack_overrides": "dict_int",
+    "forbid_dynamic_stack": "bool",
+    "mutants": "table_list:mutants",
     "fuzz_targets": "table_list:fuzz_targets",
     "test_suites": "table_list:test_suites",
 }
@@ -184,8 +206,12 @@ _SANITISER_SECTION_SCHEMA: dict[str, str] = {
     "require_fuzz_assertions": "bool",
     "forbid_ndebug_in_sanitisers": "bool",
     "require_unsigned_overflow_sanitiser": "bool",
+    "unsigned_overflow_ignorelist": "list_str",
     "require_stateful_differential_fuzz": "bool",
+    "require_stateful_observer_readback": "bool",
+    "forbid_unconditional_fuzz_error_accept": "bool",
     "min_stateful_fuzz_runs": "int",
+    "min_fuzz_cov_edges": "int",
     "timeout_s": "float",
     "timeout_sec": "float",  # si-compat
     "fuzz_targets": "table_list:fuzz_targets",
@@ -283,7 +309,9 @@ _SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "require_all_tla_liveness": "bool",
         "require_bmc_component_linkage": "bool",
         "require_bmc_mutator_coverage": "bool",
+        "bmc_mutator_coverage_mode": "str",
         "bmc_mutator_waivers": "list_str",
+        "bmc_mutator_symbol_waivers": "list_str",
         "max_bmc_mutator_waivers": "int",
         "require_bmc_symbolic_inputs": "bool",
         "require_liveness_for_named_tla": "bool",
@@ -429,6 +457,12 @@ _SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "require_clang_ast": "bool",
         "forbid_void_cast_calls": "bool",
         "forbid_overflow_prone_ceil_div": "bool",
+        "forbid_lossy_status_collapse": "bool",
+        "status_collapse_enums": "list_str",
+        "forbid_inclusive_span_overflow": "bool",
+        "max_clean_allow_per_rule": "dict_int",
+        "forbid_cross_module_field_mutation": "bool",
+        "encapsulated_types": "list_str",
         "fail_on_empty_inventory": "bool",
         "external_timeout_s": "float",
         "use_clang_ast": "bool",
@@ -463,6 +497,7 @@ _NESTED_SCHEMAS: dict[str, dict[str, str]] = {
     "waivers": _WAIVER_SCHEMA,
     "gates": _GATE_SCHEMA,
     "library_isolation": _LIB_ISOLATION_SCHEMA,
+    "mutants": _MUTANT_SCHEMA,
 }
 
 _KNOWN_TOP_LEVEL: frozenset[str] = frozenset({*_SECTION_SCHEMAS, "custom"})
@@ -539,6 +574,7 @@ _SCALAR_CHECKS: dict[str, tuple[Any, str]] = {
 
 _MAPPING_CHECKS: dict[str, tuple[Any, str]] = {
     "dict_str": (lambda v: isinstance(v, str), "must be a string"),
+    "dict_int": (lambda v: isinstance(v, int) and not isinstance(v, bool), "must be an integer"),
     "dict_num": (_is_number, "must be a number"),
     "dict_list_str": (_is_str_list, "must be a list of strings"),
     "dict_pair_str": (lambda v: _is_str_list(v) and len(v) == 2, "must be a 2-element list of strings"),

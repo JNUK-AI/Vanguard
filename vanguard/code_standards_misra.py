@@ -18,10 +18,14 @@ from .code_standards_const import (
     _check_const_method,
     _check_const_params,
     _track_static_method_line,
+    parse_clean_suppression,
 )
 from .cpp_parser import CppParsedUnit, extract_cpp_namespaces, parse_cpp_source
 from .misra_extra import (
+    check_cross_module_field_mutation,
     check_discarded_void_calls,
+    check_inclusive_span_overflow,
+    check_lossy_status_collapse,
     check_misra_extra_lexical,
     check_overflow_prone_ceil_div,
     evaluate_misra_extra_ast,
@@ -240,19 +244,39 @@ def analyse_cpp_misra_lexical(
         StandardsFinding(rel, lineno, rule_id, "misra_cpp23", message)
         for lineno, rule_id, message in check_misra_extra_lexical(list(unit.masked_lines), lines, exempt_map)
     )
-    opt_checks = (
-        ("forbid_void_cast_calls", check_discarded_void_calls),
-        ("forbid_overflow_prone_ceil_div", check_overflow_prone_ceil_div),
-    )
-    extra_hits = [
-        StandardsFinding(rel, lineno, rule_id, "misra_cpp23", message)
-        for opt_key, checker in opt_checks
-        if bool(cfg.get(opt_key, False))
-        for lineno, rule_id, message in checker(list(unit.masked_lines))
-        if not _is_rule_exempt(lineno, rule_id, exempt_map)
-    ]
-    findings.extend(extra_hits)
+    masked = list(unit.masked_lines)
+    findings.extend(_collect_opt_misra_hits(rel, lines, masked, cfg, exempt_map))
     return findings, exempt_map, valid_count
+
+
+def _collect_opt_misra_hits(
+    rel: str,
+    lines: list[str],
+    masked: list[str],
+    cfg: dict[str, Any],
+    exempt_map: dict[int, set[str]],
+) -> list[StandardsFinding]:
+    """Run opt-in lexical MISRA correctness checks honouring exemptions and clean-allow tags.
+
+    @satisfies REQ-VG-013-22
+    """
+    opt_specs = (
+        ("forbid_void_cast_calls", check_discarded_void_calls, ()),
+        ("forbid_overflow_prone_ceil_div", check_overflow_prone_ceil_div, ()),
+        ("forbid_lossy_status_collapse", check_lossy_status_collapse, (tuple(cfg.get("status_collapse_enums", ())),)),
+        ("forbid_inclusive_span_overflow", check_inclusive_span_overflow, ()),
+        ("forbid_cross_module_field_mutation", check_cross_module_field_mutation, (tuple(cfg.get("encapsulated_types", ())),)),
+    )
+    out: list[StandardsFinding] = []
+    for opt_key, checker, extra_args in opt_specs:
+        if not bool(cfg.get(opt_key, False)):
+            continue
+        for lineno, rule_id, message in checker(masked, *extra_args):
+            prev_raw = lines[lineno - 2] if 2 <= lineno <= len(lines) + 1 else ""
+            cur_raw = lines[lineno - 1] if lineno <= len(lines) else ""
+            if not _is_rule_exempt(lineno, rule_id, exempt_map) and not parse_clean_suppression(cur_raw, prev_raw, rule_id):
+                out.append(StandardsFinding(rel, lineno, rule_id, "misra_cpp23", message))
+    return out
 
 
 def _evaluate_clang_oop_rule(node: dict[str, Any]) -> list[tuple[int, str, str]]:

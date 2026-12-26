@@ -329,6 +329,23 @@ def analyse_cpp_clean_code(
     return findings
 
 
+def _resolve_misra_extra_config(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Extract opt-in MISRA correctness and waiver-cap configuration values.
+
+    @satisfies REQ-VG-013-03
+    """
+    return {
+        "forbid_void_cast_calls": bool(cfg.get("forbid_void_cast_calls", False)),
+        "forbid_overflow_prone_ceil_div": bool(cfg.get("forbid_overflow_prone_ceil_div", False)),
+        "forbid_lossy_status_collapse": bool(cfg.get("forbid_lossy_status_collapse", False)),
+        "status_collapse_enums": [str(e).strip() for e in cfg.get("status_collapse_enums", ()) if str(e).strip()],
+        "forbid_inclusive_span_overflow": bool(cfg.get("forbid_inclusive_span_overflow", False)),
+        "max_clean_allow_per_rule": {str(k).upper(): int(v) for k, v in dict(cfg.get("max_clean_allow_per_rule", {})).items()},
+        "forbid_cross_module_field_mutation": bool(cfg.get("forbid_cross_module_field_mutation", False)),
+        "encapsulated_types": [str(t).strip() for t in cfg.get("encapsulated_types", ()) if str(t).strip()],
+    }
+
+
 def resolve_code_standards_config(config: VanguardConfig) -> dict[str, Any]:
     """Merge [code_standards] manifest values with Vanguard's Clean Code and MISRA defaults.
 
@@ -336,6 +353,7 @@ def resolve_code_standards_config(config: VanguardConfig) -> dict[str, Any]:
     """
     cfg = config.code_standards
     return {
+        **_resolve_misra_extra_config(cfg),
         "python_roots": list(cfg.get("python_roots", [])),
         "cpp_roots": list(cfg.get("cpp_roots", [])),
         "include_dirs": list(cfg.get("include_dirs", ["include"])),
@@ -408,6 +426,36 @@ def _collect_standards_files(
     return collected
 
 
+def _check_clean_allow_caps(
+    cpp_files: list[pathlib.Path],
+    source_root: pathlib.Path,
+    caps: dict[str, int],
+) -> list[StandardsFinding]:
+    """Enforce per-rule `clean-allow` suppression count ceilings across C++ files.
+
+    @satisfies REQ-VG-013-03
+    """
+    if not caps:
+        return []
+    pat = re.compile(r"//\s*clean-allow\s*:\s*([^\n]+)", re.IGNORECASE)
+    counts: dict[str, int] = {}
+    for cpp_path in cpp_files:
+        for line in cpp_path.read_text(encoding="utf-8").splitlines():
+            match = pat.search(line)
+            if match is None:
+                continue
+            for tok in re.split(r"[,;\s]+", match.group(1)):
+                rule = tok.strip().upper()
+                if rule:
+                    counts[rule] = counts.get(rule, 0) + 1
+    root_label = source_root.name or "."
+    return [
+        StandardsFinding(root_label, 1, "CC-WAIVER-CAP", "clean_code", f"clean-allow count for {rule} is {counts.get(rule, 0)}, exceeding cap {limit}.")
+        for rule, limit in sorted(caps.items())
+        if counts.get(rule, 0) > limit
+    ]
+
+
 def evaluate_code_standards(
     config: VanguardConfig,
     build_dir: pathlib.Path | None = None,
@@ -457,6 +505,7 @@ def evaluate_code_standards(
         raw_ast, ast_coverage = run_clang_ast_analysis(cpp_files, config.source_root, build_dir, shared)
         findings.extend(StandardsFinding(*item) for item in raw_ast)
     ast_s, t_ext = time.perf_counter() - t_ast, time.perf_counter()
+    findings.extend(_check_clean_allow_caps(cpp_files, config.source_root, cfg["max_clean_allow_per_rule"]))
     findings.extend(run_external_cpp_analysers(cpp_files, config.source_root, build_dir, cfg))
     timings = {"python_s": round(py_s, 4), "cpp_parse_and_lexical_s": round(cpp_s, 4), "clang_ast_s": round(ast_s, 4), "external_s": round(time.perf_counter() - t_ext, 4), "total_s": round(time.perf_counter() - t_total, 4)}
     return {"status": "PASS" if not findings else "FAIL", "python_files": len(py_files), "cpp_files": len(cpp_files), "cpp23_exemptions_audited": exempt_count, "findings": [f.__dict__ for f in findings], "ast_coverage": ast_coverage, "phase_timings_s": timings}

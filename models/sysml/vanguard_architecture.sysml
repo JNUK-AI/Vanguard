@@ -102,6 +102,7 @@ package VanguardArchitecture {
     part def ModuleDagSpec {
         doc /* Allowed intra-package Python import edges for the Vanguard module DAG. */
         attribute abiDeps : String = "config, sysml";
+        attribute assurance_driversDeps : String = "config, test_matrix_runtime";
         attribute clang_astDeps : String = "libclang_abi";
         attribute cliDeps : String = "abi, code_standards, commit_report, config, coverage_check, dag_check, doxygen_check, format_check, hooks, project_init, proof_hygiene, proofs, sanitisers_check, ste100_check, sysml, test_matrix, toolchain, traceability, workbench_server";
         attribute code_standardsDeps : String = "clang_ast, code_standards_const, code_standards_misra, config, cpp_parser";
@@ -132,7 +133,7 @@ package VanguardArchitecture {
         attribute ste100_proseDeps : String = "config, ste100_uk_si";
         attribute ste100_uk_siDeps : String = "";
         attribute sysmlDeps : String = "config, toolchain";
-        attribute test_matrixDeps : String = "config, test_matrix_audit, test_matrix_drivers, test_matrix_runtime";
+        attribute test_matrixDeps : String = "assurance_drivers, config, test_matrix_audit, test_matrix_drivers, test_matrix_runtime";
         attribute test_matrix_auditDeps : String = "config, ste100_check, test_matrix_runtime";
         attribute test_matrix_driversDeps : String = "config, coverage_check, test_matrix_runtime";
         attribute test_matrix_runtimeDeps : String = "config";

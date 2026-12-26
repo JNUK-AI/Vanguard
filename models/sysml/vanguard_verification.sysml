@@ -803,6 +803,24 @@ package VanguardVerification {
         }
     }
 
+    verification def AuditStatefulFuzzAndOverflowPolicies {
+        doc /* Audits stateful observer readback checks, error-acceptance guards, coverage floors, and unsigned ignorelists. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-009-06";
+            parentRequirementId = "REQ-VG-009";
+            subsystem = "Quality";
+            status = "audited_tcb";
+            targetPhase = "Phase 1";
+            component = "vanguard/sanitisers_check.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_assurance_gates.py";
+            testCategories = "unit, coverage";
+            testTargets = "unit_core, coverage_python";
+        }
+    }
+
     verification def AuditHookAndEntryPointTcb {
         doc /* Parent trace for package marker and dynamic hook loader TCB boundary. */
         @VerificationTrace {
@@ -881,7 +899,7 @@ package VanguardVerification {
             subsystem = "Testing";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/test_matrix.py, vanguard/test_matrix_drivers.py, vanguard/test_matrix_audit.py, vanguard/test_matrix_runtime.py";
+            component = "vanguard/test_matrix.py, vanguard/test_matrix_drivers.py, vanguard/test_matrix_audit.py, vanguard/test_matrix_runtime.py, vanguard/assurance_drivers.py";
             smtProof = "verification/smt/test_taxonomy_soundness.py";
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";
@@ -1014,6 +1032,24 @@ package VanguardVerification {
             runtimeTest = "tests/test_integration_gates.py";
             testCategories = "integration, security, resilience";
             testTargets = "integration_pipeline, security_static, resilience_faults";
+        }
+    }
+
+    verification def VerifyStackBudgetAndSourceMutationDrivers {
+        doc /* Traces stack-usage budget enforcement and isolated source mutation testing drivers to unit and coverage tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-011-08";
+            parentRequirementId = "REQ-VG-011";
+            subsystem = "Testing";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/assurance_drivers.py";
+            smtProof = "verification/smt/test_taxonomy_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_assurance_gates.py";
+            testCategories = "unit, coverage";
+            testTargets = "unit_core, coverage_python";
         }
     }
 
@@ -1570,6 +1606,24 @@ package VanguardVerification {
             runtimeTest = "tests/test_code_standards.py";
             testCategories = "unit";
             testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyExtendedCorrectnessMisraRules {
+        doc /* Traces lossy status collapse, inclusive span overflow, and cross-module field mutation checks to unit and coverage tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-25";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/misra_extra.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_assurance_gates.py";
+            testCategories = "unit, coverage";
+            testTargets = "unit_core, coverage_python";
         }
     }
 

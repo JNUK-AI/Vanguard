@@ -264,32 +264,44 @@ def _extract_mutating_cpp_functions(hdr_clean: str) -> set[str]:
     return mutators
 
 
+def _header_mutator_gap(hdr: str, combined: str, source_root: pathlib.Path, policy: dict[str, Any]) -> str | None:
+    """Return a coverage gap message when a header's mutators lack BMC harness calls.
+
+    @satisfies REQ-VG-005-08
+    """
+    hdr_path = source_root / hdr
+    if not hdr_path.is_file():
+        return None
+    mutators = _extract_mutating_cpp_functions(_strip_c_comments(hdr_path.read_text(encoding="utf-8", errors="ignore")))
+    sym_waivers: set[str] = policy["sym_waivers"]
+    active = sorted(fn for fn in mutators if fn not in sym_waivers and f"{hdr}:{fn}" not in sym_waivers)
+    missing = [fn for fn in active if not re.search(rf"\b{re.escape(fn)}\s*\(", combined)]
+    if not active or not missing:
+        return None
+    if policy["mode"] == "all":
+        return f"{hdr} missing calls to {missing}"
+    return f"{hdr} mutators not called" if len(missing) == len(active) else None
+
+
 def _check_row_mutator_coverage(
     row: dict[str, Any],
     source_root: pathlib.Path,
     texts: dict[str, str],
-    prefixes: tuple[str, ...],
-    waivers: set[str],
+    policy: dict[str, Any],
 ) -> list[str]:
     """Check one verified trace row for mutating-function calls in its `BMC` harnesses.
 
     @satisfies REQ-VG-005-08
     """
     bmc_refs = [p for p in row.get("proofs", ()) if p.endswith(".cpp")]
+    waivers: set[str] = policy["waivers"]
     if not bmc_refs or str(row.get("id", "")) in waivers:
         return []
     combined = "\n".join(texts.get(ref, "") for ref in bmc_refs)
-    comps = [c.strip() for c in row.get("component", "").split(",")]
-    headers = [h for h in comps if h.endswith(_HEADER_EXTS) and h.startswith(prefixes) and h not in waivers]
-    gaps: list[str] = []
-    for hdr in headers:
-        hdr_path = source_root / hdr
-        if not hdr_path.is_file():
-            continue
-        mutators = _extract_mutating_cpp_functions(_strip_c_comments(hdr_path.read_text(encoding="utf-8", errors="ignore")))
-        if mutators and not any(re.search(rf"\b{re.escape(fn)}\s*\(", combined) for fn in mutators):
-            gaps.append(f"BMC mutator coverage gap: {row['id']}: {hdr} mutators not called by {bmc_refs}")
-    return gaps
+    prefixes: tuple[str, ...] = policy["prefixes"]
+    headers = [c.strip() for c in row.get("component", "").split(",") if c.strip().endswith(_HEADER_EXTS) and c.strip().startswith(prefixes) and c.strip() not in waivers]
+    gaps = (_header_mutator_gap(hdr, combined, source_root, policy) for hdr in headers)
+    return [f"BMC mutator coverage gap: {row['id']}: {msg} in {bmc_refs}" for msg in gaps if msg is not None]
 
 
 def _audit_bmc_mutator_coverage(
@@ -297,7 +309,7 @@ def _audit_bmc_mutator_coverage(
     harnesses: list[pathlib.Path],
     trace_rows: list[dict[str, Any]],
 ) -> list[str]:
-    """Verify opted-in `BMC` harnesses invoke at least one mutator from each traced header.
+    """Verify opted-in `BMC` harnesses invoke mutators from each traced header.
 
     @satisfies REQ-VG-005-08
     """
@@ -310,14 +322,19 @@ def _audit_bmc_mutator_coverage(
         limit = int(proofs_cfg["max_bmc_mutator_waivers"])
         findings.append(f"BMC mutator waiver count {len(waivers)} exceeds cap {limit}")
     raw_prefixes = list(proofs_cfg.get("bmc_linkage_prefixes", proofs_cfg.get("bmc_include_dirs", ["include"])))
-    prefixes = tuple(p.rstrip("/") + "/" for p in raw_prefixes if p)
+    policy: dict[str, Any] = {
+        "waivers": waivers,
+        "sym_waivers": {str(w) for w in proofs_cfg.get("bmc_mutator_symbol_waivers", [])},
+        "mode": str(proofs_cfg.get("bmc_mutator_coverage_mode", "any")).strip().lower() or "any",
+        "prefixes": tuple(p.rstrip("/") + "/" for p in raw_prefixes if p),
+    }
     texts = {
         h.relative_to(config.source_root).as_posix(): _strip_c_comments(h.read_text(encoding="utf-8", errors="ignore"))
         for h in harnesses
     }
     eligible = [r for r in trace_rows if r.get("status") == "verified" and not r.get("is_parent")]
     for row in eligible:
-        findings.extend(_check_row_mutator_coverage(row, config.source_root, texts, prefixes, waivers))
+        findings.extend(_check_row_mutator_coverage(row, config.source_root, texts, policy))
     return findings
 
 

@@ -32,8 +32,23 @@ _VOID_CAST_CALL_RE = re.compile(
     r"(?:\(\s*void\s*\)|static_cast\s*<\s*void\s*>\s*\()\s*[A-Za-z_][A-Za-z0-9_:]*\s*\("
 )
 _CEIL_DIV_OVERFLOW_RE = re.compile(
-    r"\(\s*[A-Za-z0-9_.\->]+\s*\+\s*[A-Za-z0-9_.\->]+\s*-\s*1[uUlL]*\s*\)\s*/"
+    r"\(\s*[A-Za-z0-9_.\->]+\s*\+\s*\(?\s*[A-Za-z0-9_.\->]+\s*-\s*1[uUlL]*\s*\)?\s*\)\s*/"
 )
+_STATUS_IF_RE = re.compile(r"\bif\s*\([^;\n]*!=\s*(?:[A-Za-z0-9_]+::)*([A-Za-z0-9_]*Status)::Ok\b")
+_FATAL_RETURN_RE = re.compile(
+    r"\breturn\s+(?:[A-Za-z0-9_]+::)*(Corrupt[A-Za-z0-9_]*|Fatal[A-Za-z0-9_]*|InternalError)\b"
+)
+_INCLUSIVE_SPAN_RE = re.compile(
+    r"\(\s*[A-Za-z0-9_.\->]+\s*-\s*[A-Za-z0-9_.\->]+\s*\)\s*\+\s*1[uUlL]*"
+)
+_FIELD_MUT_RE = re.compile(
+    r"\b([A-Za-z_][A-Za-z0-9_]*)(?:\.|->)(entries\s*\[[^\]\n]+\](?:\.[A-Za-z0-9_]+)*|entryCount|nextFreeBlock)"
+    r"\s*(?:=(?!=)|\+\+|--|\+=|-=)"
+)
+_PREFIX_INC_DEC_FIELD_RE = re.compile(
+    r"(?:\+\+|--)\s*([A-Za-z_][A-Za-z0-9_]*)(?:\.|->)(entryCount\b|nextFreeBlock\b)"
+)
+_TYPE_DECL_RE = re.compile(r"\b(?:struct|class)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{")
 
 
 def check_discarded_void_calls(masked_lines: list[str]) -> list[tuple[int, str, str]]:
@@ -63,6 +78,90 @@ def check_overflow_prone_ceil_div(masked_lines: list[str]) -> list[tuple[int, st
                     lineno,
                     "MISRA-M23-040",
                     "Overflow-prone ceiling division '(a + b - 1) / b'; use '(a / b) + ((a % b) != 0 ? 1 : 0)'.",
+                )
+            )
+    return findings
+
+
+def check_lossy_status_collapse(
+    masked_lines: list[str],
+    status_enums: tuple[str, ...] = (),
+) -> list[tuple[int, str, str]]:
+    """Flag `!= Enum::Ok` checks that collapse status codes directly into fatal or corrupt errors.
+
+    @satisfies REQ-VG-013-25
+    """
+    findings: list[tuple[int, str, str]] = []
+    total = len(masked_lines)
+    allowed = set(status_enums)
+    for idx, line in enumerate(masked_lines):
+        match = _STATUS_IF_RE.search(line)
+        if match is None:
+            continue
+        enum_name = match.group(1)
+        if allowed and enum_name not in allowed:
+            continue
+        window = "\n".join(masked_lines[idx : min(total, idx + 6)])
+        if "switch" in window:
+            continue
+        ret_match = _FATAL_RETURN_RE.search(window)
+        if ret_match is not None:
+            findings.append(
+                (
+                    idx + 1,
+                    "MISRA-M23-041",
+                    f"Lossy status collapse from '{enum_name}' to '{ret_match.group(1)}'; translate via exhaustive switch.",
+                )
+            )
+    return findings
+
+
+def check_inclusive_span_overflow(masked_lines: list[str]) -> list[tuple[int, str, str]]:
+    """Flag unchecked inclusive `(hi - lo) + 1` span expressions that wrap at full integer width.
+
+    @satisfies REQ-VG-013-25
+    """
+    findings: list[tuple[int, str, str]] = []
+    for lineno, line in enumerate(masked_lines, start=1):
+        if _INCLUSIVE_SPAN_RE.search(line):
+            findings.append(
+                (
+                    lineno,
+                    "MISRA-M23-042",
+                    "Inclusive span '(hi - lo) + 1' can wrap to zero; use a checked span helper.",
+                )
+            )
+    return findings
+
+
+def check_cross_module_field_mutation(
+    masked_lines: list[str],
+    encapsulated_types: tuple[str, ...] = (),
+) -> list[tuple[int, str, str]]:
+    """Flag direct mutations of internal allocator fields outside the declaring header.
+
+    @satisfies REQ-VG-013-25
+    """
+    if not encapsulated_types:
+        return []
+    joined = "\n".join(masked_lines)
+    declared = {m.group(1) for m in _TYPE_DECL_RE.finditer(joined)}
+    if declared.intersection(encapsulated_types):
+        return []
+    type_alt = "|".join(re.escape(t) for t in encapsulated_types)
+    var_pat = re.compile(rf"\b(?:{type_alt})\s*(?:[&*]\s*)+([A-Za-z_][A-Za-z0-9_]*)\b|\b(?:{type_alt})\s+([A-Za-z_][A-Za-z0-9_]*)\b")
+    vars_found = {m.group(1) or m.group(2) for m in var_pat.finditer(joined)}
+    if not vars_found:
+        return []
+    findings: list[tuple[int, str, str]] = []
+    for lineno, line in enumerate(masked_lines, start=1):
+        match = _FIELD_MUT_RE.search(line) or _PREFIX_INC_DEC_FIELD_RE.search(line)
+        if match is not None and match.group(1) in vars_found:
+            findings.append(
+                (
+                    lineno,
+                    "MISRA-M23-043",
+                    "Direct mutation of encapsulated internal field outside owning header; use an owning helper.",
                 )
             )
     return findings

@@ -18,7 +18,68 @@ _FUZZ_LOOP_RE = re.compile(r"\b(?:for|while)\s*\(")
 _FUZZ_DISPATCH_RE = re.compile(r"\b(?:switch|if)\s*\(")
 _FUZZ_RUNS_ARG_RE = re.compile(r"^-runs=(\d+)$")
 _FUZZ_EQ_ASSERT_RE = re.compile(r"\bassert\s*\([^;\n]*==[^;\n]*\)")
+_FUZZ_READBACK_CALL_RE = re.compile(r"\b(?:pread\w*|read\w*|verifyReadback)\s*\(")
+_FUZZ_BUF_EQ_RE = re.compile(r"\bassert\s*\([^;\n]*\[[^;\n]*\]\s*==[^;\n]*\)")
+_FUZZ_STATUS_NE_OK_RE = re.compile(r"\bif\s*\([^;\n]*\.status\s*!=\s*[A-Za-z0-9_:]*Ok\b")
+_FUZZ_ORACLE_PRED_RE = re.compile(
+    r"\bassert\s*\([^;\n]*(?:!\s*expects\w*|overLimit|expected|predict\w*|canSucceed|invalid|reject\w*)",
+    re.IGNORECASE,
+)
 _NDEBUG_FLAG_RE = re.compile(r"^-DNDEBUG(?:=.*)?$")
+
+
+def _check_stateful_observer_and_errors(
+    name: str, text: str, ft: dict[str, Any], san_cfg: dict[str, Any]
+) -> bool:
+    """Enforce readback observation and oracle-backed error handling in stateful fuzz targets.
+
+    @satisfies REQ-VG-009-06
+    """
+    if bool(san_cfg.get("require_stateful_observer_readback", False)):
+        observers = [str(s).strip() for s in ft.get("observer_symbols", ()) if str(s).strip()]
+        has_obs = any(re.search(rf"\b{re.escape(sym)}\s*\(", text) for sym in observers) if observers else bool(_FUZZ_READBACK_CALL_RE.search(text))
+        if not has_obs or not _FUZZ_BUF_EQ_RE.search(text):
+            print(f"[FAIL] Stateful fuzz target {name} lacks observer readback call or buffer equality assertion", file=sys.stderr)
+            return False
+    if bool(san_cfg.get("forbid_unconditional_fuzz_error_accept", False)):
+        lines = text.splitlines()
+        for idx, line in enumerate(lines):
+            if _FUZZ_STATUS_NE_OK_RE.search(line) is None:
+                continue
+            block = "\n".join(lines[idx : min(len(lines), idx + 12)])
+            if "return" in block and _FUZZ_ORACLE_PRED_RE.search(block) is None:
+                print(f"[FAIL] Stateful fuzz target {name} accepts error status without oracle precondition assertion (line {idx + 1})", file=sys.stderr)
+                return False
+    return True
+
+
+def _write_unsigned_ignorelist(build_dir: pathlib.Path, san_cfg: dict[str, Any]) -> str | None:
+    """Materialise a Clang UBSan unsigned-integer-overflow ignorelist file when configured.
+
+    @satisfies REQ-VG-009-06
+    """
+    entries = [str(item).strip() for item in san_cfg.get("unsigned_overflow_ignorelist", ()) if str(item).strip()]
+    if not bool(san_cfg.get("require_unsigned_overflow_sanitiser", False)) or not entries:
+        return None
+    build_dir.mkdir(parents=True, exist_ok=True)
+    out = build_dir / "vanguard_ubsan_unsigned_ignorelist.txt"
+    body = ["[unsigned-integer-overflow]", *(f"src:{pat}" for pat in entries), ""]
+    out.write_text("\n".join(body), encoding="utf-8")
+    return f"-fsanitize-ignorelist={out}"
+
+
+def _prepare_corpus_arg(config: VanguardConfig, build_dir: pathlib.Path, ft: dict[str, Any]) -> list[str]:
+    """Ensure a configured fuzz corpus directory exists and return it for libFuzzer.
+
+    @satisfies REQ-VG-009-06
+    """
+    raw = str(ft.get("corpus_dir", "")).strip()
+    if not raw:
+        return []
+    path = pathlib.Path(raw)
+    corpus = path if path.is_absolute() else (build_dir / raw if raw.startswith("build/") else config.source_root / raw)
+    corpus.mkdir(parents=True, exist_ok=True)
+    return [str(corpus)]
 
 
 def _check_no_ndebug_flags(
@@ -101,6 +162,8 @@ def _check_stateful_differential_policy(
         if runs < min_runs:
             print(f"[FAIL] Stateful fuzz target {name} configures -runs={runs} below required {min_runs}", file=sys.stderr)
             return False
+        if not _check_stateful_observer_and_errors(name, text, ft, san_cfg):
+            return False
     print(f"[PASS] Stateful differential fuzz policy verified ({len(stateful)} target(s), min_runs={min_runs})")
     return True
 
@@ -123,15 +186,17 @@ def _run_step(
     label: str,
     cmd: list[str],
     timeout_s: float,
-    env: dict[str, str] | None = None,
-    cwd: pathlib.Path | None = None,
+    opts: dict[str, Any] | None = None,
 ) -> bool:
     """Execute one sanitiser or fuzzing command with a mandatory timeout.
 
     @satisfies REQ-VG-009-04
     """
+    cfg = opts or {}
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, env=env, cwd=cwd, timeout=timeout_s)
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, env=cfg.get("env"), cwd=cfg.get("cwd"), timeout=timeout_s
+        )
     except subprocess.TimeoutExpired:
         print(f"[FAIL] {label}: timed out after {timeout_s} s", file=sys.stderr)
         return False
@@ -146,8 +211,12 @@ def _run_step(
         print(f"[FAIL] {label}: libFuzzer executed zero runs", file=sys.stderr)
         return False
     cov_values = [int(v) for v in _FUZZ_COV_RE.findall(combined)]
+    min_cov_edges = int(cfg.get("min_cov_edges", 0))
     if cov_values and max(cov_values) <= 0:
         print(f"[FAIL] {label}: libFuzzer reported zero edge coverage", file=sys.stderr)
+        return False
+    if cov_values and min_cov_edges > 0 and max(cov_values) < min_cov_edges:
+        print(f"[FAIL] {label}: libFuzzer edge coverage {max(cov_values)} below required {min_cov_edges}", file=sys.stderr)
         return False
     print(f"[PASS] {label}")
     return True
@@ -202,10 +271,13 @@ def _run_fuzz_targets(
     san_cfg = config.sanitisers
     compiler = str(san_cfg.get("compiler", "/usr/bin/clang++"))
     require_assertions = bool(san_cfg.get("require_fuzz_assertions", False))
+    min_cov = int(san_cfg.get("min_fuzz_cov_edges", 0))
+    ignore_flag = _write_unsigned_ignorelist(build_dir, san_cfg)
+    extra_flags = [ignore_flag] if ignore_flag is not None else []
     for ft in san_cfg.get("fuzz_targets", []):
         name = str(ft.get("name", "fuzz_target"))
         out_bin = build_dir / name
-        flags = list(ft.get("flags", ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined"]))
+        flags = [*list(ft.get("flags", ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined"])), *extra_flags]
         src = root / ft["source"]
         if not _check_fuzz_target_hygiene(src, require_assertions):
             return False
@@ -215,12 +287,12 @@ def _run_fuzz_targets(
             timeout_s,
         ):
             return False
-        run_args = list(ft.get("run_args", ["-runs=5000", "-max_len=512", "-close_fd_mask=3"]))
+        run_args = [*_prepare_corpus_arg(config, build_dir, ft), *list(ft.get("run_args", ["-runs=5000", "-max_len=512", "-close_fd_mask=3"]))]
         if not _run_step(
             f"run {name} ({' '.join(run_args)})",
             [str(out_bin), *run_args],
             timeout_s,
-            cwd=build_dir,
+            {"cwd": build_dir, "min_cov_edges": min_cov},
         ):
             return False
     return True
@@ -236,10 +308,12 @@ def _run_test_suites(
     root = config.source_root
     san_cfg = config.sanitisers
     compiler = str(san_cfg.get("compiler", "/usr/bin/clang++"))
+    ignore_flag = _write_unsigned_ignorelist(build_dir, san_cfg)
+    extra_flags = [ignore_flag] if ignore_flag is not None else []
     for suite in san_cfg.get("test_suites", []):
         name = str(suite.get("name", "sanitiser_host_tests"))
         out_bin = build_dir / name
-        flags = list(suite.get("flags", ["-std=c++23", "-O1", "-g", "-fsanitize=address,undefined"]))
+        flags = [*list(suite.get("flags", ["-std=c++23", "-O1", "-g", "-fsanitize=address,undefined"])), *extra_flags]
         sources = [str(root / s) for s in suite.get("sources", [])]
         libs = list(suite.get("libs", ["-lgtest", "-lgtest_main", "-lpthread"]))
         if not _run_step(
@@ -251,7 +325,7 @@ def _run_test_suites(
         env = os.environ.copy()
         for k, v in suite.get("env", {}).items():
             env[str(k)] = str(v)
-        if not _run_step(f"run {name} (ASan+UBSan)", [str(out_bin)], timeout_s, env=env):
+        if not _run_step(f"run {name} (ASan+UBSan)", [str(out_bin)], timeout_s, {"env": env}):
             return False
     return True
 

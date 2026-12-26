@@ -1,0 +1,249 @@
+"""Unit tests for Stage R5.1 durable Vanguard assurance rules and drivers."""
+
+from __future__ import annotations
+
+import pathlib
+import tempfile
+import unittest
+
+from vanguard.assurance_drivers import (
+    _check_stack_row,
+    _parse_su_file,
+    _run_cpp_stack_budget_driver,
+    _run_source_mutation_driver,
+)
+from vanguard.code_standards import _check_clean_allow_caps
+from vanguard.config import VanguardConfig
+from vanguard.config_schema import ManifestSchemaError, validate_manifest_schema
+from vanguard.misra_extra import (
+    check_cross_module_field_mutation,
+    check_inclusive_span_overflow,
+    check_lossy_status_collapse,
+    check_overflow_prone_ceil_div,
+)
+from vanguard.proof_hygiene import _check_row_mutator_coverage
+from vanguard.sanitisers_check import (
+    _check_stateful_observer_and_errors,
+    _prepare_corpus_arg,
+    _write_unsigned_ignorelist,
+)
+
+
+class TestAssuranceMisraRules(unittest.TestCase):
+    """Verify opt-in MISRA correctness rules and suppression caps."""
+
+    def test_ceil_div_matches_parenthesised_variant(self) -> None:
+        """Flag `(a + (b - 1U)) / b` alongside unparenthesised idioms."""
+        lines = [
+            "const size_t p = (req.byteLength + (kAlign - 1U)) / kAlign;",
+            "const size_t q = (n / b) + (((n % b) != 0U) ? 1U : 0U);",
+        ]
+        hits = check_overflow_prone_ceil_div(lines)
+        self.assertEqual([h[0] for h in hits], [1])
+        self.assertEqual(hits[0][1], "MISRA-M23-040")
+
+    def test_lossy_status_collapse_detection(self) -> None:
+        """Flag non-Ok collapses returning Corrupt* without a switch."""
+        bad = [
+            "if (releaseExtent(a, r, g) != AllocStatus::Ok) {",
+            "    return StreamStatus::CorruptExtent;",
+            "}",
+        ]
+        good = [
+            "const AllocStatus st = releaseExtent(a, r, g);",
+            "switch (st) {",
+            "case AllocStatus::Ok: return StreamStatus::Ok;",
+            "default: return StreamStatus::CorruptExtent;",
+            "}",
+        ]
+        self.assertEqual(len(check_lossy_status_collapse(bad, ("AllocStatus",))), 1)
+        self.assertEqual(check_lossy_status_collapse(bad, ("OtherStatus",)), [])
+        self.assertEqual(check_lossy_status_collapse(good, ("AllocStatus",)), [])
+
+    def test_inclusive_span_overflow_detection(self) -> None:
+        """Flag `(hi - lo) + 1ULL` expressions."""
+        lines = [
+            "const uint64_t span = (lastLba - firstLba) + 1ULL;",
+            "const bool ok = checkedInclusiveSpan(firstLba, lastLba, span);",
+        ]
+        hits = check_inclusive_span_overflow(lines)
+        self.assertEqual([h[0] for h in hits], [1])
+        self.assertEqual(hits[0][1], "MISRA-M23-042")
+
+    def test_cross_module_field_mutation(self) -> None:
+        """Flag direct mutations of encapsulated fields outside the declaring header."""
+        external = ["void f(ExtentAllocator* alloc) {", "alloc->entries[0].active = false;", "--alloc->entryCount;", "}"]
+        other = ["void g(OtherTable* tbl) {", "tbl->entries[0].active = false;", "}"]
+        owning = ["struct ExtentAllocator {", "    int entryCount;", "};", "alloc.entryCount = 0;"]
+        hits = check_cross_module_field_mutation(external, ("ExtentAllocator",))
+        self.assertEqual(len(hits), 2)
+        self.assertEqual(hits[0][1], "MISRA-M23-043")
+        self.assertEqual(check_cross_module_field_mutation(other, ("ExtentAllocator",)), [])
+        self.assertEqual(check_cross_module_field_mutation(owning, ("ExtentAllocator",)), [])
+        self.assertEqual(check_cross_module_field_mutation(external, ()), [])
+
+    def test_clean_allow_caps(self) -> None:
+        """Fail when clean-allow suppression counts exceed configured ceilings."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            hdr = root / "a.hpp"
+            hdr.write_text("// clean-allow: MISRA-M23-039\n// clean-allow: MISRA-M23-039\n", encoding="utf-8")
+            self.assertEqual(len(_check_clean_allow_caps([hdr], root, {"MISRA-M23-039": 1})), 1)
+            self.assertEqual(_check_clean_allow_caps([hdr], root, {"MISRA-M23-039": 2}), [])
+            self.assertEqual(_check_clean_allow_caps([hdr], root, {}), [])
+
+
+class TestAssuranceFuzzAndBmcPolicies(unittest.TestCase):
+    """Verify stateful fuzz observer rules, ignorelists, and per-mutator BMC mode."""
+
+    def test_stateful_observer_and_error_guards(self) -> None:
+        """Reject write-only harnesses and unconditional error acceptance."""
+        write_only = "if (wr.status != StreamStatus::Ok) { return; }\nassert(wr.bytesTransferred == len);\n"
+        self.assertFalse(
+            _check_stateful_observer_and_errors(
+                "w", write_only, {"observer_symbols": ["preadStream"]}, {"require_stateful_observer_readback": True}
+            )
+        )
+        self.assertFalse(
+            _check_stateful_observer_and_errors(
+                "w", write_only, {}, {"forbid_unconditional_fuzz_error_accept": True}
+            )
+        )
+        good = (
+            "if (wr.status != StreamStatus::Ok) {\n"
+            "    assert(!expectsOk);\n"
+            "    return;\n"
+            "}\n"
+            "preadStream(pool, inode, map, 0, got, len, now);\n"
+            "assert(got[i] == ref[i]);\n"
+        )
+        self.assertTrue(
+            _check_stateful_observer_and_errors(
+                "g",
+                good,
+                {"observer_symbols": ["preadStream"]},
+                {"require_stateful_observer_readback": True, "forbid_unconditional_fuzz_error_accept": True},
+            )
+        )
+
+    def test_ignorelist_and_corpus_helpers(self) -> None:
+        """Materialise ignorelist flags and corpus directories when configured."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            bdir = root / "build"
+            cfg = VanguardConfig(source_root=root, config_path=None, raw={})
+            self.assertIsNone(_write_unsigned_ignorelist(bdir, {"require_unsigned_overflow_sanitiser": False}))
+            flag = _write_unsigned_ignorelist(
+                bdir, {"require_unsigned_overflow_sanitiser": True, "unsigned_overflow_ignorelist": ["*Blake3.hpp"]}
+            )
+            self.assertIsNotNone(flag)
+            self.assertIn("src:*Blake3.hpp", (bdir / "vanguard_ubsan_unsigned_ignorelist.txt").read_text(encoding="utf-8"))
+            corpus = _prepare_corpus_arg(cfg, bdir, {"corpus_dir": "corpus/posix"})
+            self.assertEqual(len(corpus), 1)
+            self.assertTrue(pathlib.Path(corpus[0]).is_dir())
+
+    def test_bmc_mutator_coverage_all_mode(self) -> None:
+        """Require every non-waived mutating function in `all` mode."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            hdr = root / "include" / "A.hpp"
+            hdr.parent.mkdir(parents=True)
+            hdr.write_text("void fnOne(int& x);\nvoid fnTwo(int& x);\n", encoding="utf-8")
+            row = {"id": "REQ-1", "component": "include/A.hpp", "proofs": ["verification/bmc/H.cpp"]}
+            texts = {"verification/bmc/H.cpp": "fnOne(a);"}
+            base_policy = {"waivers": set(), "sym_waivers": set(), "prefixes": ("include/",)}
+            self.assertEqual(_check_row_mutator_coverage(row, root, texts, {**base_policy, "mode": "any"}), [])
+            self.assertEqual(len(_check_row_mutator_coverage(row, root, texts, {**base_policy, "mode": "all"})), 1)
+            waived = {**base_policy, "mode": "all", "sym_waivers": {"include/A.hpp:fnTwo"}}
+            self.assertEqual(_check_row_mutator_coverage(row, root, texts, waived), [])
+
+
+class TestAssuranceDriversAndSchema(unittest.TestCase):
+    """Verify stack-budget driver, source-mutation driver, and schema keys."""
+
+    def test_parse_su_and_budget_checks(self) -> None:
+        """Parse GCC `.su` records and enforce byte and dynamic-stack rules."""
+        with tempfile.TemporaryDirectory() as tmp:
+            su = pathlib.Path(tmp) / "probe.su"
+            su.write_text("probe.cpp:3:5:void okFn()\t64\tstatic\nprobe.cpp:9:5:void bigFn()\t8192\tstatic\n", encoding="utf-8")
+            rows = _parse_su_file(su)
+            self.assertEqual(rows, [("void okFn()", 64, "static"), ("void bigFn()", 8192, "static")])
+            self.assertIsNone(_check_stack_row(rows[0], 4096, {}, True))
+            self.assertIsNotNone(_check_stack_row(rows[1], 4096, {}, True))
+            self.assertIsNone(_check_stack_row(rows[1], 4096, {"bigFn": 8192}, True))
+            self.assertIsNotNone(_check_stack_row(("void dynFn()", 16, "dynamic"), 4096, {}, True))
+
+    def test_stack_budget_driver(self) -> None:
+        """Run the real stack-budget driver against a minimal C++ source."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "probe.cpp").write_text("int tiny(int x) { return x + 1; }\n", encoding="utf-8")
+            cfg = VanguardConfig(source_root=root, config_path=None, raw={})
+            res = _run_cpp_stack_budget_driver(
+                cfg,
+                {"id": "stk", "category": "performance", "stack_sources": ["probe.cpp"], "max_function_stack_bytes": 4096},
+                root / "build",
+                30.0,
+            )
+            self.assertEqual(res["status"], "PASS")
+            self.assertGreaterEqual(res["tests_run"], 1)
+            with self.assertRaises(RuntimeError):
+                _run_cpp_stack_budget_driver(
+                    cfg,
+                    {"id": "stk_bad", "category": "performance", "stack_sources": [], "max_function_stack_bytes": 4096},
+                    root / "build",
+                    30.0,
+                )
+
+    def test_source_mutation_driver(self) -> None:
+        """Verify killed and surviving mutants in isolated temporary workspaces."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "mod.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+            cfg = VanguardConfig(source_root=root, config_path=None, raw={})
+            base = {"id": "m1", "file": "mod.py", "target": "return a + b", "replacement": "return a - b"}
+            killed = _run_source_mutation_driver(
+                cfg,
+                {"id": "mut", "category": "resilience", "mutants": [{**base, "check_cmd": ["{python}", "-c", "import mod; assert mod.add(2, 3) == 5"]}]},
+                root / "build",
+                30.0,
+            )
+            self.assertEqual(killed["tests_run"], 1)
+            with self.assertRaises(RuntimeError):
+                _run_source_mutation_driver(
+                    cfg,
+                    {"id": "mut_surv", "category": "resilience", "mutants": [{**base, "id": "m2", "check_cmd": ["{python}", "-c", "assert True"]}]},
+                    root / "build",
+                    30.0,
+                )
+
+    def test_schema_accepts_new_keys_and_rejects_bad_types(self) -> None:
+        """Accept all R5.1 opt-in schema keys and reject wrong value types."""
+        validate_manifest_schema(
+            {
+                "code_standards": {
+                    "forbid_lossy_status_collapse": True,
+                    "status_collapse_enums": ["AllocStatus"],
+                    "forbid_inclusive_span_overflow": True,
+                    "max_clean_allow_per_rule": {"MISRA-M23-039": 0},
+                    "forbid_cross_module_field_mutation": True,
+                    "encapsulated_types": ["ExtentAllocator"],
+                },
+                "sanitisers": {
+                    "require_stateful_observer_readback": True,
+                    "forbid_unconditional_fuzz_error_accept": True,
+                    "min_fuzz_cov_edges": 10,
+                    "unsigned_overflow_ignorelist": ["*Blake3.hpp"],
+                },
+                "proofs": {
+                    "bmc_mutator_coverage_mode": "all",
+                    "bmc_mutator_symbol_waivers": ["A.hpp:foo"],
+                },
+            }
+        )
+        with self.assertRaises(ManifestSchemaError):
+            validate_manifest_schema({"code_standards": {"max_clean_allow_per_rule": {"MISRA-M23-039": "zero"}}})
+
+
+if __name__ == "__main__":
+    unittest.main()
