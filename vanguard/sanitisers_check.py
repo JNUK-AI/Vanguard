@@ -41,6 +41,26 @@ def _check_no_ndebug_flags(
     return True
 
 
+def _check_unsigned_overflow_sanitiser(
+    san_cfg: dict[str, Any],
+    fuzz_targets: list[dict[str, Any]],
+    test_suites: list[dict[str, Any]],
+) -> bool:
+    """Require `-fsanitize=...unsigned-integer-overflow` on all sanitiser and fuzz targets when opted in.
+
+    @satisfies REQ-VG-009-04
+    """
+    if not bool(san_cfg.get("require_unsigned_overflow_sanitiser", False)):
+        return True
+    for entry in [*fuzz_targets, *test_suites]:
+        name = str(entry.get("name", "target"))
+        flags = [str(f).strip() for f in entry.get("flags", [])]
+        if not any(f.startswith("-fsanitize=") and "unsigned-integer-overflow" in f for f in flags):
+            print(f"[FAIL] Target {name} lacks unsigned-integer-overflow sanitiser flag", file=sys.stderr)
+            return False
+    return True
+
+
 def _parse_fuzz_runs(run_args: list[str]) -> int:
     """Extract the configured `-runs=N` count from libFuzzer run arguments.
 
@@ -264,10 +284,12 @@ def run_sanitisers_check(config: VanguardConfig, build_dir: pathlib.Path) -> int
     if fuzz_globs and not _check_suite_completeness(root, fuzz_globs, fuzz_targets, "source", "Fuzz targets"):
         return 1
 
-    if not _check_stateful_differential_policy(root, san_cfg, fuzz_targets):
-        return 1
-
-    if not _check_no_ndebug_flags(san_cfg, fuzz_targets, test_suites):
+    policy_results = (
+        _check_stateful_differential_policy(root, san_cfg, fuzz_targets),
+        _check_no_ndebug_flags(san_cfg, fuzz_targets, test_suites),
+        _check_unsigned_overflow_sanitiser(san_cfg, fuzz_targets, test_suites),
+    )
+    if False in policy_results:
         return 1
 
     default_incs = [f"-I{root / inc}" for inc in san_cfg.get("include_dirs", ["include"])]

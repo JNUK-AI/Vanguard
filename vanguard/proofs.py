@@ -225,6 +225,11 @@ def _build_bmc_base_cmd(
     base_cmd = [str(esbmc_bin), "--z3"]
     if use_irep2_adjust:
         base_cmd.append("--clang-cpp-irep2-adjust-only")
+    overflow_pairs = (
+        ("bmc_overflow_check", "--overflow-check"),
+        ("bmc_unsigned_overflow_check", "--unsigned-overflow-check"),
+    )
+    base_cmd.extend(flag for key, flag in overflow_pairs if bool(proofs_cfg.get(key, False)) and flag not in extra_flags)
     base_cmd.extend(["--std", cpp_std, *include_flags, *limit_flags, *extra_flags])
     return base_cmd, extra_sources
 

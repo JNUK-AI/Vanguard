@@ -16,10 +16,14 @@ sys.path.insert(0, str(ROOT))
 
 from vanguard.config import load_config
 from vanguard.coverage_check import run_coverage_check
-from vanguard.misra_extra import check_discarded_void_calls
+from vanguard.misra_extra import check_discarded_void_calls, check_overflow_prone_ceil_div
 from vanguard.proof_hygiene import audit_proof_hygiene
-from vanguard.proofs import run_bmc_proofs, run_tla_checks
-from vanguard.sanitisers_check import _check_no_ndebug_flags, _check_stateful_differential_policy
+from vanguard.proofs import _build_bmc_base_cmd, run_bmc_proofs, run_tla_checks
+from vanguard.sanitisers_check import (
+    _check_no_ndebug_flags,
+    _check_stateful_differential_policy,
+    _check_unsigned_overflow_sanitiser,
+)
 from vanguard.test_matrix import resolve_test_matrix_plan
 
 
@@ -306,6 +310,33 @@ class ProofHygieneAndVacuityTests(unittest.TestCase):
             ]
             with self.assertRaisesRegex(RuntimeError, "Proof hygiene audit failed"):
                 audit_proof_hygiene(load_config(root), rows)
+
+    def test_integer_overflow_assurance_policies(self) -> None:
+        hits = check_overflow_prone_ceil_div([
+            "const uint64_t k = (newByteLength + blkSz - 1ULL) / blkSz;",
+            "const uint64_t ok = (newByteLength / blkSz) + (((newByteLength % blkSz) != 0ULL) ? 1ULL : 0ULL);",
+        ])
+        self.assertEqual([h[1] for h in hits], ["MISRA-M23-040"])
+        cfg = {"require_unsigned_overflow_sanitiser": True}
+        self.assertFalse(_check_unsigned_overflow_sanitiser(cfg, [{"name": "f", "flags": ["-fsanitize=address,undefined"]}], []))
+        self.assertTrue(
+            _check_unsigned_overflow_sanitiser(
+                cfg, [{"name": "f", "flags": ["-fsanitize=address,undefined,unsigned-integer-overflow"]}], []
+            )
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            bmc = root / "bmc"
+            bmc.mkdir()
+            harness = bmc / "h.cpp"
+            harness.write_text("int main() { return 0; }\n", encoding="utf-8")
+            (root / "vanguard.toml").write_text(
+                "[proofs]\nbmc_overflow_check = true\nbmc_unsigned_overflow_check = true\n",
+                encoding="utf-8",
+            )
+            cmd, _ = _build_bmc_base_cmd(pathlib.Path("esbmc"), harness, load_config(root), 0, 0)
+            self.assertIn("--overflow-check", cmd)
+            self.assertIn("--unsigned-overflow-check", cmd)
             (bmc / "s_bmc.cpp").write_text(
                 '#include "core/store.hpp"\nextern int nondet_int(void);\n'
                 "int main() { Store s{nondet_int()}; mutate(s); return isValid(s) ? 0 : 1; }\n",
@@ -389,6 +420,33 @@ class ProofHygieneAndVacuityTests(unittest.TestCase):
             rows: list[dict[str, object]] = [{"id": "R1", "status": "verified", "is_parent": False, "component": "include/core/a.hpp", "proofs": ["bmc/b.cpp"]}]
             with self.assertRaisesRegex(RuntimeError, "Proof hygiene audit failed"):
                 audit_proof_hygiene(load_config(root), rows)
+
+    def test_integer_overflow_assurance_policies(self) -> None:
+        hits = check_overflow_prone_ceil_div([
+            "const uint64_t k = (newByteLength + blkSz - 1ULL) / blkSz;",
+            "const uint64_t ok = (newByteLength / blkSz) + (((newByteLength % blkSz) != 0ULL) ? 1ULL : 0ULL);",
+        ])
+        self.assertEqual([h[1] for h in hits], ["MISRA-M23-040"])
+        cfg = {"require_unsigned_overflow_sanitiser": True}
+        self.assertFalse(_check_unsigned_overflow_sanitiser(cfg, [{"name": "f", "flags": ["-fsanitize=address,undefined"]}], []))
+        self.assertTrue(
+            _check_unsigned_overflow_sanitiser(
+                cfg, [{"name": "f", "flags": ["-fsanitize=address,undefined,unsigned-integer-overflow"]}], []
+            )
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            bmc = root / "bmc"
+            bmc.mkdir()
+            harness = bmc / "h.cpp"
+            harness.write_text("int main() { return 0; }\n", encoding="utf-8")
+            (root / "vanguard.toml").write_text(
+                "[proofs]\nbmc_overflow_check = true\nbmc_unsigned_overflow_check = true\n",
+                encoding="utf-8",
+            )
+            cmd, _ = _build_bmc_base_cmd(pathlib.Path("esbmc"), harness, load_config(root), 0, 0)
+            self.assertIn("--overflow-check", cmd)
+            self.assertIn("--unsigned-overflow-check", cmd)
 
 
 if __name__ == "__main__":

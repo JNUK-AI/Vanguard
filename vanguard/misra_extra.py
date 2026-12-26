@@ -31,6 +31,9 @@ _TERMINAL_KIND_NAMES = frozenset({"BreakStmt", "ReturnStmt", "CXXThrowExpr"})
 _VOID_CAST_CALL_RE = re.compile(
     r"(?:\(\s*void\s*\)|static_cast\s*<\s*void\s*>\s*\()\s*[A-Za-z_][A-Za-z0-9_:]*\s*\("
 )
+_CEIL_DIV_OVERFLOW_RE = re.compile(
+    r"\(\s*[A-Za-z0-9_.\->]+\s*\+\s*[A-Za-z0-9_.\->]+\s*-\s*1[uUlL]*\s*\)\s*/"
+)
 
 
 def check_discarded_void_calls(masked_lines: list[str]) -> list[tuple[int, str, str]]:
@@ -43,6 +46,24 @@ def check_discarded_void_calls(masked_lines: list[str]) -> list[tuple[int, str, 
         if _VOID_CAST_CALL_RE.search(line):
             findings.append(
                 (lineno, "MISRA-M23-039", "Discarded function return value via void cast; handle status explicitly.")
+            )
+    return findings
+
+
+def check_overflow_prone_ceil_div(masked_lines: list[str]) -> list[tuple[int, str, str]]:
+    """Flag overflow-prone `(a + b - 1) / b` ceiling division idioms (`CERT INT30-C`).
+
+    @satisfies REQ-VG-013-11
+    """
+    findings: list[tuple[int, str, str]] = []
+    for lineno, line in enumerate(masked_lines, start=1):
+        if _CEIL_DIV_OVERFLOW_RE.search(line):
+            findings.append(
+                (
+                    lineno,
+                    "MISRA-M23-040",
+                    "Overflow-prone ceiling division '(a + b - 1) / b'; use '(a / b) + ((a % b) != 0 ? 1 : 0)'.",
+                )
             )
     return findings
 
