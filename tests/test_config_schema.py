@@ -278,6 +278,25 @@ class ManifestSchemaTests(unittest.TestCase):
         pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
         self.assertEqual(vanguard.__version__, pyproject["project"]["version"])
 
+    def test_rejects_non_finite_ranges_regex_duplicates_and_missing_driver_fields(self) -> None:
+        cases = (
+            ('[testing]\ndefault_timeout_s = nan\n', "finite"),
+            ('[testing]\ndefault_timeout_s = inf\n', "finite"),
+            ('[testing]\ndefault_timeout_s = 0.0\n', "must be > 0"),
+            ('[coverage]\nmin_line_pct = 100.1\n', "must lie in \\[0, 100\\]"),
+            ('[coverage]\nmin_branch_pct = -0.5\n', "must lie in \\[0, 100\\]"),
+            ('[code_standards]\npy_max_file_lines = -1\n', "must be >= 0"),
+            ('[code_standards]\npy_max_function_lines = 0\n', "must be >= 1"),
+            ('[traceability]\ninline_req_regex = "[unclosed"\n', "valid regex"),
+            ('[[testing.gates]]\nid = "u"\ncategory = "unit"\ndriver = "command"\ncmd = ["x"]\ntests_run_regex = "\\\\d+"\n', "capture group"),
+            ('[[testing.gates]]\nid = "dup"\ncategory = "unit"\ndriver = "command"\ncmd = ["x"]\n[[testing.gates]]\nid = "dup"\ncategory = "smoke"\ndriver = "command"\ncmd = ["y"]\n', "Duplicate gate id"),
+            ('[[testing.gates]]\nid = "c"\ncategory = "coverage"\ndriver = "python_coverage"\nscope_dirs = ["pkg"]\n', "required for driver"),
+            ('[[testing.gates]]\nid = "f"\ncategory = "fuzz"\ndriver = "python_fuzz"\ntarget = "no_colon"\n', "module:callable"),
+        )
+        for toml_text, pattern in cases:
+            with self.subTest(toml_text=toml_text):
+                self._assert_rejected(toml_text, pattern)
+
 
 if __name__ == "__main__":
     unittest.main()

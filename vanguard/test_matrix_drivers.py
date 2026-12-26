@@ -14,6 +14,7 @@ from .coverage_check import meets_coverage_threshold
 from .test_matrix_runtime import (
     _COLLECTOR_SENTINEL,
     _expand_cmd_args,
+    _extract_regex_test_count,
     _overlay_config_section,
     _parse_collector_json,
     _run_bounded,
@@ -23,212 +24,6 @@ from .test_matrix_runtime import (
 
 _CTEST_TOTAL_RE = re.compile(r"\b(\d+)\s+tests?\s+failed\s+out\s+of\s+(\d+)\b|\b100%\s+tests\s+passed,\s+0\s+tests\s+failed\s+out\s+of\s+(\d+)\b")
 _GTEST_PASSED_RE = re.compile(r"\[\s*PASSED\s*\]\s*(\d+)\s+tests?\.")
-
-
-_PY_COV_HELPER = r'''
-import ast, json, os, pathlib, sys, unittest
-
-root = pathlib.Path(sys.argv[1]).resolve()
-scope_dirs = json.loads(sys.argv[2])
-targets = json.loads(sys.argv[3])
-sys.path.insert(0, str(root))
-
-scoped_files = {}
-for rel_dir in scope_dirs:
-    base = (root / rel_dir).resolve()
-    candidates = [base] if base.is_file() else sorted(base.rglob("*.py"))
-    for path in candidates:
-        if path.suffix != ".py" or "__pycache__" in path.parts:
-            continue
-        source = path.read_text(encoding="utf-8")
-        tree = ast.parse(source, filename=str(path))
-        code = compile(source, str(path), "exec")
-        exec_lines = set()
-        funcs = set()
-        branches = []
-
-        def walk_code(obj):
-            if getattr(obj, "co_name", "") == "__annotate__":
-                return
-            for _, _, lineno in obj.co_lines():
-                if lineno is not None and lineno > 0:
-                    exec_lines.add(lineno)
-            for const in obj.co_consts:
-                if hasattr(const, "co_lines"):
-                    walk_code(const)
-
-        walk_code(code)
-
-        def collect_body_lines(stmts):
-            lines = set()
-            for stmt in stmts:
-                for sub in ast.walk(stmt):
-                    ln = getattr(sub, "lineno", None)
-                    if ln is not None:
-                        lines.add(ln)
-            return lines
-
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                funcs.add(node.lineno)
-            elif isinstance(node, (ast.If, ast.While, ast.For, ast.AsyncFor)):
-                if not node.body:
-                    continue
-                first_body = node.body[0].lineno
-                cond_end = getattr(node.test, "end_lineno", node.lineno) if isinstance(node, (ast.If, ast.While)) else node.lineno
-                cond_lines = set(range(node.lineno, max(node.lineno, cond_end) + 1))
-                body_lines = collect_body_lines(node.body)
-                if not body_lines:
-                    body_lines = {first_body}
-                branches.append((node.lineno, cond_lines, body_lines))
-
-        scoped_files[str(path.resolve())] = {
-            "rel": path.relative_to(root).as_posix(),
-            "exec_lines": exec_lines,
-            "funcs": funcs,
-            "branches": branches,
-        }
-
-hit_lines = {k: set() for k in scoped_files}
-hit_funcs = {k: set() for k in scoped_files}
-edges = {k: set() for k in scoped_files}
-last_line = {}
-_path_cache = {}
-_realpath = os.path.realpath
-
-def tracer(frame, event, arg):
-    raw_name = frame.f_code.co_filename
-    fname = _path_cache.get(raw_name)
-    if fname is None:
-        if raw_name in _path_cache:
-            return None
-        resolved = _realpath(raw_name)
-        fname = resolved if resolved in scoped_files else ""
-        _path_cache[raw_name] = fname
-    if not fname:
-        return None
-    if event == "call":
-        hit_funcs[fname].add(frame.f_code.co_firstlineno)
-        last_line[id(frame)] = None
-        return tracer
-    if event == "line":
-        ln = frame.f_lineno
-        hit_lines[fname].add(ln)
-        prev = last_line.get(id(frame))
-        if prev is not None and prev != ln:
-            edges[fname].add((prev, ln))
-        last_line[id(frame)] = ln
-        return tracer
-    if event == "return":
-        prev = last_line.get(id(frame))
-        if prev is not None:
-            edges[fname].add((prev, 0))
-        last_line.pop(id(frame), None)
-        return None
-    return tracer
-
-class _CollectorResult(unittest.TestResult):
-    def __init__(self):
-        super().__init__()
-        self.passed = 0
-
-    def addSuccess(self, test):
-        super().addSuccess(test)
-        self.passed += 1
-
-sys.settrace(tracer)
-try:
-    loader = unittest.TestLoader()
-    suite = unittest.TestSuite()
-    for target in targets:
-        suite.addTests(loader.loadTestsFromName(target))
-    result = _CollectorResult()
-    suite.run(result)
-finally:
-    sys.settrace(None)
-
-for label, entries in (("ERROR", result.errors), ("FAIL", result.failures)):
-    for case, tb in entries:
-        sys.stderr.write(f"{label}: {case}\n{tb}\n")
-
-if not result.wasSuccessful():
-    print("VANGUARD_TEST_COLLECTOR_JSON:" + json.dumps({
-        "ok": False,
-        "passed": result.passed,
-        "skipped": len(result.skipped),
-        "failures": len(result.failures),
-        "errors": len(result.errors),
-        "expected_failures": len(result.expectedFailures),
-        "unexpected_successes": len(result.unexpectedSuccesses),
-        "total_run": result.testsRun,
-        "tests_run": result.passed,
-    }))
-    sys.exit(1)
-
-lines_total = 0
-lines_hit = 0
-funcs_total = 0
-funcs_hit = 0
-branches_total = 0
-branches_hit = 0
-per_file = {}
-
-for fname, info in sorted(scoped_files.items(), key=lambda kv: kv[1]["rel"]):
-    fl_total = len(info["exec_lines"])
-    fl_hit = len(info["exec_lines"] & hit_lines[fname])
-    ff_total = len(info["funcs"])
-    ff_hit = len(info["funcs"] & hit_funcs[fname])
-    fb_total = 0
-    fb_hit = 0
-    file_edges = edges[fname]
-    for _, cond_lines, body_lines in info["branches"]:
-        fb_total += 2
-        true_seen = any(src in cond_lines and dst in body_lines for src, dst in file_edges)
-        false_seen = any(src in cond_lines and dst not in cond_lines and dst not in body_lines for src, dst in file_edges)
-        if true_seen:
-            fb_hit += 1
-        if false_seen:
-            fb_hit += 1
-    lines_total += fl_total
-    lines_hit += fl_hit
-    funcs_total += ff_total
-    funcs_hit += ff_hit
-    branches_total += fb_total
-    branches_hit += fb_hit
-    per_file[info["rel"]] = {
-        "lines_covered": fl_hit,
-        "lines_total": fl_total,
-        "line_pct": None if fl_total == 0 else round(fl_hit * 100.0 / fl_total, 1),
-        "functions_covered": ff_hit,
-        "functions_total": ff_total,
-        "function_pct": None if ff_total == 0 else round(ff_hit * 100.0 / ff_total, 1),
-        "branches_covered": fb_hit,
-        "branches_total": fb_total,
-        "branch_pct": None if fb_total == 0 else round(fb_hit * 100.0 / fb_total, 1),
-    }
-
-print("VANGUARD_TEST_COLLECTOR_JSON:" + json.dumps({
-    "ok": True,
-    "passed": result.passed,
-    "skipped": len(result.skipped),
-    "failures": len(result.failures),
-    "errors": len(result.errors),
-    "expected_failures": len(result.expectedFailures),
-    "unexpected_successes": len(result.unexpectedSuccesses),
-    "total_run": result.testsRun,
-    "tests_run": result.passed,
-    "lines_covered": lines_hit,
-    "lines_total": lines_total,
-    "line_pct": None if lines_total == 0 else round(lines_hit * 100.0 / lines_total, 1),
-    "functions_covered": funcs_hit,
-    "functions_total": funcs_total,
-    "function_pct": None if funcs_total == 0 else round(funcs_hit * 100.0 / funcs_total, 1),
-    "branches_covered": branches_hit,
-    "branches_total": branches_total,
-    "branch_pct": None if branches_total == 0 else round(branches_hit * 100.0 / branches_total, 1),
-    "per_file": per_file,
-}))
-'''
 
 
 _PY_UNITTEST_HELPER = r'''
@@ -286,35 +81,34 @@ print(json.dumps(res))
 '''
 
 
-def _resolve_command_tests_run(gate: dict[str, Any], stdout: str) -> int:
-    """Resolve executed test count from command output regex, GoogleTest, or config.
+def _resolve_command_tests_run(gate: dict[str, Any], stdout: str) -> tuple[int, str, bool]:
+    """Resolve executed test count, evidence source, and measured flag for a command gate.
 
     @satisfies REQ-VG-011-02
     """
     gid = str(gate["id"])
-    regex_raw = gate.get("tests_run_regex")
-    if regex_raw:
-        match = re.search(str(regex_raw), stdout)
-        if match is None:
-            raise RuntimeError(f"Gate '{gid}' tests_run_regex /{regex_raw}/ did not match stdout")
-        count = int(match.group(1))
-        if count < 1:
+    source, actual, label = "", 0, "measured count"
+    if gate.get("tests_run_regex"):
+        source, actual = "tests_run_regex", _extract_regex_test_count(gate, stdout)
+    elif (gtest_match := _GTEST_PASSED_RE.search(stdout)) is not None:
+        source, actual, label = "gtest_stdout", int(gtest_match.group(1)), "GoogleTest passed"
+    if not source:
+        if "min_tests" in gate or bool(gate.get("fault_injection", False)):
+            raise RuntimeError(f"Gate '{gid}' requires measured test-count evidence (tests_run_regex or GoogleTest)")
+        if "tests_run" not in gate:
+            return 0, "exit_code_only", False
+        declared = int(gate["tests_run"])
+        if declared < 1:
             raise RuntimeError(f"Gate '{gid}' reported zero tests run")
-        return count
-    gtest_match = _GTEST_PASSED_RE.search(stdout)
-    if gtest_match is not None:
-        actual = int(gtest_match.group(1))
-        if actual < 1:
-            raise RuntimeError(f"Gate '{gid}' GoogleTest summary reported zero passed tests")
-        if "tests_run" in gate and int(gate["tests_run"]) > actual:
-            raise RuntimeError(
-                f"Gate '{gid}' declared tests_run={gate['tests_run']} exceeds GoogleTest passed={actual}"
-            )
-        return actual
-    count = int(gate.get("tests_run", 1))
-    if count < 1:
-        raise RuntimeError(f"Gate '{gid}' reported zero tests run")
-    return count
+        return declared, "declared", False
+    for failed, msg in (
+        (actual < 1, f"reported {actual} tests run (must be >= 1)"),
+        (actual < int(gate.get("tests_run", 0)), f"declared tests_run={gate.get('tests_run')} exceeds {label}={actual}"),
+        (actual < int(gate.get("min_tests", 0)), f"ran {actual} tests (min {gate.get('min_tests')})"),
+    ):
+        if failed:
+            raise RuntimeError(f"Gate '{gid}' {msg}")
+    return actual, source, True
 
 
 def _run_command_driver(
@@ -351,7 +145,7 @@ def _run_command_driver(
     if forbid_re and re.search(str(forbid_re), proc.stdout):
         raise RuntimeError(f"Gate '{gate['id']}' stdout matched forbidden /{forbid_re}/")
     _validate_gate_budgets(gate, elapsed, peak_rss)
-    tests_run = _resolve_command_tests_run(gate, proc.stdout)
+    tests_run, count_source, measured = _resolve_command_tests_run(gate, proc.stdout)
     return {
         "id": str(gate["id"]),
         "category": str(gate["category"]),
@@ -360,7 +154,13 @@ def _run_command_driver(
         "tests_run": tests_run,
         "seconds": elapsed,
         "max_rss_kb": peak_rss,
-        "details": {"exit_code": proc.returncode, "rss_scope": "child_process_tree"},
+        "details": {
+            "exit_code": proc.returncode,
+            "rss_scope": "child_process_tree",
+            "count_source": count_source,
+            "measured_tests": measured,
+            "check_mode": "exit_only" if count_source == "exit_code_only" else "counted",
+        },
     }
 
 
@@ -614,8 +414,17 @@ def _run_python_coverage_driver(
     targets = [str(t) for t in gate.get("targets", [])]
     if not scope_dirs or not targets:
         raise RuntimeError(f"Gate '{gid}' (python_coverage) requires 'scope_dirs' and 'targets'")
-    cmd = [sys.executable, "-c", _PY_COV_HELPER, str(config.source_root), json.dumps(scope_dirs), json.dumps(targets)]
-    proc, elapsed, peak_rss = _run_bounded(cmd, cwd=config.source_root, timeout_s=timeout_s)
+    cmd = [
+        sys.executable,
+        str(VANGUARD_ROOT / "vanguard" / "python_coverage.py"),
+        str(config.source_root),
+        json.dumps(scope_dirs),
+        json.dumps(targets),
+    ]
+    env = os.environ.copy()
+    existing_pp = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = str(VANGUARD_ROOT) if not existing_pp else f"{VANGUARD_ROOT}{os.pathsep}{existing_pp}"
+    proc, elapsed, peak_rss = _run_bounded(cmd, cwd=config.source_root, timeout_s=timeout_s, env=env)
     if proc.returncode != 0:
         raise RuntimeError(f"Gate '{gid}' (python_coverage) tests failed:\n{(proc.stderr or proc.stdout)[-800:]}")
     summary = _parse_collector_json(proc.stdout, _COLLECTOR_SENTINEL, gid)

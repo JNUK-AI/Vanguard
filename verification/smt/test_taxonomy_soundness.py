@@ -77,8 +77,18 @@ def _check_waiver_and_closure_mutants(m: dict[str, object]) -> None:
 def main() -> int:
     """Run test taxonomy soundness, non-vacuity, and mutant checks."""
     m = _build_matrix_vars()
+    flags = m["flags"]
+    unwaived_exec = z3.And(*[
+        z3.Implies(z3.And(m["prof_req"][c], z3.Not(m["valid_waiver"][c])), z3.And(*[flags[n][c] for n in flags]))
+        for c in range(NUM_CATS)
+    ])
+    req_cannot_waive = z3.And(*[
+        z3.Implies(m["req_needs_cat"][r][c], z3.And(*[flags[n][c] for n in flags]))
+        for r in range(NUM_REQS)
+        for c in range(NUM_CATS)
+    ])
     sound = z3.Solver()
-    sound.add(m["matrix_pass"], z3.Not(z3.And(m["profile_covered"], m["waivers_justified"], m["req_closure"])))
+    sound.add(m["matrix_pass"], z3.Not(z3.And(unwaived_exec, req_cannot_waive)))
     assert sound.check() == z3.unsat, "Soundness check failed: unsound category passed closure"
 
     sat_ok = z3.Solver()

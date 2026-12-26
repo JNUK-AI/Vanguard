@@ -418,7 +418,7 @@ package VanguardVerification {
             subsystem = "Core";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/cli.py, vanguard/config.py, vanguard/config_schema.py, vanguard.py";
+            component = "vanguard/cli.py, vanguard/config.py, vanguard/config_schema.py, vanguard.py, vanguard/release_assurance.py";
             smtProof = "verification/smt/manifest_schema_soundness.py";
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";
@@ -569,6 +569,24 @@ package VanguardVerification {
             runtimeTest = "tests/test_workbench_integration.py";
             testCategories = "unit, smoke, integration, system, coverage, usability, accessibility";
             testTargets = "unit_core, smoke_cli, integration_pipeline, system_e2e, coverage_python, usability_cli, accessibility_cli";
+        }
+    }
+
+    verification def VerifyReleaseAssuranceBundle {
+        doc /* Traces reproducible release assurance bundle assembly and readiness gating to SMT and tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-006-09";
+            parentRequirementId = "REQ-VG-006";
+            subsystem = "Core";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/release_assurance.py";
+            smtProof = "verification/smt/test_taxonomy_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_release_assurance.py";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_core, integration_pipeline, coverage_python";
         }
     }
 
@@ -899,7 +917,7 @@ package VanguardVerification {
             subsystem = "Testing";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/test_matrix.py, vanguard/test_matrix_drivers.py, vanguard/test_matrix_audit.py, vanguard/test_matrix_runtime.py, vanguard/assurance_drivers.py, vanguard/svg_accessibility.py";
+            component = "vanguard/test_matrix.py, vanguard/test_matrix_drivers.py, vanguard/test_matrix_audit.py, vanguard/test_matrix_runtime.py, vanguard/assurance_drivers.py, vanguard/svg_accessibility.py, vanguard/python_coverage.py";
             smtProof = "verification/smt/test_taxonomy_soundness.py";
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";
@@ -1067,7 +1085,7 @@ package VanguardVerification {
             tlaModel = "";
             runtimeTest = "tests/test_svg_accessibility.py";
             testCategories = "unit, coverage, accessibility";
-            testTargets = "unit_core, coverage_python";
+            testTargets = "unit_core, coverage_python, accessibility_cli";
         }
     }
 
@@ -1085,7 +1103,43 @@ package VanguardVerification {
             tlaModel = "";
             runtimeTest = "tests/test_svg_accessibility.py";
             testCategories = "unit, coverage, accessibility";
-            testTargets = "unit_core, coverage_python";
+            testTargets = "unit_core, coverage_python, accessibility_cli";
+        }
+    }
+
+    verification def VerifyPythonCoverageCollection {
+        doc /* Traces Python line, callable invocation, and bytecode coverage collection to tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-011-11";
+            parentRequirementId = "REQ-VG-011";
+            subsystem = "Testing";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/python_coverage.py";
+            smtProof = "verification/smt/test_taxonomy_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_integration_gates.py";
+            testCategories = "integration, coverage";
+            testTargets = "integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyPythonBranchControlFlowTracking {
+        doc /* Traces instruction-level Python branch control flow tracking to tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-011-12";
+            parentRequirementId = "REQ-VG-011";
+            subsystem = "Testing";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/python_coverage.py";
+            smtProof = "verification/smt/test_taxonomy_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_integration_gates.py";
+            testCategories = "integration, coverage";
+            testTargets = "integration_pipeline, coverage_python";
         }
     }
 

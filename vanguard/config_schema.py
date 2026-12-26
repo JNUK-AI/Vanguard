@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+import re
 from typing import Any
 
 _HOOK_NAME_PAIRS: tuple[tuple[str, str], ...] = (
@@ -557,11 +559,11 @@ def _validate_section_keys(table: dict[str, Any], schema: dict[str, str], label:
 
 
 def _is_number(value: Any) -> bool:
-    """Return True when value is an int or float and not a boolean.
+    """Return True when value is a finite int or float and not a boolean.
 
     @satisfies REQ-VG-006-07
     """
-    return not isinstance(value, bool) and isinstance(value, (int, float))
+    return not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
 
 
 def _is_str_list(value: Any) -> bool:
@@ -598,7 +600,8 @@ def _check_scalar_or_list(value: Any, kind: str, path: str) -> None:
     """
     spec = _SCALAR_CHECKS.get(kind)
     if spec is not None and not spec[0](value):
-        raise ManifestSchemaError(f"Key '{path}' {spec[1]}")
+        msg = "must be a finite number" if (spec[0] is _is_number and isinstance(value, float) and not math.isfinite(value)) else spec[1]
+        raise ManifestSchemaError(f"Key '{path}' {msg}")
 
 
 def _validate_mapping_table(value: Any, kind: str, path: str) -> None:
@@ -618,7 +621,8 @@ def _validate_mapping_table(value: Any, kind: str, path: str) -> None:
             continue
         spec = _MAPPING_CHECKS.get(kind)
         if spec is not None and not spec[0](v):
-            raise ManifestSchemaError(f"Key '{entry_path}' {spec[1]}")
+            msg = "must be a finite number" if (spec[0] is _is_number and isinstance(v, float) and not math.isfinite(v)) else spec[1]
+            raise ManifestSchemaError(f"Key '{entry_path}' {msg}")
 
 
 def _validate_table_array(value: Any, schema_key: str, path: str, *, allow_single: bool = False) -> None:
@@ -695,6 +699,88 @@ def _validate_section_values(table: dict[str, Any], schema: dict[str, str], pref
             _check_scalar_or_list(value, kind, path)
 
 
+def _validate_regex_semantics(table: dict[str, Any], prefix: str) -> None:
+    """Validate regex syntax and required capture groups inside a manifest table.
+
+    @satisfies REQ-VG-006-06
+    """
+    regexes = ("inline_req_regex", "satisfies_id_regex", "module_path_regex", "tcb_path_regex", "include_regex", "stdout_regex", "stderr_regex", "forbid_stdout_regex", "tests_run_regex")
+    for key in regexes:
+        if key not in table:
+            continue
+        try:
+            pat = re.compile(str(table[key]))
+        except re.error as exc:
+            raise ManifestSchemaError(f"Key '{prefix}.{key}' is not a valid regex: {exc}") from exc
+        if key == "tests_run_regex" and pat.groups < 1:
+            raise ManifestSchemaError(f"Key '{prefix}.{key}' must contain at least one capture group")
+
+
+def _validate_numeric_and_regex_semantics(table: dict[str, Any], prefix: str) -> None:
+    """Check finite positive timeouts, coverage ranges, positive counts, and regex syntax.
+
+    @satisfies REQ-VG-006-06
+    """
+    timeouts = ("timeout_s", "timeout_sec", "default_timeout_s", "default_timeout_sec", "smt_timeout_s", "tla_timeout_s", "bmc_timeout_s", "clang_timeout_s", "external_timeout_s", "max_wall_s", "max_wall_sec")  # si-compat
+    pcts = ("min_line_pct", "min_function_pct", "min_branch_pct", "min_file_line_pct", "min_file_function_pct", "min_file_branch_pct")
+    int_floors = (
+        (("min_tests", "min_iterations", "iterations", "tests_run", "max_rss_kb", "py_max_function_lines", "py_max_parameters", "py_max_nesting_depth", "py_max_cyclomatic_complexity", "max_words", "max_sentences", "max_symbols_per_leaf", "max_components_per_leaf"), 1),
+        (("py_max_file_lines", "cpp_max_file_lines"), 0),
+    )
+    for key in timeouts:
+        if key in table and float(table[key]) <= 0.0:
+            raise ManifestSchemaError(f"Key '{prefix}.{key}' must be > 0 (got {table[key]!r})")
+    for key in pcts:
+        if key in table and not (0.0 <= float(table[key]) <= 100.0):
+            raise ManifestSchemaError(f"Key '{prefix}.{key}' must lie in [0, 100] (got {table[key]!r})")
+    for keys, floor in int_floors:
+        for key in keys:
+            if key in table and int(table[key]) < floor:
+                raise ManifestSchemaError(f"Key '{prefix}.{key}' must be >= {floor} (got {table[key]!r})")
+    _validate_regex_semantics(table, prefix)
+
+
+def _validate_gate_semantics(gates: list[dict[str, Any]]) -> None:
+    """Reject duplicate gate IDs and enforce mandatory fields for configured drivers.
+
+    @satisfies REQ-VG-006-06
+    """
+    seen: set[str] = set()
+    req_fields: dict[str, tuple[str, ...]] = {
+        "command": ("cmd",), "python_unittest": ("targets",),
+        "python_coverage": ("scope_dirs", "targets"),
+        "python_fuzz": ("target",), "structured_report": ("format", "report_file"),
+    }
+    for idx, gate in enumerate(gates):
+        prefix = f"testing.gates[{idx}]"
+        gid = str(gate.get("id", "")).strip()
+        if gid and gid in seen:
+            raise ManifestSchemaError(f"Duplicate gate id '{gid}' at '{prefix}.id'")
+        if gid:
+            seen.add(gid)
+        _validate_numeric_and_regex_semantics(gate, prefix)
+        driver = str(gate.get("driver", "")).strip()
+        for field in req_fields.get(driver, ()):
+            if not gate.get(field):
+                raise ManifestSchemaError(f"Key '{prefix}.{field}' is required for driver '{driver}'")
+        if driver == "python_fuzz" and ":" not in str(gate.get("target", "")):
+            raise ManifestSchemaError(f"Key '{prefix}.target' must use 'module:callable'")
+
+
+def _validate_semantic_constraints(raw: dict[str, Any]) -> None:
+    """Run semantic range, regex, duplicate-ID, and per-driver checks across manifest tables.
+
+    @satisfies REQ-VG-006-06
+    """
+    for section_name, section_val in raw.items():
+        if section_name == "custom":
+            continue
+        _validate_numeric_and_regex_semantics(section_val, section_name)
+    testing = raw.get("testing")
+    if isinstance(testing, dict) and isinstance(testing.get("gates"), list):
+        _validate_gate_semantics(testing["gates"])
+
+
 def validate_manifest_schema(raw: dict[str, Any]) -> None:
     """Validate a parsed vanguard.toml dictionary fail closed against the schema.
 
@@ -710,3 +796,4 @@ def validate_manifest_schema(raw: dict[str, Any]) -> None:
         schema = _SECTION_SCHEMAS[section_name]
         _validate_section_keys(section_val, schema, f"[{section_name}]")
         _validate_section_values(section_val, schema, section_name)
+    _validate_semantic_constraints(raw)

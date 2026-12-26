@@ -124,7 +124,7 @@ require_explicit_waivers = true
 id = "unit_core"
 category = "unit"
 driver = "python_unittest"
-targets = ["tests.test_vanguard", "tests.test_config_schema", "tests.test_commit_report", "tests.test_code_standards", "tests.test_code_standards_misra", "tests.test_code_standards_libclang", "tests.test_cpp_performance", "tests.test_assurance_gates", "tests.test_svg_accessibility", "tests.test_workbench_model", "tests.test_workbench_editor", "tests.test_workbench_server", "tests.test_workbench_ui", "tests.test_workbench_integration"]
+targets = ["tests.test_vanguard", "tests.test_config_schema", "tests.test_commit_report", "tests.test_code_standards", "tests.test_code_standards_misra", "tests.test_code_standards_libclang", "tests.test_cpp_performance", "tests.test_assurance_gates", "tests.test_svg_accessibility", "tests.test_coverage_validation", "tests.test_negative_verification", "tests.test_portability_reproducibility", "tests.test_release_assurance", "tests.test_workbench_model", "tests.test_workbench_editor", "tests.test_workbench_server", "tests.test_workbench_ui", "tests.test_workbench_integration"]
 min_tests = 28
 
 [[testing.gates]]
@@ -138,7 +138,7 @@ stdout_regex = "test-matrix"
 id = "integration_pipeline"
 category = "integration"
 driver = "python_unittest"
-targets = ["tests.test_integration_gates", "tests.test_integration_granularity", "tests.test_cpp_consumer", "tests.test_workbench_editor", "tests.test_workbench_server", "tests.test_workbench_ui", "tests.test_workbench_integration"]
+targets = ["tests.test_integration_gates", "tests.test_integration_granularity", "tests.test_cpp_consumer", "tests.test_release_assurance", "tests.test_workbench_editor", "tests.test_workbench_server", "tests.test_workbench_ui", "tests.test_workbench_integration"]
 min_tests = 15
 
 [[testing.gates]]
@@ -167,6 +167,10 @@ targets = [
     "tests.test_integration_gates",
     "tests.test_integration_granularity",
     "tests.test_cpp_consumer",
+    "tests.test_coverage_validation",
+    "tests.test_negative_verification",
+    "tests.test_portability_reproducibility",
+    "tests.test_release_assurance",
     "tests.test_system_workflow",
     "tests.test_workbench_model",
     "tests.test_workbench_editor",
@@ -208,7 +212,7 @@ allowed_dynamic_files = ["vanguard/hooks.py"]
 id = "resilience_faults"
 category = "resilience"
 driver = "python_unittest"
-targets = ["tests.test_self_verification", "tests.test_proof_hygiene", "tests.test_workbench_editor", "tests.test_workbench_server"]
+targets = ["tests.test_self_verification", "tests.test_proof_hygiene", "tests.test_negative_verification", "tests.test_workbench_editor", "tests.test_workbench_server"]
 min_tests = 13
 
 [[testing.gates]]

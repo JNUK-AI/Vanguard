@@ -39,3 +39,8 @@ Level 1 self-hosting verifies model invariants, gate orchestration logic, and pa
 The [obligation driver](check_obligation.py) runs trusted project modules in the pinned solver interpreter.
 The driver checks symbolic properties under their stated assumptions. It records three queries in `SMT-LIB` format for each obligation.
 Review the correspondence between those properties and the implementation separately.
+
+## Change-Review Trigger
+
+Any change to an owning module under `vanguard/`, `scripts/`, or `verification/` requires obligation review.
+Re-run `sysml-verify`, `audit_proof_hygiene`, and refresh [CORRESPONDENCE_AUDIT.md](CORRESPONDENCE_AUDIT.md) before marking a requirement `verified`.

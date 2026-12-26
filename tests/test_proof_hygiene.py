@@ -375,14 +375,14 @@ class ProofHygieneAndVacuityTests(unittest.TestCase):
             (root / "vanguard.toml").write_text(
                 '[testing]\nprofile = "library"\nrequire_explicit_waivers = false\n'
                 'require_resilience_rollback_gates = true\nmin_resilience_fault_gates = 1\n'
-                '[[testing.gates]]\nid = "u"\ncategory = "unit"\ndriver = "command"\nmin_tests = 1\n'
-                '[[testing.gates]]\nid = "s"\ncategory = "smoke"\ndriver = "command"\nmin_tests = 1\n'
-                '[[testing.gates]]\nid = "i"\ncategory = "integration"\ndriver = "command"\nmin_tests = 1\n'
+                '[[testing.gates]]\nid = "u"\ncategory = "unit"\ndriver = "command"\ncmd = ["{python}", "-c", "pass"]\nmin_tests = 1\n'
+                '[[testing.gates]]\nid = "s"\ncategory = "smoke"\ndriver = "command"\ncmd = ["{python}", "-c", "pass"]\nmin_tests = 1\n'
+                '[[testing.gates]]\nid = "i"\ncategory = "integration"\ndriver = "command"\ncmd = ["{python}", "-c", "pass"]\nmin_tests = 1\n'
                 '[[testing.gates]]\nid = "c"\ncategory = "coverage"\ndriver = "cpp_coverage"\n'
                 '[[testing.gates]]\nid = "f"\ncategory = "fuzz"\ndriver = "cpp_sanitisers"\n'
-                '[[testing.gates]]\nid = "p"\ncategory = "performance"\ndriver = "command"\nmin_tests = 1\n'
+                '[[testing.gates]]\nid = "p"\ncategory = "performance"\ndriver = "command"\ncmd = ["{python}", "-c", "pass"]\nmin_tests = 1\n'
                 '[[testing.gates]]\nid = "sec"\ncategory = "security"\ndriver = "static_security"\n'
-                '[[testing.gates]]\nid = "r"\ncategory = "resilience"\ndriver = "command"\nmin_tests = 1\n',
+                '[[testing.gates]]\nid = "r"\ncategory = "resilience"\ndriver = "command"\ncmd = ["{python}", "-c", "pass"]\nmin_tests = 1\n',
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(RuntimeError, "fault_injection"):
@@ -395,6 +395,12 @@ class ProofHygieneAndVacuityTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "executed-test count"):
                 resolve_test_matrix_plan(load_config(root))
             (root / "vanguard.toml").write_text(text + "fault_injection = true\n", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "measured executed-test count"):
+                resolve_test_matrix_plan(load_config(root))
+            (root / "vanguard.toml").write_text(
+                text + 'fault_injection = true\ntests_run_regex = "PASSED=(\\\\d+)"\n',
+                encoding="utf-8",
+            )
             _, gates, _ = resolve_test_matrix_plan(load_config(root))
             self.assertEqual(len(gates), 8)
 

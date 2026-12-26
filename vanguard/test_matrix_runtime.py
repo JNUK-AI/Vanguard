@@ -7,7 +7,11 @@ import json
 import os
 import pathlib
 import platform
-import resource
+import re
+try:
+    import resource
+except ImportError:  # pragma: no cover - non-POSIX platforms
+    resource = None  # type: ignore[assignment]
 import subprocess
 import sys
 import tempfile
@@ -69,7 +73,7 @@ with open(spec["stdout_path"], "wb") as out_f, open(spec["stderr_path"], "wb") a
     timer = threading.Timer(spec["timeout_s"], _kill)
     timer.daemon = True
     timer.start()
-    ru_maxrss = 0
+    ru_maxrss = None
     try:
         if hasattr(os, "wait4"):
             _, status, rusage = os.wait4(proc.pid, 0)
@@ -130,7 +134,8 @@ def _run_subprocess_wait4(
         stderr = err_path.read_text(encoding="utf-8", errors="replace") if err_path.is_file() else ""
     if meta.get("timed_out"):
         raise RuntimeError(f"Command timed out after {timeout_s} s: {cmd[0]}")
-    peak_rss = _rss_to_si_kb(int(meta.get("ru_maxrss", 0)))
+    raw_rss = meta.get("ru_maxrss")
+    peak_rss = None if raw_rss is None else _rss_to_si_kb(int(raw_rss))
     return subprocess.CompletedProcess(cmd, int(meta.get("rc", 1)), stdout, stderr), peak_rss
 
 
@@ -140,7 +145,7 @@ def _run_bounded(
     cwd: pathlib.Path,
     timeout_s: float,
     env: dict[str, str] | None = None,
-) -> tuple[subprocess.CompletedProcess[str], float, int]:
+) -> tuple[subprocess.CompletedProcess[str], float, int | None]:
     """Run a subprocess with a timeout and return process, wall seconds, and peak RSS kB.
 
     @satisfies REQ-VG-011-05
@@ -215,7 +220,7 @@ def _expand_cmd_args(
     return expanded
 
 
-def _validate_gate_budgets(gate: dict[str, Any], elapsed: float, peak_rss_kb: int) -> None:
+def _validate_gate_budgets(gate: dict[str, Any], elapsed: float, peak_rss_kb: int | None) -> None:
     """Enforce optional wall-clock latency and peak RSS memory budgets on a gate.
 
     @satisfies REQ-VG-011-05
@@ -225,7 +230,13 @@ def _validate_gate_budgets(gate: dict[str, Any], elapsed: float, peak_rss_kb: in
     if max_wall is not None and elapsed > float(max_wall):
         raise RuntimeError(f"Gate '{gid}' exceeded wall-time budget: {elapsed} s > {float(max_wall)} s")
     max_rss = gate.get("max_rss_kb")
-    if max_rss is not None and peak_rss_kb > int(max_rss):
+    if max_rss is None:
+        return
+    if peak_rss_kb is None:
+        raise RuntimeError(
+            f"Gate '{gid}' requires max_rss_kb budget enforcement but peak RSS measurement is unavailable"
+        )
+    if peak_rss_kb > int(max_rss):
         raise RuntimeError(f"Gate '{gid}' exceeded RSS budget: {peak_rss_kb} kB > {int(max_rss)} kB")
 
 
@@ -246,6 +257,41 @@ def _overlay_config_section(
             merged[key] = val
     raw[section_name] = merged
     return VanguardConfig(source_root=config.source_root, config_path=config.config_path, raw=raw)
+
+
+def _compile_gate_regex(gid: str, key: str, pattern: str, *, require_group: bool = False) -> re.Pattern[str]:
+    """Compile a configured gate regex and optionally require at least one capture group.
+
+    @satisfies REQ-VG-011-05
+    """
+    try:
+        compiled = re.compile(str(pattern))
+    except re.error as exc:
+        raise RuntimeError(f"Gate '{gid}' has invalid {key} /{pattern}/: {exc}") from exc
+    if require_group and compiled.groups < 1:
+        raise RuntimeError(f"Gate '{gid}' {key} /{pattern}/ must contain at least one capture group")
+    return compiled
+
+
+def _extract_regex_test_count(gate: dict[str, Any], stdout: str) -> int:
+    """Parse and validate a positive integer test count matched by tests_run_regex.
+
+    @satisfies REQ-VG-011-05
+    """
+    gid = str(gate["id"])
+    raw = str(gate["tests_run_regex"])
+    pat = _compile_gate_regex(gid, "tests_run_regex", raw, require_group=True)
+    match = pat.search(stdout)
+    if match is None:
+        raise RuntimeError(f"Gate '{gid}' tests_run_regex /{raw}/ did not match stdout")
+    raw_val = match.group(1)
+    try:
+        count = int(raw_val)
+    except ValueError as exc:
+        raise RuntimeError(f"Gate '{gid}' tests_run_regex captured non-integer count: {raw_val!r}") from exc
+    if count < 1:
+        raise RuntimeError(f"Gate '{gid}' reported {count} tests run (must be >= 1)")
+    return count
 
 
 def compute_file_sha256(path: pathlib.Path) -> str:

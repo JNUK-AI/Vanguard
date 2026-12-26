@@ -5,11 +5,11 @@
     "sysml_validator": {
       "executable": "${VANGUARD_TOOLS_DIR}/bin/syster",
       "version": "syster 0.5.1-alpha",
-      "sha256": "e8993d3d6652013abedd8ccb5c379e6445757f5bf202809647a3ee67b37ea741"
+      "sha256": "73f5125181fbfd92a3ec5fa3182bf12d068548b92e8043ae2b89833ce755a5d8"
     },
     "z3": {
       "python": "${VANGUARD_TOOLS_DIR}/z3-venv/bin/python",
-      "lib_path": "${VANGUARD_TOOLS_DIR}/z3-venv/lib/python3.13/site-packages/z3/lib/libz3.so",
+      "lib_path": "${VANGUARD_TOOLS_DIR}/z3-venv/lib/python3.14/site-packages/z3/lib/libz3.so",
       "version": "4.13.4",
       "sha256": "89456c35d2deb579a6a73f012d366148baa54d750f547069b89d86ee616d89cb"
     },

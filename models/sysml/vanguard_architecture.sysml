@@ -104,7 +104,7 @@ package VanguardArchitecture {
         attribute abiDeps : String = "config, sysml";
         attribute assurance_driversDeps : String = "config, test_matrix_runtime";
         attribute clang_astDeps : String = "libclang_abi";
-        attribute cliDeps : String = "abi, code_standards, commit_report, config, coverage_check, dag_check, doxygen_check, format_check, hooks, project_init, proof_hygiene, proofs, sanitisers_check, ste100_check, sysml, test_matrix, toolchain, traceability, workbench_server";
+        attribute cliDeps : String = "abi, code_standards, commit_report, config, coverage_check, dag_check, doxygen_check, format_check, hooks, project_init, proof_hygiene, proofs, release_assurance, sanitisers_check, ste100_check, sysml, test_matrix, toolchain, traceability, workbench_server";
         attribute code_standardsDeps : String = "clang_ast, code_standards_const, code_standards_misra, config, cpp_parser";
         attribute code_standards_constDeps : String = "";
         attribute code_standards_misraDeps : String = "clang_ast, code_standards_const, cpp_parser, misra_extra";
@@ -127,6 +127,8 @@ package VanguardArchitecture {
         attribute project_init_templatesDeps : String = "config";
         attribute proof_hygieneDeps : String = "config, proofs, smt_hygiene";
         attribute proofsDeps : String = "config, toolchain";
+        attribute python_coverageDeps : String = "";
+        attribute release_assuranceDeps : String = "config, test_matrix_runtime";
         attribute sanitisers_checkDeps : String = "config";
         attribute smt_hygieneDeps : String = "config, proofs";
         attribute ste100_checkDeps : String = "config, ste100_prose, ste100_uk_si";

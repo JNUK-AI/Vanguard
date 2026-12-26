@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import stat
 import subprocess
@@ -623,7 +624,6 @@ class CodeStandardsTests(unittest.TestCase):
             self.assertEqual(run_ste100_check(load_config(root)), 0)
 
     def test_python_coverage_excludes_pep649_annotate_thunks(self) -> None:
-        from vanguard.test_matrix_drivers import _PY_COV_HELPER
         from vanguard.test_matrix_runtime import _COLLECTOR_SENTINEL, _parse_collector_json
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -641,8 +641,12 @@ class CodeStandardsTests(unittest.TestCase):
                 "        self.assertEqual(add_one(2), 3)\n",
                 encoding="utf-8",
             )
-            cmd = [sys.executable, "-c", _PY_COV_HELPER, str(root), json.dumps(["pkg"]), json.dumps(["test_typed"])]
-            proc = subprocess.run(cmd, cwd=root, text=True, capture_output=True, check=False)
+            cmd = [
+                sys.executable, "-m", "vanguard.python_coverage",
+                str(root), json.dumps(["pkg"]), json.dumps(["test_typed"]),
+            ]
+            env = {**os.environ, "PYTHONPATH": str(ROOT)}
+            proc = subprocess.run(cmd, cwd=root, env=env, text=True, capture_output=True, check=False)
             self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
             summary = _parse_collector_json(proc.stdout, _COLLECTOR_SENTINEL, "pep649")
             mod_cov = summary["per_file"]["pkg/typed_mod.py"]

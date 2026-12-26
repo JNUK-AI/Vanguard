@@ -21,6 +21,7 @@ from .hooks import HookRunContext, install_pre_commit_hook, load_hook_module, ru
 from .project_init import InitOptions, format_init_summary, init_project
 from .proof_hygiene import audit_proof_hygiene
 from .proofs import check_smt_coverage, run_bmc_proofs, run_smt_proofs, run_tla_checks, verify_executed_proofs
+from .release_assurance import build_release_bundle, write_release_bundle
 from .sanitisers_check import run_sanitisers_check
 from .ste100_check import run_ste100_check
 from .sysml import validate_sysml_models
@@ -424,6 +425,34 @@ def _register_report_and_init_parsers(sub: argparse._SubParsersAction[argparse.A
     p_init.add_argument("--install-hooks", action="store_true", help="Install Git pre-commit, commit-msg, and pre-push hooks")
     p_init.add_argument("--force", action="store_true", help="Overwrite existing scaffold files")
 
+    p_rel = sub.add_parser("release-bundle", help="Build a reproducible release assurance evidence bundle")
+    p_rel.add_argument("source_root", type=pathlib.Path)
+    p_rel.add_argument("build_dir", type=pathlib.Path)
+    p_rel.add_argument("--config", type=pathlib.Path, default=None)
+    p_rel.add_argument("--output", type=pathlib.Path, default=None)
+    p_rel.add_argument("--evidence-json", type=pathlib.Path, default=None)
+    p_rel.add_argument("--check-readiness", action="store_true")
+
+
+def _cmd_release_bundle(args: argparse.Namespace) -> int:
+    """Assemble and optionally validate a reproducible release assurance bundle.
+
+    @satisfies REQ-VG-006-08
+    """
+    config = load_config(args.source_root, args.config)
+    evidence = None
+    if args.evidence_json is not None:
+        evidence = json.loads(args.evidence_json.read_text(encoding="utf-8"))
+    bundle = build_release_bundle(config, args.build_dir, verification_evidence=evidence)
+    out_path = args.output or (args.build_dir.resolve() / "verification" / "release_bundle.json")
+    written = write_release_bundle(bundle, out_path)
+    print(f"Wrote release assurance bundle to {written}")
+    if args.check_readiness and not bundle["readiness"]["eligible"]:
+        for blocker in bundle["readiness"]["blockers"]:
+            print(f"[BLOCKER] {blocker}", file=sys.stderr)
+        return 1
+    return 0
+
 
 def build_parser() -> argparse.ArgumentParser:
     """Construct the Vanguard command-line argument parser.
@@ -495,6 +524,7 @@ def main(argv: list[str] | None = None) -> int:
         "code-standards": _cmd_code_standards,
         "init-project": _cmd_init_project,
         "workbench": _cmd_workbench,
+        "release-bundle": _cmd_release_bundle,
     }
     direct = direct_handlers.get(args.command)
     if direct is not None:

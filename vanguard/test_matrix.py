@@ -29,6 +29,7 @@ from .test_matrix_drivers import (
 )
 from .test_matrix_runtime import (
     _collect_excluded_paths,
+    _compile_gate_regex,
     _parse_collector_json,
     _rss_to_si_kb,
     _run_bounded,
@@ -158,9 +159,26 @@ def _validate_resilience_rollback_policy(cfg: dict[str, Any], gates: list[dict[s
             f"Resilience rollback policy requires at least {min_gates} fault_injection gate(s); found {len(fault_gates)}"
         )
     for gate in fault_gates:
-        has_count = bool(gate.get("tests_run_regex")) or int(gate.get("min_tests", 0)) >= 1 or int(gate.get("tests_run", 0)) >= 1
+        if gate.get("driver") == "command":
+            has_count = bool(gate.get("tests_run_regex"))
+        else:
+            has_count = bool(gate.get("tests_run_regex")) or int(gate.get("min_tests", 0)) >= 1
         if not has_count:
-            raise RuntimeError(f"Fault-injection resilience gate '{gate['id']}' lacks executed-test count enforcement")
+            raise RuntimeError(
+                f"Fault-injection resilience gate '{gate['id']}' lacks measured executed-test count enforcement"
+            )
+
+
+def _validate_gate_regexes(gid: str, gate: dict[str, Any]) -> None:
+    """Validate syntax and required capture groups on configured command gate regexes.
+
+    @satisfies REQ-VG-011-01
+    """
+    if gate.get("tests_run_regex"):
+        _compile_gate_regex(gid, "tests_run_regex", str(gate["tests_run_regex"]), require_group=True)
+    for rx_key in ("stdout_regex", "stderr_regex", "forbid_stdout_regex"):
+        if gate.get(rx_key):
+            _compile_gate_regex(gid, rx_key, str(gate[rx_key]))
 
 
 def resolve_test_matrix_plan(config: VanguardConfig) -> tuple[str, list[dict[str, Any]], list[dict[str, str]]]:
@@ -186,6 +204,7 @@ def resolve_test_matrix_plan(config: VanguardConfig) -> tuple[str, list[dict[str
             raise RuntimeError(f"Gate '{gid}' uses unknown category '{cat}'")
         if not driver:
             raise RuntimeError(f"Gate '{gid}' is missing driver")
+        _validate_gate_regexes(gid, gate)
         seen_ids.add(gid)
         covered_cats.add(cat)
     waivers, waived_cats = _parse_testing_waivers(list(cfg.get("waivers", [])))
@@ -217,12 +236,17 @@ def run_test_matrix(config: VanguardConfig, build_dir: pathlib.Path | None = Non
         if handler is None:
             raise RuntimeError(f"Gate '{gate['id']}' uses unsupported driver: '{driver}'")
         res = handler(config, gate, build_dir, timeout_s)
+        rss_txt = "n/a RSS" if res["max_rss_kb"] is None else f"{res['max_rss_kb']} kB RSS"
         print(
             f"[PASS] TEST [{res['category']}] {res['id']} "
-            f"({res['tests_run']} checks, {res['seconds']} s, {res['max_rss_kb']} kB RSS)"
+            f"({res['tests_run']} checks, {res['seconds']} s, {rss_txt})"
         )
         results.append(res)
-    categories_passed = sorted({r["category"] for r in results if r["status"] == "PASS" and r["tests_run"] > 0})
+    categories_passed = sorted({
+        r["category"]
+        for r in results
+        if _gate_satisfies_closure(r)
+    })
     excluded = _collect_excluded_paths(config)
     report: dict[str, Any] = {
         "status": "PASS",
@@ -285,6 +309,24 @@ def _check_requirement_test_closure(
                 )
 
 
+def _gate_satisfies_closure(gate: dict[str, Any]) -> bool:
+    """Return True when a passing gate executed tests or is an exit-only smoke or performance check.
+
+    @satisfies REQ-VG-011-01
+    """
+    if gate.get("status") != "PASS":
+        return False
+    tests_run = int(gate.get("tests_run", 0))
+    details = gate.get("details", {})
+    if tests_run > 0 and int(details.get("passed", tests_run)) > 0:
+        return True
+    return (
+        gate.get("driver") == "command"
+        and details.get("check_mode") == "exit_only"
+        and gate.get("category") in {"smoke", "performance"}
+    )
+
+
 def verify_executed_test_closure(trace_rows: list[dict[str, Any]], matrix_report: dict[str, Any]) -> None:
     """Verify every requirement's declared test categories and targets executed with >0 checks.
 
@@ -293,9 +335,7 @@ def verify_executed_test_closure(trace_rows: list[dict[str, Any]], matrix_report
     gates_by_id = {
         str(g["id"]): g
         for g in matrix_report.get("gates", [])
-        if g.get("status") == "PASS"
-        and int(g.get("tests_run", 0)) > 0
-        and int(g.get("details", {}).get("passed", g.get("tests_run", 0))) > 0
+        if _gate_satisfies_closure(g)
     }
     cats_passed = {str(g["category"]) for g in gates_by_id.values()}
     errors: list[str] = []

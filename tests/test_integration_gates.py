@@ -83,7 +83,9 @@ class TestMatrixIntegrationTests(unittest.TestCase):
             )
             report = run_test_matrix(cfg)
             self.assertEqual(report["status"], "PASS")
-            self.assertEqual(report["gates"][0]["tests_run"], 1)
+            self.assertEqual(report["gates"][0]["tests_run"], 0)
+            self.assertEqual(report["gates"][0]["details"]["count_source"], "exit_code_only")
+            self.assertEqual(report["gates"][0]["details"]["check_mode"], "exit_only")
 
             slow_cfg = self._minimal_config(
                 root,
@@ -547,6 +549,78 @@ class TestMatrixIntegrationTests(unittest.TestCase):
                 'mode = "accessibility"\nentrypoint = "{build_dir}/demo_cli"\nextra_probes = [["status"]]\n',
             )
             self.assertEqual(run_test_matrix(native_cfg, bdir)["gates"][1]["tests_run"], 3)
+
+    def _run_single_unit_command(self, root: pathlib.Path, body: str) -> dict[str, object]:
+        waivers_u = "\n".join(
+            f'[[testing.waivers]]\ncategory = "{c}"\nrationale = "Fixture."\n'
+            for c in CANONICAL_TEST_CATEGORIES if c != "unit"
+        )
+        return run_test_matrix(self._minimal_config(root, f'[testing]\n{waivers_u}\n{body}\n'))
+
+    def test_command_driver_enforces_measured_test_counts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            with self.assertRaisesRegex(RuntimeError, "measured test-count evidence"):
+                self._run_single_unit_command(
+                    root,
+                    '[[testing.gates]]\nid = "no-tests"\ncategory = "unit"\ndriver = "command"\n'
+                    'cmd = ["{python}", "-c", "pass"]\nmin_tests = 10\n',
+                )
+            rx = 'tests_run_regex = "RAN=(\\\\d+)"\nmin_tests = 10\n'
+            with self.assertRaisesRegex(RuntimeError, "ran 9 tests"):
+                self._run_single_unit_command(
+                    root, f'[[testing.gates]]\nid = "m9"\ncategory = "unit"\ndriver = "command"\ncmd = ["{{python}}", "-c", "print(\'RAN=9\')"]\n{rx}'
+                )
+            for n in (10, 11):
+                rep = self._run_single_unit_command(
+                    root, f'[[testing.gates]]\nid = "m{n}"\ncategory = "unit"\ndriver = "command"\ncmd = ["{{python}}", "-c", "print(\'RAN={n}\')"]\n{rx}'
+                )
+                self.assertEqual(rep["gates"][0]["tests_run"], n)
+                self.assertEqual(rep["gates"][0]["details"]["count_source"], "tests_run_regex")
+                self.assertTrue(rep["gates"][0]["details"]["measured_tests"])
+            with self.assertRaisesRegex(RuntimeError, "exceeds measured count"):
+                self._run_single_unit_command(
+                    root,
+                    '[[testing.gates]]\nid = "decl"\ncategory = "unit"\ndriver = "command"\n'
+                    'cmd = ["{python}", "-c", "print(\'RAN=2\')"]\ntests_run_regex = "RAN=(\\\\d+)"\ntests_run = 5\n',
+                )
+
+    def test_command_driver_rejects_bad_regex_and_unmeasured_resilience(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            for bad_out, rx_bad in (("NO_COUNT", "RAN=(\\\\d+)"), ("RAN=0", "RAN=(-?\\\\d+)"), ("RAN=-3", "RAN=(-?\\\\d+)"), ("RAN=abc", "RAN=(\\\\w+)")):
+                with self.subTest(bad_out=bad_out), self.assertRaises(RuntimeError):
+                    self._run_single_unit_command(
+                        root, f'[[testing.gates]]\nid = "bad"\ncategory = "unit"\ndriver = "command"\ncmd = ["{{python}}", "-c", "print(\'{bad_out}\')"]\ntests_run_regex = "{rx_bad}"\n'
+                    )
+            for bad_rx in ("[unclosed", "RAN=\\\\d+"):
+                with self.subTest(bad_rx=bad_rx), self.assertRaises(RuntimeError):
+                    self._run_single_unit_command(
+                        root, f'[[testing.gates]]\nid = "rx"\ncategory = "unit"\ndriver = "command"\ncmd = ["{{python}}", "-c", "print(\'RAN=1\')"]\ntests_run_regex = "{bad_rx}"\n'
+                    )
+            waivers_s = "\n".join(
+                f'[[testing.waivers]]\ncategory = "{c}"\nrationale = "Fixture."\n'
+                for c in CANONICAL_TEST_CATEGORIES if c != "smoke"
+            )
+            smoke_rep = run_test_matrix(self._minimal_config(
+                root,
+                f'[testing]\n{waivers_s}\n[[testing.gates]]\nid = "sm"\ncategory = "smoke"\n'
+                'driver = "command"\ncmd = ["{python}", "-c", "pass"]\nexpected_exit_code = 0\n',
+            ))
+            self.assertEqual(smoke_rep["gates"][0]["tests_run"], 0)
+            self.assertEqual(smoke_rep["gates"][0]["details"]["check_mode"], "exit_only")
+            verify_executed_test_closure([{"id": "R1", "test_categories": ["smoke"], "test_targets": ["sm"]}], smoke_rep)
+            waivers_r = "\n".join(
+                f'[[testing.waivers]]\ncategory = "{c}"\nrationale = "Fixture."\n'
+                for c in CANONICAL_TEST_CATEGORIES if c != "resilience"
+            )
+            with self.assertRaisesRegex(RuntimeError, "measured executed-test count enforcement"):
+                run_test_matrix(self._minimal_config(
+                    root,
+                    f'[testing]\nrequire_resilience_rollback_gates = true\n{waivers_r}\n'
+                    '[[testing.gates]]\nid = "fi"\ncategory = "resilience"\ndriver = "command"\n'
+                    'fault_injection = true\ntests_run = 3\ncmd = ["{python}", "-c", "pass"]\n',
+                ))
 
 
 if __name__ == "__main__":

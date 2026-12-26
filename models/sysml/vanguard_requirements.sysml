@@ -354,6 +354,17 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-006-09'> ReleaseAssuranceBundle :> FailClosedCliAndConfig {
+        doc /* Vanguard shall assemble reproducible release assurance bundles and block release readiness when mandatory gates, evidence, or traceability fail. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Release Assurance Bundle";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-007'> ModuleDagAndIsolation {
         doc /* Vanguard shall enforce allowed module include or Python import edges and reusable library header isolation. */
         @NormativeRef {
@@ -668,6 +679,28 @@ package VanguardRequirements {
             'standard' = "W3C WCAG 2.1";
             volume = "1";
             clause = "SVG Accessibility Gate";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-11'> PythonCoverageCollection :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall measure Python line, callable invocation, and bytecode branch coverage without crediting module imports or line-only transitions. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "Python Coverage Collection";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-12'> PythonBranchControlFlowTracking :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall track instruction-level Python branch outcomes across control flow constructs and reject unsupported coverage semantics. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "Python Branch Control Flow Tracking";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }
