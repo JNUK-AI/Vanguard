@@ -54,3 +54,38 @@ python3 tools/vanguard/vanguard.py assurance-debt .
 ```
 
 Keep provisional findings outside `verification/escapes/`.
+
+## Harness-Agnostic Qualification (Schema `v3`)
+
+Ordinary development, verification checks, and escape records require zero qualification runs and zero profile labels.
+Qualification uses `tests/incident_scenarios/qualification_policy.json` (`incident-candidate-neutral-v2`, `36` keys) without named profiles or harness integration.
+Do not collect live prompts, replies, reasoning, chat histories, or session logs.
+Record only bounded `v3` observation enums and controlled measurement methods in a file outside the staged workspace.
+
+Generate a fresh campaign manifest and stage disposable scenarios:
+
+```bash
+python3 vanguard.py incident-eval . --stage-out build/qual_stage --manifest-out build/qual_manifest.json
+```
+
+Score closed-schema `v3` observations offline (identity verification runs unconditionally):
+
+```bash
+python3 vanguard.py incident-eval . --results obs_v3.json --manifest build/qual_manifest.json --json-out verdict.json
+```
+
+Read historical `v2` records strictly as `UNQUALIFIED` diagnostics without promoting them:
+
+```bash
+python3 vanguard.py incident-eval . --legacy-v2 path/to/v2_results.json
+```
+
+| Version | Status | Compatibility |
+| :--- | :--- | :--- |
+| Policy `v1` (`profiles`) | Historical | Preserved under original reports; not converted into `v2` repetitions. |
+| Policy `v2` (neutral `36` keys) | Current | Required for canonical `QUALIFIED` verdicts (`incident-candidate-neutral-v2`). |
+| Results `v2` | Historical | Read via `--legacy-v2` only (`UNQUALIFIED`, exit `1`). |
+| Results `v3` | Current | Closed schema with `run_id`, `trial_id`, `observations`, and mandatory `identity`. |
+
+Matching local digests confirm consistency with one run manifest.
+They do not prove which agent ran or guarantee that a human observer reported truthfully.

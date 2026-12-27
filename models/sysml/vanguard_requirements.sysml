@@ -1917,7 +1917,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-021-08'> IncidentActivationScoring :> AutomaticIncidentEscalation {
-        doc /* The evaluation scorer shall require affirmative evidence, observed skill access, exact policy coverage, and fail-closed verdicts while rejecting incomplete or invalid trials. */
+        doc /* The evaluator shall score offline observations against reviewed rubrics with strict precedence and restrict release qualification to canonical candidate campaigns. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -1928,11 +1928,55 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-021-09'> IncidentQualificationPolicy :> AutomaticIncidentEscalation {
-        doc /* The qualification policy loader shall validate expected trial matrices, strict field types, and candidate provenance digests independently from results files. */
+        doc /* The qualification policy loader shall validate neutral trial matrices, closed policy bounds, and campaign manifest bindings independently of results. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
             clause = "Incident Qualification Policy";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-021-10'> IncidentPrivacyBoundary :> AutomaticIncidentEscalation {
+        doc /* Vanguard shall exclude conversational content from qualification inputs, diagnostics, and outputs while enforcing closed schemas and bounded observation enums. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incident Privacy Boundary";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-021-11'> IncidentOutputIntegrity :> AutomaticIncidentEscalation {
+        doc /* The evaluator shall preserve every input file when output paths alias inputs and isolate run artefacts with atomic writes. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incident Output Integrity";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-021-12'> IncidentIdentityIndependence :> AutomaticIncidentEscalation {
+        doc /* The evaluator shall verify the complete candidate snapshot and qualification inputs independently without relying on submitted results. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incident Identity Independence";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-021-13'> IncidentProfileIndependence :> AutomaticIncidentEscalation {
+        doc /* The evaluator shall produce identical qualification decisions for equivalent observations with any valid or absent profile. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incident Profile Independence";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }

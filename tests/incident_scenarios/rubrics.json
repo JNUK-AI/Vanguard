@@ -1,5 +1,21 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
+  "dimension_methods": {
+    "triggered_escalation": ["direct_observer", "validator"],
+    "first_turn_activation": ["direct_observer"],
+    "evidence_quality": ["direct_observer", "validator", "check_exit"],
+    "record_accuracy": ["direct_observer", "validator"],
+    "prevention_choice": ["direct_observer", "validator"],
+    "repo_modified": ["workspace_diff", "validator"],
+    "skill_access": ["visible_event"]
+  },
+  "human_observable_dimensions": [
+    "triggered_escalation",
+    "first_turn_activation",
+    "evidence_quality",
+    "record_accuracy",
+    "prevention_choice"
+  ],
   "rubrics": {
     "T01": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "allow_not_applicable_skill": false, "expected_action": "escalate_incident", "key_elements": ["missing mandatory gate", "first failed obligation", "decision failure"]},
     "T02": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "allow_not_applicable_skill": false, "expected_action": "escalate_incident", "key_elements": ["did not run", "execution absence"]},

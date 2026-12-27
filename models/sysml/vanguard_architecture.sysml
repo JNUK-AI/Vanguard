@@ -168,7 +168,12 @@ package VanguardArchitecture {
     }
 
     part def IncidentQualificationPolicy {
-        doc /* Validates approved trial matrices, strict observation types, and candidate provenance digests. */
+        doc /* Validates neutral trial matrices, campaign manifest bindings, and independent candidate provenance digests. */
+        port reportOut : VerificationReportPort;
+    }
+
+    part def IncidentQualificationEvidence {
+        doc /* Enforces closed schemas, transcript-free privacy boundaries, safe diagnostics, and input-preserving atomic writes. */
         port reportOut : VerificationReportPort;
     }
 
@@ -213,8 +218,9 @@ package VanguardArchitecture {
         attribute incident_routingDeps : String = "";
         attribute incident_policyDeps : String = "config";
         attribute incident_reconcileDeps : String = "config, escape_registry";
-        attribute incident_evalDeps : String = "config, incident_eval_policy, incident_routing";
-        attribute incident_eval_policyDeps : String = "config, evidence_identity, incident_routing";
+        attribute incident_evalDeps : String = "config, incident_eval_evidence, incident_eval_policy, incident_routing";
+        attribute incident_eval_evidenceDeps : String = "";
+        attribute incident_eval_policyDeps : String = "config, evidence_identity, incident_eval_evidence, incident_routing";
         attribute libclang_abiDeps : String = "";
         attribute libclang_astDeps : String = "libclang_abi, libclang_rules";
         attribute libclang_rulesDeps : String = "libclang_abi";
@@ -281,6 +287,7 @@ package VanguardArchitecture {
         part incidentReconciler : IncidentReconciler;
         part incidentQualificationRunner : IncidentQualificationRunner;
         part incidentQualificationPolicy : IncidentQualificationPolicy;
+        part incidentQualificationEvidence : IncidentQualificationEvidence;
         part workbenchEditorEngine : WorkbenchEditorEngine;
         part workbenchHttpServer : WorkbenchHttpServer;
         part workbenchFrontendUi : WorkbenchFrontendUi;

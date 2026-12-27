@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "escape_id": "ESC-2026-003",
+  "project": "vanguard",
+  "observed_revision": "24842536d10e050001cec81f131767f2df3391c6",
+  "vanguard_revision": "24842536d10e050001cec81f131767f2df3391c6",
+  "environment": "native-linux-x86_64",
+  "expected_behaviour": "incident-eval results mode verifies complete candidate identity unconditionally, rejects reduced custom policies and invalid schema versions, and preserves input files when output paths overlap inputs.",
+  "actual_behaviour": "At revision 24842536d10e050001cec81f131767f2df3391c6, incident-eval exited 0 with QUALIFIED on omitted identity, empty expected identity, a reduced one-scenario custom policy, and a bogus schema_version, and unlinked the input file when --json-out equalled --results.",
+  "reproduction": "See build/verification/harness-agnostic/before_repro.json (checks H1-H5 against revision 24842536d10e050001cec81f131767f2df3391c6).",
+  "severity": "high",
+  "violated_obligation": "REQ-VG-021-08",
+  "primary_cause": "ESC-ENFORCE",
+  "secondary_causes": ["ESC-VACUITY"],
+  "exposure_class": "pre_release",
+  "state": "validated",
+  "disposition": "prevented",
+  "disposition_rationale": "Mandatory independent identity verification, canonical policy gating, closed schema v3 parsing, non-reflecting diagnostics, and input-preserving atomic output handling close H1-H5. Optional profiles and the privacy boundary are new requirements (REQ-VG-021-10..13).",
+  "correction_ref": "vanguard/incident_eval.py",
+  "verification_link": "tests/test_incident_eval.py",
+  "evidence_refs": [
+    "build/verification/harness-agnostic/before_repro.json",
+    "vanguard/incident_eval.py",
+    "vanguard/incident_eval_policy.py",
+    "vanguard/incident_eval_evidence.py",
+    "tests/test_incident_eval_privacy.py",
+    "verification/smt/incident_escalation_soundness.py",
+    "README.md"
+  ]
+}

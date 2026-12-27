@@ -2959,7 +2959,7 @@ package VanguardVerification {
             subsystem = "IncidentResponse";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/incident_routing.py, vanguard/incident_policy.py, vanguard/incident_reconcile.py, vanguard/incident_eval.py, vanguard/incident_eval_policy.py";
+            component = "vanguard/incident_routing.py, vanguard/incident_policy.py, vanguard/incident_reconcile.py, vanguard/incident_eval.py, vanguard/incident_eval_policy.py, vanguard/incident_eval_evidence.py";
             smtProof = "verification/smt/incident_escalation_soundness.py";
             bmcProof = "";
             tlaModel = "";
@@ -3132,7 +3132,7 @@ package VanguardVerification {
     }
 
     verification def VerifyIncidentQualificationPolicy {
-        doc /* Traces independent trial matrix policies, strict field typing, and provenance digest checks. */
+        doc /* Traces neutral 36-key policy matrices, bounds, and campaign manifest bindings. */
         @VerificationTrace {
             requirementId = "REQ-VG-021-09";
             parentRequirementId = "REQ-VG-021";
@@ -3146,6 +3146,78 @@ package VanguardVerification {
             runtimeTest = "tests/test_incident_eval.py";
             testCategories = "unit, security, resilience";
             testTargets = "unit_core, security_static, resilience_faults";
+        }
+    }
+
+    verification def VerifyIncidentPrivacyBoundary {
+        doc /* Traces closed JSON schemas, bounded observation enums, and non-reflecting diagnostics. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-021-10";
+            parentRequirementId = "REQ-VG-021";
+            subsystem = "IncidentResponse";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/incident_eval_evidence.py";
+            smtProof = "verification/smt/incident_escalation_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_incident_eval_privacy.py";
+            testCategories = "unit, security, resilience";
+            testTargets = "unit_core, security_static, resilience_faults";
+        }
+    }
+
+    verification def VerifyIncidentOutputIntegrity {
+        doc /* Traces output alias rejection, hard-link guards, and atomic write replacement. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-021-11";
+            parentRequirementId = "REQ-VG-021";
+            subsystem = "IncidentResponse";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/incident_eval_evidence.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_incident_eval_privacy.py";
+            testCategories = "unit, security, resilience";
+            testTargets = "unit_core, security_static, resilience_faults";
+        }
+    }
+
+    verification def VerifyIncidentIdentityIndependence {
+        doc /* Traces mandatory independent candidate snapshot and digest verification. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-021-12";
+            parentRequirementId = "REQ-VG-021";
+            subsystem = "IncidentResponse";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/incident_eval_policy.py";
+            smtProof = "verification/smt/incident_escalation_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_incident_eval.py";
+            testCategories = "unit, security, resilience";
+            testTargets = "unit_core, security_static, resilience_faults";
+        }
+    }
+
+    verification def VerifyIncidentProfileIndependence {
+        doc /* Traces profile-independent qualification verdicts and optional comparison grouping. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-021-13";
+            parentRequirementId = "REQ-VG-021";
+            subsystem = "IncidentResponse";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/incident_eval.py";
+            smtProof = "verification/smt/incident_escalation_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_incident_eval.py";
+            testCategories = "unit, coverage, resilience";
+            testTargets = "unit_core, coverage_python, resilience_faults";
         }
     }
 }

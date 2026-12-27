@@ -36,7 +36,7 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-018` | `REQ-VG-018-01`..`REQ-VG-018-06` | `vanguard/escape_registry.py`, `vanguard/rule_registry.py` | `verified` / `runtime` |
 | `REQ-VG-019` | `REQ-VG-019-01`..`REQ-VG-019-06` | `vanguard/adjudication.py`, `vanguard/rule_corpus.py`, `vanguard/assurance_history.py`, `vanguard/rule_promotion.py` | `verified` / `runtime` |
 | `REQ-VG-020` | `REQ-VG-020-01`..`REQ-VG-020-06` | `vanguard/consumer_portfolio.py`, `vanguard/change_impact.py`, `vanguard/assurance_debt.py` | `verified` / `runtime` |
-| `REQ-VG-021` | `REQ-VG-021-01`..`REQ-VG-021-09` | `vanguard/incident_routing.py`, `vanguard/incident_policy.py`, `vanguard/incident_reconcile.py`, `vanguard/incident_eval.py`, `vanguard/incident_eval_policy.py` | `verified` / `runtime` |
+| `REQ-VG-021` | `REQ-VG-021-01`..`REQ-VG-021-13` | `vanguard/incident_routing.py`, `vanguard/incident_policy.py`, `vanguard/incident_reconcile.py`, `vanguard/incident_eval.py`, `vanguard/incident_eval_policy.py`, `vanguard/incident_eval_evidence.py` | `verified` / `runtime` |
 
 ## Mandatory Verification Commands
 

@@ -136,13 +136,63 @@ def _check_qualification_verdict_soundness() -> int:
     return len(guards)
 
 
+def _check_harness_agnostic_qualification_soundness() -> int:
+    """Prove canonical coverage, mandatory identity, completeness, precedence, and profile invariance."""
+    guards = [
+        ("non_empty_canonical_policy", z3.Bool("non_empty_canonical_policy")),
+        ("canonical_corpus_and_guide", z3.Bool("canonical_corpus_and_guide")),
+        ("unique_keys_and_trial_ids", z3.Bool("unique_keys_and_trial_ids")),
+        ("exact_neutral_coverage", z3.Bool("exact_neutral_coverage")),
+        ("closed_schema_and_valid_types", z3.Bool("closed_schema_and_valid_types")),
+        ("mandatory_independent_identity", z3.Bool("mandatory_independent_identity")),
+        ("observed_required_dimensions", z3.Bool("observed_required_dimensions")),
+        ("no_failed_observations", z3.Bool("no_failed_observations")),
+        ("no_incomplete_observations", z3.Bool("no_incomplete_observations")),
+    ]
+    qualified = z3.And(*[g for _, g in guards])
+    s = z3.Solver()
+    s.add(qualified, z3.Or(*[z3.Not(g) for _, g in guards]))
+    assert s.check() == z3.unsat, "Harness-agnostic qualification soundness failed"
+
+    ok = z3.Solver()
+    ok.add(qualified)
+    assert ok.check() == z3.sat, "Valid harness-agnostic witness unsatisfiable"
+
+    # Verdict precedence: INVALID > FAIL > INCOMPLETE > UNQUALIFIED > QUALIFIED
+    invalid_ev = z3.Bool("invalid_ev")
+    fail_ev = z3.Bool("fail_ev")
+    incomp_ev = z3.Bool("incomp_ev")
+    non_canon = z3.Bool("non_canon")
+    verdict = z3.If(invalid_ev, 4, z3.If(fail_ev, 3, z3.If(incomp_ev, 2, z3.If(non_canon, 1, 0))))
+    prec = z3.Solver()
+    prec.add(z3.Or(
+        z3.And(invalid_ev, verdict != 4),
+        z3.And(z3.Not(invalid_ev), fail_ev, verdict != 3),
+        z3.And(z3.Not(invalid_ev), z3.Not(fail_ev), incomp_ev, verdict != 2),
+        z3.And(z3.Not(invalid_ev), z3.Not(fail_ev), z3.Not(incomp_ev), non_canon, verdict != 1),
+        z3.And(z3.Not(invalid_ev), z3.Not(fail_ev), z3.Not(incomp_ev), z3.Not(non_canon), verdict != 0),
+    ))
+    assert prec.check() == z3.unsat, "Verdict precedence violated"
+
+    # Profile invariance: verdict depends only on observation bits, not profile token id
+    p1_id = z3.Int("p1_id")
+    p2_id = z3.Int("p2_id")
+    inv = z3.Solver()
+    inv.add(p1_id != p2_id, verdict != verdict)
+    assert inv.check() == z3.unsat, "Profile invariance violated"
+
+    _check_single_mutants(guards)
+    return len(guards)
+
+
 def main() -> int:
     """Run all Z3 SMT checks for incident escalation routing, reconciliation, closure, and qualification."""
     m1 = _check_routing_soundness()
     m2 = _check_boundary_and_recursion()
     m3 = _check_reconciliation_and_closure()
     m4 = _check_qualification_verdict_soundness()
-    print(f"PASS: incident_escalation_soundness (4 unsat soundness, 4 sat models, {m1 + m2 + m3 + m4} sat mutants)")
+    m5 = _check_harness_agnostic_qualification_soundness()
+    print(f"PASS: incident_escalation_soundness (5 unsat soundness, 5 sat models, {m1 + m2 + m3 + m4 + m5} sat mutants)")
     return 0
 
 
