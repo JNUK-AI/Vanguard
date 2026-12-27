@@ -6,6 +6,8 @@
 
 Vanguard drives `toolchain.lock` pinning, `SysML` v2 validation, `@NormativeRef` and `@VerificationTrace` traceability, and ABI refinement checks. It also runs `Z3` `SMT`, `TLA+`/`TLC`, and `ESBMC` bounded model checking with vacuity probes. Quality gates cover WebKit formatting, Doxygen AST coverage, `ASD-STE100`, British English, metric SI units, `gcov` branch coverage, `ASan`/`UBSan`/`libFuzzer`, and full-spectrum test matrices.
 
+It also ships `16` agent workflow skills for automatic incident escalation, consumer policy checks, and escape-record governance. See [Automatic Incident Escalation and Agent Skills](#automatic-incident-escalation-and-agent-skills).
+
 ## Motivation and Philosophy
 
 **Vanguard** distils personal practices from safety-critical aerospace, defence, embedded, and broadcast quality-control engineering. Artificial Intelligence (AI) agent behaviour, coding style, and output quality vary across harnesses, models, and sessions. Unchecked output drifts from specifications, introduces unfamiliar patterns, and slows code review. Vanguard enforces strict, fail-closed rules so every file follows one consistent structure and style.
@@ -140,12 +142,14 @@ Invoke subcommands directly through `python3 tools/vanguard/vanguard.py`:
 - `release-bundle <source_root> <build_dir> [--evidence-json F] [--output F] [--check-readiness] [--container]`: Assemble canonical v2 release assurance bundles and block ineligible releases.
 - `evidence-check <source_root> <build_dir> [--bundle F] [--evidence-json F]`: Validate release bundles, matrix plans, typed counters, provenance digests, and run manifests fail closed.
 - `environment-check <source_root> [--json-out F]`: Verify configured `OCI` image digests, platform support, runtime availability, tool inventories, and `toolchain.lock`.
-- `escape-check <source_root> [--escapes-dir D]`: Validate project-local defect escape records, lifecycle transitions, cause codes, and offline evidence links.
+- `escape-check <source_root> [--escapes-dir D] [--investigation F]`: Validate project-local defect escape records, lifecycle transitions, cause codes, evidence links, and optional multi-finding investigation manifests.
 - `rule-audit <source_root> [--registry F]`: Audit verification rule ownership, namespace disjointness, bidirectional requirement links, and promoted rule controls.
 - `rule-test <source_root> [--manifest F] [--id RULE] [--profile P]`: Run isolated manifest-driven rule corpus fixtures with exact diagnostics and paired legitimate controls.
 - `assurance-history <source_root> [build_dir] [--history-dir D]`: Replay immutable assurance history observations and report eleven operational measures without composite scores.
 - `consumer-check <source_root> --manifest F`: Execute pinned versus candidate consumer overlays inside disposable snapshots without altering consumer worktrees or gitlinks.
 - `assurance-debt <source_root> [--metadata F]`: Inventory `TCB` files, waivers, open escapes, and supplemental exceptions while blocking expired mandatory items.
+- `incident-policy <source_root> [--check | --diff | --apply] [--vanguard-rel PATH] [--target FILE] [--json-out F]`: Inspect, diff, or atomically install the managed `AGENTS.md` incident escalation block and verify coordinator skill availability.
+- `incident-eval <source_root> [--corpus D] [--results F] [--stage-out D] [--guide prior|candidate] [--json-out F]`: Stage isolated `T01`–`T12` behavioural scenarios and score fresh-session activation trials fail closed.
 
 ## Resource Limits and Memory Safety
 
@@ -271,6 +275,42 @@ Vanguard tracks defect escapes under `verification/escapes/`, rule ownership und
 `assurance-debt` preserves `verification/TCB.md` and `[[testing.waivers]]` while blocking expired mandatory exceptions without auto-renewal.
 Discover all `16` workflow skills under `.agents/skills/*/SKILL.md`.
 
+## Automatic Incident Escalation and Agent Skills
+
+Vanguard routes Large Language Model (`LLM`) agents into structured incident triage on the first relevant turn without waiting for a second prompt.
+Root `AGENTS.md` and `templates/AGENTS.md.in` carry a managed v1 escalation block pointing directly to `.agents/skills/engineering-incident-response/SKILL.md`.
+Ordinary caught unit failures, planned features, style preferences, and hypothetical examples do not trigger escalation.
+
+The `engineering-incident-response` coordinator sequences specialist skills inline in the active turn without recursive re-entry.
+These cover `defect-escape-analysis`, `verification-integrity-review`, `assurance-debt-review`, `verification-rule-development`, `regression-corpus-maintenance`, `cross-project-validation`, and `release-assurance-review`.
+Read-only reviews leave the checkout untouched and emit provisional records inline.
+When a pinned submodule omits the coordinator skill, the agent applies inline triage and reports the missing path.
+
+**Consumer adoption (opt-in):**
+
+Existing repositories keep full control over local guides and submodule pins.
+Submodule updates alone never modify an existing `AGENTS.md` file.
+Check drift, preview a reviewable diff, or install atomically with the submodule path (see [docs/guides/incident-escalation-migration.md](docs/guides/incident-escalation-migration.md)):
+
+```bash
+python3 tools/vanguard/vanguard.py incident-policy . --check --vanguard-rel tools/vanguard
+python3 tools/vanguard/vanguard.py incident-policy . --diff --vanguard-rel tools/vanguard
+python3 tools/vanguard/vanguard.py incident-policy . --apply --vanguard-rel tools/vanguard
+```
+
+**Escape-record workflow:**
+
+For authorised investigations, persist confirmed escapes under `verification/escapes/<ESC-ID>.json` and keep provisional findings outside that directory.
+Reconcile multi-finding manifests and check debt expiry before closing an investigation:
+
+```bash
+python3 tools/vanguard/vanguard.py escape-check . --investigation path/to/investigation.json
+python3 tools/vanguard/vanguard.py assurance-debt .
+```
+
+The validator rejects omitted finding dispositions, duplicate entries, broken links, closed `ESC-UNKNOWN` records, and empty registries on non-empty investigations.
+`incident-eval` stages isolated `T01`–`T12` fresh-session scenarios without rubric leakage and separates observed skill reads from inferred activation.
+
 ## Self-Hosting Verification
 
 Vanguard verifies its own models, traceability bijection, Python AST symbols, `Z3` `SMT` proofs, `TLA+` pipeline, test matrix, and docs:
@@ -291,13 +331,16 @@ python3 vanguard.py rule-audit .
 python3 vanguard.py rule-test .
 python3 vanguard.py assurance-history . build
 python3 vanguard.py assurance-debt .
+python3 vanguard.py incident-policy . --check
+python3 vanguard.py incident-eval .
 ```
 
 ## Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): Pipeline stages, module map, traceability layers, test matrix, and proof summary.
 - [AGENTS.md](AGENTS.md): Contributor and agent workflow, requirement ownership map, and mandatory checks.
-- [verification/CORRESPONDENCE_AUDIT.md](verification/CORRESPONDENCE_AUDIT.md): Level 1 formal verification correspondence matrix for all `165` requirements.
+- [verification/CORRESPONDENCE_AUDIT.md](verification/CORRESPONDENCE_AUDIT.md): Level 1 formal verification correspondence matrix for all `175` requirements.
+- [docs/guides/incident-escalation-migration.md](docs/guides/incident-escalation-migration.md): Opt-in migration guide for automatic incident escalation in consuming repositories.
 - [docs/guides/evidence-migration.md](docs/guides/evidence-migration.md): Migration guide from legacy v1 reports to typed v2 release bundles.
 - [docs/guides/offline-environment-operator.md](docs/guides/offline-environment-operator.md): Offline `OCI` environment build, inventory, and qualification operator guide.
 - [rules/VERIFICATION_RULES.md](rules/VERIFICATION_RULES.md): Baseline verification rules for consuming projects.
