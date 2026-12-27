@@ -4,7 +4,7 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 
 ## Executive Summary
 
-- Total traced requirements: **175**.
+- Total traced requirements: **176**.
 - `verified` requirements backed only by `VanguardGatePipeline.tla` (no `SMT` or `BMC` proof): `REQ-VG-002`, `REQ-VG-002-01`, `REQ-VG-002-02`, `REQ-VG-002-03`, `REQ-VG-006-01`, `REQ-VG-006-02`, `REQ-VG-006-05`.
 - `vanguard.toml` runs aggregate `SMT` scripts rather than `per_requirement = true` (`verification/check_obligation.py`).
 - Every `SMT` script verifies symbolic invariants; it does not prove Python runtime equivalence.
@@ -180,7 +180,7 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 | `REQ-VG-020-04` | `vanguard/change_impact.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_change_impact.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-020-05` | `vanguard/assurance_debt.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_assurance_debt.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
 | `REQ-VG-020-06` | `vanguard/assurance_debt.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_assurance_debt.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
-| `REQ-VG-021` | `vanguard/incident_routing.py, vanguard/incident_policy.py, vanguard/incident_reconcile.py, vanguard/incident_eval.py` | `SMT`, runtime test | `verification/smt/incident_escalation_soundness.py` | Symbolic predicates verified; live agent compliance requires behavioural trials. | `tests/test_incident_routing.py` | `Python` 3.11+, `Z3`, `OS`, `Git` | `verified` |
+| `REQ-VG-021` | `vanguard/incident_routing.py, vanguard/incident_policy.py, vanguard/incident_reconcile.py, vanguard/incident_eval.py, vanguard/incident_eval_policy.py` | `SMT`, runtime test | `verification/smt/incident_escalation_soundness.py` | Symbolic predicates verified; live agent compliance requires behavioural trials. | `tests/test_incident_routing.py` | `Python` 3.11+, `Z3`, `OS`, `Git` | `verified` |
 | `REQ-VG-021-01` | `vanguard/incident_routing.py` | `SMT`, runtime test | `verification/smt/incident_escalation_soundness.py` | Symbolic routing table verified; live agent compliance requires behavioural trials. | `tests/test_incident_routing.py` | `Python` 3.11+, `Z3`, `OS`, `Git` | `verified` |
 | `REQ-VG-021-02` | `vanguard/incident_routing.py` | `SMT`, runtime test | `verification/smt/incident_escalation_soundness.py` | Symbolic anti-recursion and boundary guards verified; not an agent proof. | `tests/test_incident_routing.py` | `Python` 3.11+, `Z3`, `OS`, `Git` | `verified` |
 | `REQ-VG-021-03` | `vanguard/incident_policy.py` | runtime test | none | Runtime drift detection verified directly through automated tests. | `tests/test_incident_policy.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
@@ -188,4 +188,5 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 | `REQ-VG-021-05` | `vanguard/incident_reconcile.py` | `SMT`, runtime test | `verification/smt/incident_escalation_soundness.py` | Reconciliation completeness modelled symbolically and tested offline. | `tests/test_incident_reconcile.py` | `Python` 3.11+, `Z3`, `OS`, `Git` | `verified` |
 | `REQ-VG-021-06` | `vanguard/incident_reconcile.py` | `SMT`, runtime test | `verification/smt/incident_escalation_soundness.py` | Closure evidence guards modelled symbolically and tested offline. | `tests/test_incident_reconcile.py` | `Python` 3.11+, `Z3`, `OS`, `Git` | `verified` |
 | `REQ-VG-021-07` | `vanguard/incident_eval.py` | runtime test | none | Scenario corpus isolation and staging verified through automated tests. | `tests/test_incident_eval.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
-| `REQ-VG-021-08` | `vanguard/incident_eval.py` | runtime test | none | Scoring separation and safety failures verified; live trials recorded separately. | `tests/test_incident_eval.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
+| `REQ-VG-021-08` | `vanguard/incident_eval.py` | `SMT`, runtime test | `verification/smt/incident_escalation_soundness.py` | Verdict soundness modelled symbolically; live qualification requires real trial runs. | `tests/test_incident_eval.py` | `Python` 3.11+, `Z3`, `OS`, `Git` | `verified` |
+| `REQ-VG-021-09` | `vanguard/incident_eval_policy.py` | `SMT`, runtime test | `verification/smt/incident_escalation_soundness.py` | Policy matrix, strict typing, and provenance digests verified symbolically and offline. | `tests/test_incident_eval.py` | `Python` 3.11+, `Z3`, `OS`, `Git` | `verified` |

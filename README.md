@@ -149,7 +149,7 @@ Invoke subcommands directly through `python3 tools/vanguard/vanguard.py`:
 - `consumer-check <source_root> --manifest F`: Execute pinned versus candidate consumer overlays inside disposable snapshots without altering consumer worktrees or gitlinks.
 - `assurance-debt <source_root> [--metadata F]`: Inventory `TCB` files, waivers, open escapes, and supplemental exceptions while blocking expired mandatory items.
 - `incident-policy <source_root> [--check | --diff | --apply] [--vanguard-rel PATH] [--target FILE] [--json-out F]`: Inspect, diff, or atomically install the managed `AGENTS.md` incident escalation block and verify coordinator skill availability.
-- `incident-eval <source_root> [--corpus D] [--results F] [--stage-out D] [--guide prior|candidate] [--json-out F]`: Stage isolated `T01`–`T12` behavioural scenarios and score fresh-session activation trials fail closed.
+- `incident-eval <source_root> [--corpus D] [--policy F] [--results F] [--stage-out D] [--guide prior|candidate] [--expected-identity F] [--verify-identity] [--json-out F]`: Validate corpus or stage workspaces (`UNQUALIFIED`), or score results strictly against the approved `36`-key policy (`QUALIFIED` exits `0`).
 
 ## Resource Limits and Memory Safety
 
@@ -309,7 +309,24 @@ python3 tools/vanguard/vanguard.py assurance-debt .
 ```
 
 The validator rejects omitted finding dispositions, duplicate entries, broken links, closed `ESC-UNKNOWN` records, and empty registries on non-empty investigations.
-`incident-eval` stages isolated `T01`–`T12` fresh-session scenarios without rubric leakage and separates observed skill reads from inferred activation.
+
+**Behavioural qualification modes (`incident-eval`):**
+
+Corpus-only and `--stage-out` runs print `[UNQUALIFIED]` because staging tests zero live agent behaviour.
+In `--results` mode, `incident-eval` exits `0` only when all `36` policy keys pass with strict types, affirmative evidence, observed skill reads, and matching provenance (`--verify-identity`).
+Empty, incomplete, duplicate, string-boolean, wrong-guide, and stale-identity inputs exit `1` with `INCOMPLETE`, `FAIL`, or `INVALID`.
+Legacy observations lacking `repetition`, `guide_variant`, affirmative evidence flags, or `identity` stay unqualified until re-run under schema version `2`.
+
+```bash
+# Corpus check (UNQUALIFIED diagnostic)
+python3 vanguard.py incident-eval .
+
+# Incomplete or missing-coverage check (exits 1, INCOMPLETE)
+python3 vanguard.py incident-eval . --results build/verification/incident-regression/empty.json
+
+# Strict qualification check against current repository digests (exits 0 only when QUALIFIED)
+python3 vanguard.py incident-eval . --results results.json --verify-identity --json-out verdict.json
+```
 
 ## Self-Hosting Verification
 
@@ -339,7 +356,7 @@ python3 vanguard.py incident-eval .
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): Pipeline stages, module map, traceability layers, test matrix, and proof summary.
 - [AGENTS.md](AGENTS.md): Contributor and agent workflow, requirement ownership map, and mandatory checks.
-- [verification/CORRESPONDENCE_AUDIT.md](verification/CORRESPONDENCE_AUDIT.md): Level 1 formal verification correspondence matrix for all `175` requirements.
+- [verification/CORRESPONDENCE_AUDIT.md](verification/CORRESPONDENCE_AUDIT.md): Level 1 formal verification correspondence matrix for all `176` requirements.
 - [docs/guides/incident-escalation-migration.md](docs/guides/incident-escalation-migration.md): Opt-in migration guide for automatic incident escalation in consuming repositories.
 - [docs/guides/evidence-migration.md](docs/guides/evidence-migration.md): Migration guide from legacy v1 reports to typed v2 release bundles.
 - [docs/guides/offline-environment-operator.md](docs/guides/offline-environment-operator.md): Offline `OCI` environment build, inventory, and qualification operator guide.

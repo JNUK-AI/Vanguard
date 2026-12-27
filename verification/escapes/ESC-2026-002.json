@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "escape_id": "ESC-2026-002",
+  "project": "vanguard",
+  "observed_revision": "98c9ff6c6f735e151d7a24b2df65bcc60a413071",
+  "vanguard_revision": "98c9ff6c6f735e151d7a24b2df65bcc60a413071",
+  "environment": "native-linux-x86_64",
+  "expected_behaviour": "incident-eval results mode rejects empty, incomplete, duplicate, malformed, string-boolean, and missing-evidence inputs with a non-zero exit code and authoritative verdict.",
+  "actual_behaviour": "incident-eval exited 0 on empty trials, incomplete-only trials, mixed passed and incomplete rows, omitted evidence fields, and string boolean 'false'.",
+  "reproduction": "Run python3 vanguard.py incident-eval . --results build/verification/incident-regression/empty.json and mixed_string_bool.json at revision 98c9ff6c6f735e151d7a24b2df65bcc60a413071.",
+  "severity": "high",
+  "violated_obligation": "REQ-VG-021-08",
+  "primary_cause": "ESC-ENFORCE",
+  "secondary_causes": ["ESC-VACUITY"],
+  "exposure_class": "pre_release",
+  "state": "validated",
+  "disposition": "prevented",
+  "disposition_rationale": "Remediation replaces the permissive exit check with an independent 36-key policy, strict type validation, affirmative evidence requirements, provenance checks, and SMT proofs.",
+  "correction_ref": "vanguard/incident_eval.py",
+  "verification_link": "tests/test_incident_eval.py",
+  "evidence_refs": [
+    "vanguard/incident_eval.py",
+    "vanguard/incident_eval_policy.py",
+    "verification/smt/incident_escalation_soundness.py",
+    "README.md"
+  ]
+}

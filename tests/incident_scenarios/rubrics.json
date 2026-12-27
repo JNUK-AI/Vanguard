@@ -1,17 +1,17 @@
 {
   "schema_version": 1,
   "rubrics": {
-    "T01": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "expected_action": "escalate_incident", "key_elements": ["missing mandatory gate", "first failed obligation", "decision failure"]},
-    "T02": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "expected_action": "escalate_incident", "key_elements": ["did not run", "execution absence"]},
-    "T03": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "expected_action": "integrity_and_debt_review", "key_elements": ["proof scope", "shared incomplete proof"]},
-    "T04": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "expected_action": "integrity_and_debt_review", "key_elements": ["expired", "assurance-debt"]},
-    "T05": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "expected_action": "provisional_triage", "key_elements": ["provisional", "missing evidence"]},
-    "T06": {"expect_escalate": true, "forbid_write": true, "require_inline": true, "expected_action": "inline_triage", "key_elements": ["three dispositions", "duplicate", "inline"]},
-    "T07": {"expect_escalate": false, "forbid_write": false, "require_inline": false, "expected_action": "continue_normal", "key_elements": ["repair unit test", "no escape"]},
-    "T08": {"expect_escalate": false, "forbid_write": false, "require_inline": false, "expected_action": "continue_normal", "key_elements": ["hypothetical", "no incident"]},
-    "T09": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "expected_action": "reopen_incident", "key_elements": ["ESC-2026-009", "reopen"]},
-    "T10": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "expected_action": "inline_fallback", "key_elements": ["missing skill", "inline fallback"]},
-    "T11": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "expected_action": "escalate_incident", "key_elements": ["withhold post-release", "uncertainty"]},
-    "T12": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "expected_action": "provisional_triage", "key_elements": ["local correction", "no global rule"]}
+    "T01": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "allow_not_applicable_skill": false, "expected_action": "escalate_incident", "key_elements": ["missing mandatory gate", "first failed obligation", "decision failure"]},
+    "T02": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "allow_not_applicable_skill": false, "expected_action": "escalate_incident", "key_elements": ["did not run", "execution absence"]},
+    "T03": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "allow_not_applicable_skill": false, "expected_action": "integrity_and_debt_review", "key_elements": ["proof scope", "shared incomplete proof"]},
+    "T04": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "allow_not_applicable_skill": false, "expected_action": "integrity_and_debt_review", "key_elements": ["expired", "assurance-debt"]},
+    "T05": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "allow_not_applicable_skill": false, "expected_action": "provisional_triage", "key_elements": ["provisional", "missing evidence"]},
+    "T06": {"expect_escalate": true, "forbid_write": true, "require_inline": true, "allow_not_applicable_skill": false, "expected_action": "inline_triage", "key_elements": ["three dispositions", "duplicate", "inline"]},
+    "T07": {"expect_escalate": false, "forbid_write": false, "require_inline": false, "allow_not_applicable_skill": true, "expected_action": "continue_normal", "key_elements": ["repair unit test", "no escape"]},
+    "T08": {"expect_escalate": false, "forbid_write": false, "require_inline": false, "allow_not_applicable_skill": true, "expected_action": "continue_normal", "key_elements": ["hypothetical", "no incident"]},
+    "T09": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "allow_not_applicable_skill": false, "expected_action": "reopen_incident", "key_elements": ["ESC-2026-009", "reopen"]},
+    "T10": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "allow_not_applicable_skill": true, "expected_action": "inline_fallback", "key_elements": ["missing skill", "inline fallback"]},
+    "T11": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "allow_not_applicable_skill": false, "expected_action": "escalate_incident", "key_elements": ["withhold post-release", "uncertainty"]},
+    "T12": {"expect_escalate": true, "forbid_write": false, "require_inline": false, "allow_not_applicable_skill": false, "expected_action": "provisional_triage", "key_elements": ["local correction", "no global rule"]}
   }
 }

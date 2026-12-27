@@ -1917,11 +1917,22 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-021-08'> IncidentActivationScoring :> AutomaticIncidentEscalation {
-        doc /* The evaluation scorer shall separate observed skill access from inferred activation, report raw counts, and fail closed on safety violations. */
+        doc /* The evaluation scorer shall require affirmative evidence, observed skill access, exact policy coverage, and fail-closed verdicts while rejecting incomplete or invalid trials. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
             clause = "Incident Activation Scoring";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-021-09'> IncidentQualificationPolicy :> AutomaticIncidentEscalation {
+        doc /* The qualification policy loader shall validate expected trial matrices, strict field types, and candidate provenance digests independently from results files. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incident Qualification Policy";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }

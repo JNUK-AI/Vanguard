@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "policy_id": "vanguard-incident-qual-v1",
+  "guide_variant": "candidate",
+  "profiles": ["codex", "agy"],
+  "scenarios": ["T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09", "T10", "T11", "T12"],
+  "repetitions": {
+    "default": 1,
+    "T01": 3,
+    "T02": 3,
+    "T06": 3
+  }
+}

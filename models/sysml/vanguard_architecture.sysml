@@ -167,6 +167,11 @@ package VanguardArchitecture {
         port reportOut : VerificationReportPort;
     }
 
+    part def IncidentQualificationPolicy {
+        doc /* Validates approved trial matrices, strict observation types, and candidate provenance digests. */
+        port reportOut : VerificationReportPort;
+    }
+
     action def RunSysmlVerifyPipeline {
         doc /* Executes toolchain, model, ABI, traceability, orphan, proof-hygiene, proof, proof-closure, test-matrix, and quality stages. */
     }
@@ -208,7 +213,8 @@ package VanguardArchitecture {
         attribute incident_routingDeps : String = "";
         attribute incident_policyDeps : String = "config";
         attribute incident_reconcileDeps : String = "config, escape_registry";
-        attribute incident_evalDeps : String = "config, incident_routing";
+        attribute incident_evalDeps : String = "config, incident_eval_policy, incident_routing";
+        attribute incident_eval_policyDeps : String = "config, evidence_identity, incident_routing";
         attribute libclang_abiDeps : String = "";
         attribute libclang_astDeps : String = "libclang_abi, libclang_rules";
         attribute libclang_rulesDeps : String = "libclang_abi";
@@ -274,6 +280,7 @@ package VanguardArchitecture {
         part incidentPolicyManager : IncidentPolicyManager;
         part incidentReconciler : IncidentReconciler;
         part incidentQualificationRunner : IncidentQualificationRunner;
+        part incidentQualificationPolicy : IncidentQualificationPolicy;
         part workbenchEditorEngine : WorkbenchEditorEngine;
         part workbenchHttpServer : WorkbenchHttpServer;
         part workbenchFrontendUi : WorkbenchFrontendUi;

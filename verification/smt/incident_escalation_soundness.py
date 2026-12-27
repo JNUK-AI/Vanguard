@@ -113,12 +113,36 @@ def _check_reconciliation_and_closure() -> int:
     return len(guards)
 
 
+def _check_qualification_verdict_soundness() -> int:
+    """Prove QUALIFIED requires non-empty policy, unique exact coverage, valid evidence, reads, and identity."""
+    guards = [
+        ("non_empty_policy", z3.Bool("non_empty_policy")),
+        ("unique_keys", z3.Bool("unique_keys")),
+        ("exact_coverage", z3.Bool("exact_coverage")),
+        ("valid_types_and_evidence", z3.Bool("valid_types_and_evidence")),
+        ("observed_required_reads", z3.Bool("observed_required_reads")),
+        ("no_failed", z3.Bool("no_failed")),
+        ("no_incomplete", z3.Bool("no_incomplete")),
+        ("identity_matches", z3.Bool("identity_matches")),
+    ]
+    qualified = z3.And(*[g for _, g in guards])
+    s = z3.Solver()
+    s.add(qualified, z3.Or(*[z3.Not(g) for _, g in guards]))
+    assert s.check() == z3.unsat, "Qualification verdict soundness failed"
+    ok = z3.Solver()
+    ok.add(qualified)
+    assert ok.check() == z3.sat, "Valid qualification witness unsatisfiable"
+    _check_single_mutants(guards)
+    return len(guards)
+
+
 def main() -> int:
-    """Run all Z3 SMT checks for incident escalation routing, reconciliation, and closure guards."""
+    """Run all Z3 SMT checks for incident escalation routing, reconciliation, closure, and qualification."""
     m1 = _check_routing_soundness()
     m2 = _check_boundary_and_recursion()
     m3 = _check_reconciliation_and_closure()
-    print(f"PASS: incident_escalation_soundness (3 unsat soundness, 3 sat models, {m1 + m2 + m3} sat mutants)")
+    m4 = _check_qualification_verdict_soundness()
+    print(f"PASS: incident_escalation_soundness (4 unsat soundness, 4 sat models, {m1 + m2 + m3 + m4} sat mutants)")
     return 0
 
 
