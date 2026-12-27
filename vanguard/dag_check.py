@@ -83,6 +83,34 @@ def _check_file_dependencies(
     return violations
 
 
+def _check_dag_completeness(
+    root: pathlib.Path,
+    dag_cfg: dict[str, Any],
+    allowed: dict[str, set[str]],
+    observed: dict[str, set[str]],
+) -> list[str]:
+    """Flag unused declared DAG edges and unconnected SysML port definitions when opted in.
+
+    @satisfies REQ-VG-007
+    """
+    findings: list[str] = []
+    if bool(dag_cfg.get("forbid_unused_dag_edges", False)):
+        for src in sorted(allowed):
+            for dep in sorted(allowed[src]):
+                if dep not in observed.get(src, set()):
+                    findings.append(f"UNUSED_DAG_EDGE: declared edge '{src}' -> '{dep}' has zero matching includes")
+    if bool(dag_cfg.get("forbid_unconnected_ports", False)):
+        sysml_rel = str(dag_cfg["sysml_file"])
+        text = (root / sysml_rel).read_text(encoding="utf-8")
+        has_ports = bool(re.search(r"\bport\s+def\s+", text))
+        has_links = bool(re.search(r"\b(?:connect|flow|interface)\s+", text))
+        if has_ports and not has_links:
+            findings.append(
+                f"UNCONNECTED_PORTS: {sysml_rel} declares port defs with zero connect/flow/interface bindings"
+            )
+    return findings
+
+
 def _check_module_dag(root: pathlib.Path, dag_cfg: dict[str, Any]) -> list[str]:
     """Scan configured source roots for module include DAG violations.
 
@@ -94,6 +122,7 @@ def _check_module_dag(root: pathlib.Path, dag_cfg: dict[str, Any]) -> list[str]:
     mod_re = re.compile(str(dag_cfg.get("module_path_regex", r"(?:^|/)(?:include|src)/([a-z0-9_]+)/")))
     exts = set(dag_cfg.get("extensions", [".hpp", ".cpp"]))
     violations = _find_dag_cycles(allowed)
+    observed: dict[str, set[str]] = {}
     for scan_root in dag_cfg.get("scan_roots", ["include", "src"]):
         base = root / scan_root
         if not base.exists():
@@ -109,7 +138,12 @@ def _check_module_dag(root: pathlib.Path, dag_cfg: dict[str, Any]) -> list[str]:
             if src_mod not in allowed:
                 violations.append(f"Unknown module '{src_mod}' in {rel_str}")
                 continue
+            for line in path.read_text(encoding="utf-8").splitlines():
+                im = inc_re.match(line)
+                if im and im.group(1) != src_mod and im.group(1) in allowed[src_mod]:
+                    observed.setdefault(src_mod, set()).add(im.group(1))
             violations.extend(_check_file_dependencies(path, rel_str, src_mod, allowed, inc_re))
+    violations.extend(_check_dag_completeness(root, dag_cfg, allowed, observed))
     return violations
 
 

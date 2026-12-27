@@ -172,6 +172,29 @@ def _verify_enum_specs(
     return enum_counts
 
 
+def _check_unbound_abi_parts(
+    source_root: pathlib.Path,
+    enum_specs: list[dict[str, Any]],
+    const_specs: list[dict[str, Any]],
+    errors: list[str],
+) -> None:
+    """Flag SysML ABI part definitions with integer attributes lacking [[abi]] bindings.
+
+    @satisfies REQ-VG-004
+    """
+    sysml_files = sorted({str(s["sysml_file"]) for s in (*enum_specs, *const_specs)})
+    bound_parts = {str(s["sysml_part"]) for s in (*enum_specs, *const_specs)}
+    for rel in sysml_files:
+        text = (source_root / rel).read_text(encoding="utf-8")
+        for match in PART_DEF_RE.finditer(text):
+            part_name = match.group(1)
+            body = extract_block(text, match.end() - 1)
+            if SYSML_INT_ATTR_RE.search(body) and part_name not in bound_parts:
+                errors.append(
+                    f"ABI_PART_UNBOUND: {rel}: part def '{part_name}' defines integer constants with no [[abi]] binding"
+                )
+
+
 def verify_abi_refinement(config: VanguardConfig) -> dict[str, int]:
     """Verify all declarative enum and constant ABI refinements in [abi].
 
@@ -199,6 +222,9 @@ def verify_abi_refinement(config: VanguardConfig) -> dict[str, int]:
             code_map,
             errors,
         )
+
+    if bool(abi_cfg.get("forbid_unbound_abi_parts", False)):
+        _check_unbound_abi_parts(source_root, enum_specs, const_specs, errors)
 
     if errors:
         for err in errors:

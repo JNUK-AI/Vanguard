@@ -182,6 +182,7 @@ GATE_SCHEMA: dict[str, str] = {
     "forbid_unconditional_fuzz_error_accept": "bool",
     "min_stateful_fuzz_runs": "int",
     "min_fuzz_cov_edges": "int",
+    "required_stateful_fuzz_modules": "list_str",
     "fault_injection": "bool",
     "stack_sources": "list_str",
     "max_function_stack_bytes": "int",
@@ -227,6 +228,7 @@ SANITISER_SECTION_SCHEMA: dict[str, str] = {
     "forbid_unconditional_fuzz_error_accept": "bool",
     "min_stateful_fuzz_runs": "int",
     "min_fuzz_cov_edges": "int",
+    "required_stateful_fuzz_modules": "list_str",
     "timeout_s": "float",
     "timeout_sec": "float",  # si-compat
     "fuzz_targets": "table_list:fuzz_targets",
@@ -285,6 +287,7 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
     "abi": {
         "enums": "table_list:abi_enums",
         "constants": "table_list:abi_constants",
+        "forbid_unbound_abi_parts": "bool",
     },
     "proofs": {
         "smt_dirs": "list_str",
@@ -332,6 +335,11 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "require_liveness_for_named_tla": "bool",
         "require_smt_solver_checks": "bool",
         "unwinding_waivers": "list_str",
+        "forbid_shared_leaf_smt_proof": "bool",
+        "shared_smt_waivers": "list_str",
+        "require_formal_enum_coverage": "bool",
+        "formal_enum_coverage_waivers": "list_str",
+        "require_owned_proof_waivers": "bool",
     },
     "format": {
         "style": "str",
@@ -404,6 +412,8 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "include_regex": "str",
         "module_path_regex": "str",
         "extensions": "list_str",
+        "forbid_unused_dag_edges": "bool",
+        "forbid_unconnected_ports": "bool",
         "library_isolation": "table_or_list:library_isolation",
     },
     "hooks": {
@@ -478,6 +488,7 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "max_clean_allow_per_rule": "dict_int",
         "forbid_cross_module_field_mutation": "bool",
         "encapsulated_types": "list_str",
+        "forbid_unscanned_src_entrypoints": "bool",
         "fail_on_empty_inventory": "bool",
         "external_timeout_s": "float",
         "use_clang_ast": "bool",

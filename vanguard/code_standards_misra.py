@@ -28,6 +28,7 @@ from .misra_extra import (
     check_lossy_status_collapse,
     check_misra_extra_lexical,
     check_overflow_prone_ceil_div,
+    discover_encapsulated_member_names,
     evaluate_misra_extra_ast,
 )
 
@@ -265,7 +266,7 @@ def _collect_opt_misra_hits(
         ("forbid_overflow_prone_ceil_div", check_overflow_prone_ceil_div, ()),
         ("forbid_lossy_status_collapse", check_lossy_status_collapse, (tuple(cfg.get("status_collapse_enums", ())),)),
         ("forbid_inclusive_span_overflow", check_inclusive_span_overflow, ()),
-        ("forbid_cross_module_field_mutation", check_cross_module_field_mutation, (tuple(cfg.get("encapsulated_types", ())),)),
+        ("forbid_cross_module_field_mutation", check_cross_module_field_mutation, (tuple(cfg.get("encapsulated_types", ())), tuple(cfg.get("encapsulated_member_names", ())))),
     )
     out: list[StandardsFinding] = []
     for opt_key, checker, extra_args in opt_specs:

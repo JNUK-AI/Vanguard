@@ -539,6 +539,59 @@ class HookPolicyTests(unittest.TestCase):
             _check_markdown_file(matrix_md, _build_style_options(load_config(root)), viols)
             self.assertEqual(viols, [])
 
+    def test_unbound_abi_parts_unused_dag_edges_and_unconnected_ports(self) -> None:
+        """Flag unbound ABI integer parts, unused DAG edges, and unconnected SysML ports."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "include" / "a").mkdir(parents=True)
+            (root / "include" / "b").mkdir(parents=True)
+            (root / "include" / "a" / "a.hpp").write_text("#pragma once\n", encoding="utf-8")
+            (root / "include" / "b" / "b.hpp").write_text("#pragma once\n", encoding="utf-8")
+            (root / "arch.sysml").write_text(
+                "part def ModuleDagSpec {\n"
+                '  attribute aDeps : String = "";\n'
+                '  attribute bDeps : String = "a";\n'
+                "}\n"
+                "port def LinkPort { doc /* sample */ }\n",
+                encoding="utf-8",
+            )
+            (root / "vanguard.toml").write_text(
+                '[dag]\nsysml_file = "arch.sysml"\nscan_roots = ["include"]\n'
+                'include_regex = "^\\\\s*#\\\\s*include\\\\s+\\"([^/]+)/[^\\"]+\\""\n'
+                'module_path_regex = "(?:^|/)include/([a-z0-9_]+)/"\n'
+                'extensions = [".hpp"]\nforbid_unused_dag_edges = true\nforbid_unconnected_ports = true\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(run_dag_check(load_config(root)), 1)
+            (root / "include" / "b" / "b.hpp").write_text('#include "a/a.hpp"\n', encoding="utf-8")
+            self.assertEqual(run_dag_check(load_config(root)), 1)
+            (root / "arch.sysml").write_text(
+                "part def ModuleDagSpec {\n"
+                '  attribute aDeps : String = "";\n'
+                '  attribute bDeps : String = "a";\n'
+                "}\n"
+                "port def LinkPort { doc /* sample */ }\n"
+                "connect a.p to b.p;\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(run_dag_check(load_config(root)), 0)
+
+            (root / "proto.sysml").write_text(
+                "part def BoundConst { attribute kOne : Integer = 1; }\n"
+                "part def ExtraOps { attribute Open : Integer = 2; }\n"
+                "part def Bundle { part c : BoundConst; }\n",
+                encoding="utf-8",
+            )
+            (root / "defs.hpp").write_text("inline constexpr uint32_t kOne = 1U;\n", encoding="utf-8")
+            (root / "vanguard.toml").write_text(
+                "[abi]\nforbid_unbound_abi_parts = true\n"
+                '[[abi.constants]]\nsysml_file = "proto.sysml"\nsysml_part = "BoundConst"\n'
+                'cpp_file = "defs.hpp"\nconstexpr = ["kOne"]\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(RuntimeError, "ABI model-to-code refinement failed"):
+                verify_abi_refinement(load_config(root))
+
 
 if __name__ == "__main__":
     unittest.main()

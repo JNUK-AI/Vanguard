@@ -34,6 +34,67 @@ def load_supplemental_debt_metadata(
     return [e for e in entries if isinstance(e, dict)], []
 
 
+def _collect_config_waiver_debt(config: VanguardConfig) -> list[dict[str, Any]]:
+    """Collect proof, suppression-cap, and sanitiser-ignorelist waiver entries from manifest config.
+
+    @satisfies REQ-VG-020-05
+    """
+    mandatory = bool(config.proofs.get("require_owned_proof_waivers", False))
+    items: list[dict[str, Any]] = []
+    proof_specs = (
+        ("bmc_mutator_symbol_waivers", "BMC_SYM_WAIVER"),
+        ("bmc_mutator_waivers", "BMC_WAIVER"),
+        ("unwinding_waivers", "UNWIND_WAIVER"),
+    )
+    for key, prefix in proof_specs:
+        for entry in config.proofs.get(key, []):
+            items.append({
+                "id": f"{prefix}:{entry}",
+                "kind": "proof_waiver",
+                "mandatory": mandatory,
+                "owner": "",
+                "review_date": "",
+                "source": "vanguard.toml",
+            })
+    for rule, cap in sorted(config.code_standards.get("max_clean_allow_per_rule", {}).items()):
+        items.append({
+            "id": f"CLEAN_ALLOW_CAP:{rule}={cap}",
+            "kind": "suppression_cap",
+            "mandatory": mandatory,
+            "owner": "",
+            "review_date": "",
+            "source": "vanguard.toml",
+        })
+    for entry in config.sanitisers.get("unsigned_overflow_ignorelist", []):
+        if "/include/c++/" in str(entry):
+            continue
+        items.append({
+            "id": f"OVERFLOW_IGNORE:{entry}",
+            "kind": "sanitiser_ignorelist",
+            "mandatory": mandatory,
+            "owner": "",
+            "review_date": "",
+            "source": "vanguard.toml",
+        })
+    return items
+
+
+def _merge_supplemental_debt(items: list[dict[str, Any]], extra: list[dict[str, Any]]) -> None:
+    """Merge supplemental owner and review-date metadata into matching debt items.
+
+    @satisfies REQ-VG-020-05
+    """
+    by_id = {str(it.get("id", "")): it for it in items if it.get("id")}
+    for entry in extra:
+        eid = str(entry.get("id", ""))
+        if eid and eid in by_id:
+            for field in ("owner", "review_date", "disposition", "mandatory"):
+                if field in entry:
+                    by_id[eid][field] = entry[field]
+        else:
+            items.append(entry)
+
+
 def collect_debt_inventory(
     config: VanguardConfig,
     meta_path: pathlib.Path | None = None,
@@ -60,6 +121,7 @@ def collect_debt_inventory(
                 "disposition": str(waiver.get("disposition", "waived")),
                 "source": "vanguard.toml",
             })
+    items.extend(_collect_config_waiver_debt(config))
     _ok, _esc_errs, escapes = audit_escape_registry(config)
     for esc in escapes:
         if str(esc.get("state", "")) != "closed":
@@ -73,7 +135,7 @@ def collect_debt_inventory(
     target_meta = meta_path or (config.source_root / "verification" / "assurance_debt.json")
     extra, meta_errs = load_supplemental_debt_metadata(target_meta)
     errors.extend(meta_errs)
-    items.extend(extra)
+    _merge_supplemental_debt(items, extra)
     return items, errors
 
 

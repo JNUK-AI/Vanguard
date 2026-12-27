@@ -134,6 +134,34 @@ def _parse_fuzz_runs(run_args: list[str]) -> int:
     return 0
 
 
+def _check_required_stateful_modules(
+    root: pathlib.Path,
+    san_cfg: dict[str, Any],
+    stateful: list[dict[str, Any]],
+) -> bool:
+    """Verify every configured stateful module has at least one stateful differential fuzz target.
+
+    @satisfies REQ-VG-009-06
+    """
+    required = [str(m).strip() for m in san_cfg.get("required_stateful_fuzz_modules", ()) if str(m).strip()]
+    if not required:
+        return True
+    combined = "\n".join(
+        (root / str(ft.get("source", ""))).read_text(encoding="utf-8", errors="ignore")
+        for ft in stateful
+        if (root / str(ft.get("source", ""))).is_file()
+    )
+    ok = True
+    for mod in required:
+        if not re.search(rf'#include\s+"(?:[^"]*/)?{re.escape(mod)}/', combined):
+            print(
+                f"[FAIL] STATEFUL_MUTATOR_DIFF_COVERAGE: module '{mod}' lacks a kind='stateful_differential' fuzz target",
+                file=sys.stderr,
+            )
+            ok = False
+    return ok
+
+
 def _check_stateful_differential_policy(
     root: pathlib.Path, san_cfg: dict[str, Any], fuzz_targets: list[dict[str, Any]]
 ) -> bool:
@@ -164,6 +192,8 @@ def _check_stateful_differential_policy(
             return False
         if not _check_stateful_observer_and_errors(name, text, ft, san_cfg):
             return False
+    if not _check_required_stateful_modules(root, san_cfg, stateful):
+        return False
     print(f"[PASS] Stateful differential fuzz policy verified ({len(stateful)} target(s), min_runs={min_runs})")
     return True
 

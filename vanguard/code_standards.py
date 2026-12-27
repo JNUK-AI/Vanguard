@@ -25,6 +25,7 @@ from .code_standards_misra import (
     analyse_cpp_misra_clang_ast,
     analyse_cpp_misra_lexical,
     analyse_cpp_namespaces_and_architecture,
+    discover_encapsulated_member_names,
     get_cpp23_exemption_catalogue,
     parse_cpp23_exemption,
     run_external_cpp_analysers,
@@ -395,6 +396,7 @@ def resolve_code_standards_config(config: VanguardConfig) -> dict[str, Any]:
         "enforce_namespace_matches_directory": bool(cfg.get("enforce_namespace_matches_directory", True)),
         "namespace_root_prefix": str(cfg.get("namespace_root_prefix", "")).strip(": "),
         "namespace_strip_prefix": str(cfg.get("namespace_strip_prefix", "")).strip("/"),
+        "forbid_unscanned_src_entrypoints": bool(cfg.get("forbid_unscanned_src_entrypoints", False)),
         "architecture_sysml": str(cfg.get("architecture_sysml", config.dag.get("sysml_file", ""))).strip(),
         "architecture_modules": [str(m).strip() for m in cfg.get("architecture_modules", ()) if str(m).strip()],
     }
@@ -456,6 +458,41 @@ def _check_clean_allow_caps(
     ]
 
 
+def _check_unscanned_src_entrypoints(
+    source_root: pathlib.Path,
+    scanned_cpp: list[pathlib.Path],
+    cfg: dict[str, Any],
+) -> list[StandardsFinding]:
+    """Flag C and C++ entrypoints under src/ excluded from code_standards cpp_roots.
+
+    @satisfies REQ-VG-013-03
+    """
+    if not bool(cfg.get("forbid_unscanned_src_entrypoints", False)):
+        return []
+    src_dir = source_root / "src"
+    if not src_dir.is_dir():
+        return []
+    scanned_set = {p.resolve() for p in scanned_cpp}
+    exclude_globs: tuple[str, ...] = cfg["exclude_globs"]
+    findings: list[StandardsFinding] = []
+    for path in sorted(src_dir.rglob("*")):
+        if not path.is_file() or path.suffix not in (".c", ".cc", ".cpp", ".cxx"):
+            continue
+        rel = path.relative_to(source_root).as_posix()
+        if any(fnmatch.fnmatch(rel, pat) for pat in exclude_globs) or path.resolve() in scanned_set:
+            continue
+        findings.append(
+            StandardsFinding(
+                rel,
+                1,
+                "UNSCANNED_SRC_ENTRYPOINTS",
+                "inventory",
+                f"Source entrypoint '{rel}' under src/ is excluded from code_standards cpp_roots.",
+            )
+        )
+    return findings
+
+
 def evaluate_code_standards(
     config: VanguardConfig,
     build_dir: pathlib.Path | None = None,
@@ -468,7 +505,10 @@ def evaluate_code_standards(
     cfg = resolve_code_standards_config(config)
     py_files = _collect_standards_files(config.source_root, cfg["python_roots"], (".py",), cfg["exclude_globs"])
     cpp_files = _collect_standards_files(config.source_root, cfg["cpp_roots"], (".h", ".hh", ".hpp", ".hxx", ".c", ".cc", ".cpp", ".cxx"), cfg["exclude_globs"])
+    if cfg.get("forbid_cross_module_field_mutation") and cfg.get("encapsulated_types"):
+        cfg["encapsulated_member_names"] = discover_encapsulated_member_names(cpp_files, tuple(cfg["encapsulated_types"]))
     findings: list[StandardsFinding] = []
+    findings.extend(_check_unscanned_src_entrypoints(config.source_root, cpp_files, cfg))
     if cfg["fail_on_empty_inventory"]:
         for key, files, label in (("python_roots", py_files, "Python"), ("cpp_roots", cpp_files, "C++")):
             if cfg[key] and not files:

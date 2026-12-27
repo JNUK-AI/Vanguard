@@ -42,11 +42,12 @@ _INCLUSIVE_SPAN_RE = re.compile(
     r"\(\s*[A-Za-z0-9_.\->]+\s*-\s*[A-Za-z0-9_.\->]+\s*\)\s*\+\s*1[uUlL]*"
 )
 _FIELD_MUT_RE = re.compile(
-    r"\b([A-Za-z_][A-Za-z0-9_]*)(?:\.|->)(entries\s*\[[^\]\n]+\](?:\.[A-Za-z0-9_]+)*|entryCount|nextFreeBlock)"
+    r"(?:[A-Za-z_][A-Za-z0-9_]*(?:\.|->))*([A-Za-z_][A-Za-z0-9_]*)"
+    r"(?:\.|->)(entries\s*\[[^\]\n]+\](?:\.[A-Za-z0-9_]+)*|entryCount|nextFreeBlock)"
     r"\s*(?:=(?!=)|\+\+|--|\+=|-=)"
 )
 _PREFIX_INC_DEC_FIELD_RE = re.compile(
-    r"(?:\+\+|--)\s*([A-Za-z_][A-Za-z0-9_]*)(?:\.|->)(entryCount\b|nextFreeBlock\b)"
+    r"(?:\+\+|--)\s*(?:[A-Za-z_][A-Za-z0-9_]*(?:\.|->))*([A-Za-z_][A-Za-z0-9_]*)(?:\.|->)(entryCount\b|nextFreeBlock\b)"
 )
 _TYPE_DECL_RE = re.compile(r"\b(?:struct|class)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{")
 
@@ -134,9 +135,34 @@ def check_inclusive_span_overflow(masked_lines: list[str]) -> list[tuple[int, st
     return findings
 
 
+def discover_encapsulated_member_names(
+    cpp_files: list[pathlib.Path],
+    encapsulated_types: tuple[str, ...],
+) -> tuple[str, ...]:
+    """Discover member field names typed as configured encapsulated C++ types.
+
+    @satisfies REQ-VG-013-25
+    """
+    if not encapsulated_types:
+        return ()
+    type_alt = "|".join(re.escape(t) for t in encapsulated_types)
+    pat = re.compile(
+        rf"(?:^|[;{{])\s*(?:const\s+|mutable\s+)*(?:[A-Za-z_][A-Za-z0-9_]*::)*(?:{type_alt})"
+        rf"(?:\s*[*&]+\s*|\s+)([A-Za-z_][A-Za-z0-9_]*)\s*(?:\{{[^}}]*\}}|=[^;]*)?;",
+        re.MULTILINE,
+    )
+    excluded = {"return", "delete", "default"}
+    names: set[str] = set()
+    for cpp_path in cpp_files:
+        text = cpp_path.read_text(encoding="utf-8", errors="ignore")
+        names.update(n for n in pat.findall(text) if n not in excluded)
+    return tuple(sorted(names))
+
+
 def check_cross_module_field_mutation(
     masked_lines: list[str],
     encapsulated_types: tuple[str, ...] = (),
+    member_aliases: tuple[str, ...] = (),
 ) -> list[tuple[int, str, str]]:
     """Flag direct mutations of internal allocator fields outside the declaring header.
 
@@ -150,13 +176,13 @@ def check_cross_module_field_mutation(
         return []
     type_alt = "|".join(re.escape(t) for t in encapsulated_types)
     var_pat = re.compile(rf"\b(?:{type_alt})\s*(?:[&*]\s*)+([A-Za-z_][A-Za-z0-9_]*)\b|\b(?:{type_alt})\s+([A-Za-z_][A-Za-z0-9_]*)\b")
-    vars_found = {m.group(1) or m.group(2) for m in var_pat.finditer(joined)}
-    if not vars_found:
+    targets = {m.group(1) or m.group(2) for m in var_pat.finditer(joined)} | set(member_aliases)
+    if not targets:
         return []
     findings: list[tuple[int, str, str]] = []
     for lineno, line in enumerate(masked_lines, start=1):
         match = _FIELD_MUT_RE.search(line) or _PREFIX_INC_DEC_FIELD_RE.search(line)
-        if match is not None and match.group(1) in vars_found:
+        if match is not None and match.group(1) in targets:
             findings.append(
                 (
                     lineno,

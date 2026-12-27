@@ -297,6 +297,26 @@ class ManifestSchemaTests(unittest.TestCase):
             with self.subTest(toml_text=toml_text):
                 self._assert_rejected(toml_text, pattern)
 
+    def test_accepts_escape_remediation_opt_in_keys(self) -> None:
+        validate_manifest_schema(
+            {
+                "abi": {"forbid_unbound_abi_parts": True},
+                "proofs": {
+                    "forbid_shared_leaf_smt_proof": True,
+                    "shared_smt_waivers": ["smt/shared.py"],
+                    "require_formal_enum_coverage": True,
+                    "formal_enum_coverage_waivers": ["REQ-DM-001-01"],
+                    "require_owned_proof_waivers": True,
+                },
+                "dag": {
+                    "forbid_unused_dag_edges": True,
+                    "forbid_unconnected_ports": True,
+                },
+                "code_standards": {"forbid_unscanned_src_entrypoints": True},
+                "sanitisers": {"required_stateful_fuzz_modules": ["posix", "ipc"]},
+            }
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

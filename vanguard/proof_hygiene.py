@@ -476,6 +476,102 @@ def _fail_if_findings(findings: list[str]) -> None:
     raise RuntimeError(f"Proof hygiene audit failed ({len(findings)} findings)")
 
 
+_ENUM_CLASS_RE = re.compile(r"\benum\s+class\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*[A-Za-z0-9_:]+\s*\{(.*?)\}\s*;", re.DOTALL)
+_ENUMERATOR_VAL_RE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(0x[0-9A-Fa-f]+|\d+)(?:ULL|UL|LL|U|L)?\s*,?", re.MULTILINE)
+
+
+def _audit_shared_leaf_smt_proofs(
+    config: VanguardConfig,
+    trace_rows: list[dict[str, Any]],
+) -> list[str]:
+    """Reject leaf requirements that share one SMT script without naming every citing leaf.
+
+    @satisfies REQ-VG-005-08
+    """
+    if not bool(config.proofs.get("forbid_shared_leaf_smt_proof", False)):
+        return []
+    waivers = {str(w) for w in config.proofs.get("shared_smt_waivers", [])}
+    by_smt: dict[str, set[str]] = {}
+    for row in trace_rows:
+        if row.get("is_parent"):
+            continue
+        rid = str(row.get("id", "")).strip()
+        for ref in row.get("proofs", ()):
+            if str(ref).endswith(".py") and str(ref) not in waivers:
+                by_smt.setdefault(str(ref), set()).add(rid)
+    findings: list[str] = []
+    for smt_rel, req_ids in sorted(by_smt.items()):
+        if len(req_ids) < 2:
+            continue
+        smt_path = config.source_root / smt_rel
+        text = smt_path.read_text(encoding="utf-8", errors="ignore") if smt_path.is_file() else ""
+        missing = sorted(rid for rid in req_ids if rid not in text)
+        if missing:
+            findings.append(f"Shared leaf SMT proof gap: {smt_rel} is reused by {sorted(req_ids)} without citing {missing}")
+    return findings
+
+
+def _check_header_enum_coverage(
+    rid: str,
+    hdr_path: pathlib.Path,
+    combined: str,
+    formal_refs: list[str],
+) -> list[str]:
+    """Return missing enumerator findings for enums modelled in formal proof text.
+
+    @satisfies REQ-VG-005-08
+    """
+    if not hdr_path.is_file():
+        return []
+    hdr_clean = _strip_c_comments(hdr_path.read_text(encoding="utf-8", errors="ignore"))
+    findings: list[str] = []
+    for enum_match in _ENUM_CLASS_RE.finditer(hdr_clean):
+        enum_name = enum_match.group(1)
+        items = [(m.group(1), int(m.group(2), 0)) for m in _ENUMERATOR_VAL_RE.finditer(enum_match.group(2)) if int(m.group(2), 0) != 0]
+        if len(items) < 2:
+            continue
+        covered = [
+            en
+            for en, val in items
+            if re.search(rf"\b{re.escape(en)}\b", combined) or re.search(rf"(?:==|(?<![<>!=])=(?!=))\s*{val}\b", combined)
+        ]
+        modelled = bool(re.search(rf"\b{re.escape(enum_name)}\b", combined)) or len(covered) >= 2
+        missing = [en for en, _val in items if en not in covered]
+        if modelled and missing:
+            findings.append(f"Formal enum coverage gap: {rid}: enum '{enum_name}' missing enumerators {missing} in {formal_refs}")
+    return findings
+
+
+def _audit_formal_enum_coverage(
+    config: VanguardConfig,
+    trace_rows: list[dict[str, Any]],
+) -> list[str]:
+    """Verify formal SMT and TLA+ proofs cover every non-zero enumerator of modelled enums.
+
+    @satisfies REQ-VG-005-08
+    """
+    if not bool(config.proofs.get("require_formal_enum_coverage", False)):
+        return []
+    waivers = {str(w) for w in config.proofs.get("formal_enum_coverage_waivers", [])}
+    findings: list[str] = []
+    for row in trace_rows:
+        rid = str(row.get("id", "")).strip()
+        if row.get("status") != "verified" or row.get("is_parent") or rid in waivers:
+            continue
+        formal_refs = [str(p) for p in row.get("proofs", ()) if str(p).endswith((".py", ".tla"))]
+        headers = [c.strip() for c in row.get("component", "").split(",") if c.strip().endswith((".hpp", ".h"))]
+        if not formal_refs or not headers:
+            continue
+        combined = "\n".join(
+            (config.source_root / ref).read_text(encoding="utf-8", errors="ignore")
+            for ref in formal_refs
+            if (config.source_root / ref).is_file()
+        )
+        for hdr in headers:
+            findings.extend(_check_header_enum_coverage(rid, config.source_root / hdr, combined, formal_refs))
+    return findings
+
+
 def audit_proof_hygiene(config: VanguardConfig, trace_rows: list[dict[str, Any]]) -> dict[str, Any]:
     """Audit configured `BMC` harnesses and `TLA+` specifications before solver execution.
 
@@ -500,6 +596,8 @@ def audit_proof_hygiene(config: VanguardConfig, trace_rows: list[dict[str, Any]]
         *_audit_bmc_harnesses(config, harnesses, trace_rows),
         *_audit_bmc_component_linkage(config, harnesses, trace_rows),
         *_audit_bmc_mutator_coverage(config, harnesses, trace_rows),
+        *_audit_shared_leaf_smt_proofs(config, trace_rows),
+        *_audit_formal_enum_coverage(config, trace_rows),
         *_audit_tla_hygiene(config, specs),
     ]
     _fail_if_findings(findings)

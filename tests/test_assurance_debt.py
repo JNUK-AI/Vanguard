@@ -49,6 +49,40 @@ class AssuranceDebtTests(unittest.TestCase):
             meta.write_text(json.dumps({"exceptions": [items[0]]}), encoding="utf-8")
             self.assertEqual(run_assurance_debt_cli(REPO_ROOT, meta_path=meta), 1)
 
+    def test_inventories_proof_suppression_and_ignorelist_waivers(self) -> None:
+        """Inventory proof waivers, clean-allow caps, and non-STL ignorelist entries with owner merge."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text(
+                '[project]\nname = "demo"\n'
+                '[proofs]\nbmc_mutator_symbol_waivers = ["A.hpp:foo"]\n'
+                'bmc_mutator_waivers = ["B.hpp"]\nunwinding_waivers = ["bmc/h.cpp"]\n'
+                "require_owned_proof_waivers = true\n"
+                '[code_standards]\nmax_clean_allow_per_rule = { "MISRA-M23-039" = 4 }\n'
+                '[sanitisers]\nunsigned_overflow_ignorelist = ["*/include/c++/*", "*Hash.hpp"]\n',
+                encoding="utf-8",
+            )
+            cfg = load_config(root)
+            ok, errors, summary = audit_assurance_debt(cfg, as_of=datetime.date(2026, 12, 27))
+            self.assertFalse(ok)
+            ids = {item["id"] for item in summary["items"]}
+            self.assertIn("BMC_SYM_WAIVER:A.hpp:foo", ids)
+            self.assertIn("BMC_WAIVER:B.hpp", ids)
+            self.assertIn("UNWIND_WAIVER:bmc/h.cpp", ids)
+            self.assertIn("CLEAN_ALLOW_CAP:MISRA-M23-039=4", ids)
+            self.assertIn("OVERFLOW_IGNORE:*Hash.hpp", ids)
+            self.assertFalse(any("/include/c++/" in iid for iid in ids))
+            self.assertGreaterEqual(len(errors), 5)
+
+            meta = root / "debt.json"
+            owned = [
+                {"id": iid, "owner": "alice", "review_date": "2027-06-01", "disposition": "time_boxed", "mandatory": True}
+                for iid in sorted(ids)
+            ]
+            meta.write_text(json.dumps({"exceptions": owned}), encoding="utf-8")
+            ok_owned, errs_owned, _ = audit_assurance_debt(cfg, meta_path=meta, as_of=datetime.date(2026, 12, 27))
+            self.assertTrue(ok_owned, errs_owned)
+
 
 if __name__ == "__main__":
     unittest.main()

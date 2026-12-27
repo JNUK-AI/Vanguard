@@ -454,6 +454,50 @@ class ProofHygieneAndVacuityTests(unittest.TestCase):
             self.assertIn("--overflow-check", cmd)
             self.assertIn("--unsigned-overflow-check", cmd)
 
+    def test_shared_leaf_smt_and_formal_enum_coverage(self) -> None:
+        """Reject unattributed shared leaf SMT scripts and incomplete formal enum coverage."""
+        from vanguard.proof_hygiene import _audit_formal_enum_coverage, _audit_shared_leaf_smt_proofs
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "smt").mkdir()
+            (root / "inc").mkdir()
+            shared_py = root / "smt" / "shared.py"
+            shared_py.write_text('"""Covers REQ-DM-001-01 only."""\nreq_rank = 1\n', encoding="utf-8")
+            hdr = root / "inc" / "lock.hpp"
+            hdr.write_text(
+                "enum class LockRank : uint8_t {\n"
+                "    None = 0U,\n"
+                "    ReadShared = 1U,\n"
+                "    CommitExclusive = 2U,\n"
+                "    CheckpointFlush = 3U,\n"
+                "};\n",
+                encoding="utf-8",
+            )
+            enum_py = root / "smt" / "locks.py"
+            enum_py.write_text("ok = (req_rank <= 3) and (req_rank == 1) and (req_rank == 2)\n", encoding="utf-8")
+            (root / "vanguard.toml").write_text(
+                "[proofs]\nforbid_shared_leaf_smt_proof = true\nrequire_formal_enum_coverage = true\n",
+                encoding="utf-8",
+            )
+            cfg = load_config(root)
+            rows_bad = [
+                {"id": "REQ-DM-001-01", "status": "verified", "is_parent": False, "component": "", "proofs": ["smt/shared.py"]},
+                {"id": "REQ-DM-001-02", "status": "verified", "is_parent": False, "component": "", "proofs": ["smt/shared.py"]},
+                {"id": "REQ-DM-002-01", "status": "verified", "is_parent": False, "component": "inc/lock.hpp", "proofs": ["smt/locks.py"]},
+            ]
+            shared_errs = _audit_shared_leaf_smt_proofs(cfg, rows_bad)
+            self.assertEqual(len(shared_errs), 1)
+            self.assertIn("REQ-DM-001-02", shared_errs[0])
+            enum_errs = _audit_formal_enum_coverage(cfg, rows_bad)
+            self.assertEqual(len(enum_errs), 1)
+            self.assertIn("CheckpointFlush", enum_errs[0])
+
+            shared_py.write_text('"""Covers REQ-DM-001-01 and REQ-DM-001-02."""\n', encoding="utf-8")
+            enum_py.write_text("ok = (req_rank == 1) and (req_rank == 2) and (req_rank == 3)\n", encoding="utf-8")
+            self.assertEqual(_audit_shared_leaf_smt_proofs(cfg, rows_bad), [])
+            self.assertEqual(_audit_formal_enum_coverage(cfg, rows_bad), [])
+
 
 if __name__ == "__main__":
     unittest.main()

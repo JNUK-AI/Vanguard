@@ -296,6 +296,45 @@ class TestAssuranceDriversAndSchema(unittest.TestCase):
         with self.assertRaises(ManifestSchemaError):
             validate_manifest_schema({"code_standards": {"max_clean_allow_per_rule": {"MISRA-M23-039": "zero"}}})
 
+    def test_chained_pointer_member_mutation_and_src_entrypoints(self) -> None:
+        """Detect chained pointer-member allocator mutations and unscanned src entrypoints."""
+        from vanguard.code_standards import _check_unscanned_src_entrypoints
+        from vanguard.misra_extra import discover_encapsulated_member_names
+        from vanguard.sanitisers_check import _check_required_stateful_modules
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            inc = root / "include"
+            src = root / "src"
+            inc.mkdir()
+            src.mkdir()
+            ctx_hdr = inc / "ctx.hpp"
+            ctx_hdr.write_text("struct Ctx { cow::ExtentAllocator* allocator { nullptr }; };\n", encoding="utf-8")
+            aliases = discover_encapsulated_member_names([ctx_hdr], ("ExtentAllocator",))
+            self.assertEqual(aliases, ("allocator",))
+            chained = [
+                "void rollback(Ctx& dstCtx) {",
+                "    dstCtx.allocator->entries[0].active = false;",
+                "    dstCtx.allocator->nextFreeBlock = 18ULL;",
+                "    --dstCtx.allocator->entryCount;",
+                "}",
+            ]
+            self.assertEqual(len(check_cross_module_field_mutation(chained, ("ExtentAllocator",), aliases)), 3)
+            self.assertEqual(check_cross_module_field_mutation(chained, ("ExtentAllocator",), ()), [])
+
+            main_cpp = src / "main.cpp"
+            main_cpp.write_text("int main() { return 0; }\n", encoding="utf-8")
+            cfg_flag = {"forbid_unscanned_src_entrypoints": True, "exclude_globs": ()}
+            unscanned = _check_unscanned_src_entrypoints(root, [ctx_hdr], cfg_flag)
+            self.assertEqual([f.rule_id for f in unscanned], ["UNSCANNED_SRC_ENTRYPOINTS"])
+            self.assertEqual(_check_unscanned_src_entrypoints(root, [ctx_hdr, main_cpp], cfg_flag), [])
+
+            fuzz_cpp = root / "fuzz.cpp"
+            fuzz_cpp.write_text('#include "proj/posix/Stream.hpp"\n', encoding="utf-8")
+            stateful = [{"source": "fuzz.cpp"}]
+            self.assertTrue(_check_required_stateful_modules(root, {"required_stateful_fuzz_modules": ["posix"]}, stateful))
+            self.assertFalse(_check_required_stateful_modules(root, {"required_stateful_fuzz_modules": ["posix", "ipc"]}, stateful))
+
 
 if __name__ == "__main__":
     unittest.main()
