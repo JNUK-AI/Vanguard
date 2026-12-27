@@ -1,4 +1,4 @@
-"""Structural discovery and front-matter validation tests across all 15 Vanguard agent skills."""
+"""Structural discovery and front-matter validation tests across all 16 Vanguard agent skills."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ EXPECTED_SKILLS: frozenset[str] = frozenset({
     "change-impact-analysis",
     "assurance-debt-review",
     "release-assurance-review",
+    "engineering-incident-response",
 })
 
 REQUIRED_NEW_SKILL_SECTIONS: tuple[str, ...] = (
@@ -50,9 +51,9 @@ def _parse_front_matter(text: str) -> dict[str, str]:
 
 
 class AgentSkillDiscoveryTests(unittest.TestCase):
-    """Validate all 15 agent skills carry valid front matter, headings, and offline independence."""
+    """Validate all 16 agent skills carry valid front matter, headings, and offline independence."""
 
-    def test_all_fifteen_skills_present_and_well_formed(self) -> None:
+    def test_all_sixteen_skills_present_and_well_formed(self) -> None:
         """Every expected SKILL.md exists, declares matching name/description, and stays runtime-free."""
         skills_dir = REPO_ROOT / ".agents" / "skills"
         found = {p.name for p in skills_dir.iterdir() if p.is_dir() and (p / "SKILL.md").is_file()}
@@ -69,6 +70,18 @@ class AgentSkillDiscoveryTests(unittest.TestCase):
                     self.assertIn(heading, text, f"{name}: missing required heading '{heading}'")
                 self.assertIn("Positive example:", text, f"{name}: missing Positive example")
                 self.assertIn("Failure example:", text, f"{name}: missing Failure example")
+
+    def test_coordinator_references_and_non_recursive_specialists(self) -> None:
+        """Coordinator reference files exist and specialist skills never recursively re-enter it."""
+        skills_dir = REPO_ROOT / ".agents" / "skills"
+        coord_dir = skills_dir / "engineering-incident-response"
+        for rel in ("references/triage.md", "references/finding-register.md", "references/closure-checklist.md"):
+            self.assertTrue((coord_dir / rel).is_file(), f"missing {rel}")
+        for name in sorted(EXPECTED_SKILLS):
+            if name == "engineering-incident-response":
+                continue
+            text = (skills_dir / name / "SKILL.md").read_text(encoding="utf-8")
+            self.assertNotIn("engineering-incident-response", text, f"{name}: must not re-enter coordinator")
 
 
 if __name__ == "__main__":

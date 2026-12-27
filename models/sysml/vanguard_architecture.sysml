@@ -147,6 +147,26 @@ package VanguardArchitecture {
         port reportOut : VerificationReportPort;
     }
 
+    part def IncidentRoutingEngine {
+        doc /* Classifies verification omissions, preserves read-only boundaries, and guards incident stage handoffs. */
+        port reportOut : VerificationReportPort;
+    }
+
+    part def IncidentPolicyManager {
+        doc /* Detects managed escalation block drift and applies atomic guide updates inside the project root. */
+        port reportOut : VerificationReportPort;
+    }
+
+    part def IncidentReconciler {
+        doc /* Reconciles investigation finding registers against escape records, obligation catalogues, and closure evidence. */
+        port reportOut : VerificationReportPort;
+    }
+
+    part def IncidentQualificationRunner {
+        doc /* Stages isolated behavioural scenarios and scores fresh-session incident activation trials fail closed. */
+        port reportOut : VerificationReportPort;
+    }
+
     action def RunSysmlVerifyPipeline {
         doc /* Executes toolchain, model, ABI, traceability, orphan, proof-hygiene, proof, proof-closure, test-matrix, and quality stages. */
     }
@@ -161,7 +181,7 @@ package VanguardArchitecture {
         attribute change_impactDeps : String = "config, dag_check, sysml, traceability, traceability_granularity";
         attribute mutation_controlDeps : String = "config";
         attribute clang_astDeps : String = "libclang_abi";
-        attribute cliDeps : String = "abi, assurance_debt, assurance_history, code_standards, commit_report, config, consumer_portfolio, coverage_check, dag_check, doxygen_check, environment_identity, environment_runner, escape_registry, evidence_identity, evidence_schema, format_check, hooks, project_init, proof_hygiene, proofs, release_assurance, rule_corpus, rule_registry, sanitisers_check, ste100_check, sysml, test_matrix, toolchain, traceability, workbench_server";
+        attribute cliDeps : String = "abi, assurance_debt, assurance_history, code_standards, commit_report, config, consumer_portfolio, coverage_check, dag_check, doxygen_check, environment_identity, environment_runner, escape_registry, evidence_identity, evidence_schema, format_check, hooks, incident_eval, incident_policy, incident_reconcile, project_init, proof_hygiene, proofs, release_assurance, rule_corpus, rule_registry, sanitisers_check, ste100_check, sysml, test_matrix, toolchain, traceability, workbench_server";
         attribute code_standardsDeps : String = "clang_ast, code_standards_const, code_standards_misra, config, cpp_parser";
         attribute code_standards_constDeps : String = "";
         attribute code_standards_misraDeps : String = "clang_ast, code_standards_const, cpp_parser, misra_extra";
@@ -185,6 +205,10 @@ package VanguardArchitecture {
         attribute escape_registryDeps : String = "config, evidence_identity";
         attribute format_checkDeps : String = "config";
         attribute hooksDeps : String = "config";
+        attribute incident_routingDeps : String = "";
+        attribute incident_policyDeps : String = "config";
+        attribute incident_reconcileDeps : String = "config, escape_registry";
+        attribute incident_evalDeps : String = "config, incident_routing";
         attribute libclang_abiDeps : String = "";
         attribute libclang_astDeps : String = "libclang_abi, libclang_rules";
         attribute libclang_rulesDeps : String = "libclang_abi";
@@ -246,6 +270,10 @@ package VanguardArchitecture {
         part portfolioComparisonRunner : PortfolioComparisonRunner;
         part changeImpactAnalyser : ChangeImpactAnalyser;
         part assuranceDebtAuditor : AssuranceDebtAuditor;
+        part incidentRoutingEngine : IncidentRoutingEngine;
+        part incidentPolicyManager : IncidentPolicyManager;
+        part incidentReconciler : IncidentReconciler;
+        part incidentQualificationRunner : IncidentQualificationRunner;
         part workbenchEditorEngine : WorkbenchEditorEngine;
         part workbenchHttpServer : WorkbenchHttpServer;
         part workbenchFrontendUi : WorkbenchFrontendUi;

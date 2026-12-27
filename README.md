@@ -269,7 +269,7 @@ Vanguard tracks defect escapes under `verification/escapes/`, rule ownership und
 `consumer-check` runs opt-in disposable overlay comparisons without mutating consumer repositories or gitlinks.
 `change_impact.py` keeps diff selection strictly advisory with full-gate fallback on unresolved edges.
 `assurance-debt` preserves `verification/TCB.md` and `[[testing.waivers]]` while blocking expired mandatory exceptions without auto-renewal.
-Discover all `15` workflow skills under `.agents/skills/*/SKILL.md`.
+Discover all `16` workflow skills under `.agents/skills/*/SKILL.md`.
 
 ## Self-Hosting Verification
 

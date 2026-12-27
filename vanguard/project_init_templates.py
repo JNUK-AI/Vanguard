@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from .config import VANGUARD_ROOT
 
 _CPP23_MANIFEST_TMPL = """[project]
@@ -646,12 +648,11 @@ def render_agents_md(project_name: str, slug: str, profile: str, vanguard_rel: s
     @satisfies REQ-VG-014-03
     """
     text = (VANGUARD_ROOT / "templates" / "AGENTS.md.in").read_text(encoding="utf-8")
-    return (
-        text.replace("@PROJECT_NAME@", project_name)
-        .replace("@PROJECT_SLUG@", slug)
-        .replace("@PROFILE@", profile)
-        .replace("@VANGUARD_REL@", vanguard_rel)
-    )
+    rel = vanguard_rel.strip().strip("/") or "tools/vanguard"
+    rendered = text.replace("@PROJECT_NAME@", project_name).replace("@PROJECT_SLUG@", slug).replace("@PROFILE@", profile).replace("@VANGUARD_REL@", rel)
+    if re.search(r"@[A-Z0-9_]+@", rendered):
+        raise ValueError("Unresolved template placeholder remains in rendered AGENTS.md")
+    return rendered
 
 
 def render_cpp23_manifest_and_cmake(project_name: str, slug: str, vanguard_rel: str) -> dict[str, str]:

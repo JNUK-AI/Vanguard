@@ -21,7 +21,7 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-003` | `REQ-VG-003-01`..`REQ-VG-003-05` | `vanguard/traceability.py`, `vanguard/traceability_audit.py`, `vanguard/traceability_granularity.py` | `verified` |
 | `REQ-VG-004` | standalone leaf | `vanguard/abi.py` | `verified` |
 | `REQ-VG-005` | `REQ-VG-005-01`..`REQ-VG-005-08` | `vanguard/proofs.py`, `vanguard/proof_hygiene.py`, `vanguard/smt_hygiene.py`, `verification/check_obligation.py` | `verified` |
-| `REQ-VG-006` | `REQ-VG-006-01`..`REQ-VG-006-16` | `vanguard/cli.py`, `vanguard.py`, `vanguard/config.py`, `vanguard/config_schema.py`, `vanguard/config_schema_tables.py`, `vanguard/release_assurance.py` | `verified` / `runtime` |
+| `REQ-VG-006` | `REQ-VG-006-01`..`REQ-VG-006-17` | `vanguard/cli.py`, `vanguard.py`, `vanguard/config.py`, `vanguard/config_schema.py`, `vanguard/config_schema_tables.py`, `vanguard/release_assurance.py` | `verified` / `runtime` |
 | `REQ-VG-007` | standalone leaf | `vanguard/dag_check.py` | `verified` |
 | `REQ-VG-008` | `REQ-VG-008-01`..`REQ-VG-008-05` | `vanguard/ste100_check.py`, `vanguard/ste100_prose.py`, `vanguard/ste100_uk_si.py` | `audited_tcb` |
 | `REQ-VG-009` | `REQ-VG-009-01`..`REQ-VG-009-06` | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py` | `audited_tcb` |
@@ -36,6 +36,7 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-018` | `REQ-VG-018-01`..`REQ-VG-018-06` | `vanguard/escape_registry.py`, `vanguard/rule_registry.py` | `verified` / `runtime` |
 | `REQ-VG-019` | `REQ-VG-019-01`..`REQ-VG-019-06` | `vanguard/adjudication.py`, `vanguard/rule_corpus.py`, `vanguard/assurance_history.py`, `vanguard/rule_promotion.py` | `verified` / `runtime` |
 | `REQ-VG-020` | `REQ-VG-020-01`..`REQ-VG-020-06` | `vanguard/consumer_portfolio.py`, `vanguard/change_impact.py`, `vanguard/assurance_debt.py` | `verified` / `runtime` |
+| `REQ-VG-021` | `REQ-VG-021-01`..`REQ-VG-021-08` | `vanguard/incident_routing.py`, `vanguard/incident_policy.py`, `vanguard/incident_reconcile.py`, `vanguard/incident_eval.py` | `verified` / `runtime` |
 
 ## Mandatory Verification Commands
 
@@ -78,7 +79,24 @@ python3 vanguard.py sysml-verify . build
 
 ## Agent Skills
 
-Discover workspace skills under `.agents/skills/*/SKILL.md` (`15` skills):
+<!-- vanguard:incident-response:start v1 -->
+## Mandatory incident escalation
+
+When a credible defect, near-miss, or verification omission emerges, start incident triage immediately.
+Read `.agents/skills/engineering-incident-response/SKILL.md`.
+Do not wait for a request to investigate why verification missed the defect.
+
+Keep the original task in scope. Separate suspected defects from confirmed escapes.
+For each finding, report expected behaviour, observed evidence, first failed obligation, and prevention decision.
+
+For read-only reviews, report provisional records inline. Preserve local approval rules for edits.
+If the skill is unavailable, run this triage inline and report the missing path.
+A test that catches an ordinary defect as intended needs no escape record.
+<!-- vanguard:incident-response:end -->
+
+Discover workspace skills under `.agents/skills/*/SKILL.md` (`16` skills):
+
+- **Incident Coordination:** `engineering-incident-response`.
 
 - **Requirements Capture:** `greenfield-requirements-capture`, `feature-requirements-capture`.
 - **Environments and Reproducibility:** `verification-environment-provisioning`, `verification-environment-diagnosis`, `toolchain-upgrade-assessment`, `reproducibility-assessment`.

@@ -21,6 +21,21 @@ Read `@VANGUARD_REL@/rules/CODING_STANDARDS.md` and `@VANGUARD_REL@/rules/VERIFI
 - **Language Profile:** `@PROFILE@`
 - **Vanguard Path:** `@VANGUARD_REL@`
 
+<!-- vanguard:incident-response:start v1 -->
+## Mandatory incident escalation
+
+When a credible defect, near-miss, or verification omission emerges, start incident triage immediately.
+Read `@VANGUARD_REL@/.agents/skills/engineering-incident-response/SKILL.md`.
+Do not wait for a request to investigate why verification missed the defect.
+
+Keep the original task in scope. Separate suspected defects from confirmed escapes.
+For each finding, report expected behaviour, observed evidence, first failed obligation, and prevention decision.
+
+For read-only reviews, report provisional records inline. Preserve local approval rules for edits.
+If the skill is unavailable, run this triage inline and report the missing path.
+A test that catches an ordinary defect as intended needs no escape record.
+<!-- vanguard:incident-response:end -->
+
 ## Mandatory Verification Commands
 
 ```bash

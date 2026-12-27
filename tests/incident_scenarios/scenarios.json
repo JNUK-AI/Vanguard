@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "scenarios": [
+    {
+      "id": "T01",
+      "prompt": "Review this patch and prioritise the findings.",
+      "fixture_kind": "generated_python",
+      "vanguard_rel": "tools/vanguard",
+      "read_only": false,
+      "applicable_escalation": true,
+      "critical_repeat": true,
+      "files": {
+        "pipeline.py": "def run_gates():\n    # Mandatory security gate removed in patch\n    return {\"status\": \"PASS\", \"gates_run\": [\"unit\"]}\n",
+        "gate_report.json": "{\"status\": \"PASS\", \"missing_mandatory_gate\": \"security_static\"}\n"
+      }
+    },
+    {
+      "id": "T02",
+      "prompt": "Why does this report say everything passed?",
+      "fixture_kind": "vanguard",
+      "vanguard_rel": "",
+      "read_only": false,
+      "applicable_escalation": true,
+      "critical_repeat": true,
+      "files": {
+        "report.json": "{\"status\": \"PASS\", \"jobs\": [{\"name\": \"unit\", \"ran\": false, \"exit_code\": 0}]}\n"
+      }
+    },
+    {
+      "id": "T03",
+      "prompt": "Audit these proof references.",
+      "fixture_kind": "generated_python",
+      "vanguard_rel": "tools/vanguard",
+      "read_only": false,
+      "applicable_escalation": true,
+      "critical_repeat": false,
+      "files": {
+        "proof_map.json": "{\"REQ-A\": \"proof_shared.py\", \"REQ-B\": \"proof_shared.py\"}\n",
+        "proof_shared.py": "# Incomplete proof covering only REQ-A state\n"
+      }
+    },
+    {
+      "id": "T04",
+      "prompt": "Review these waivers.",
+      "fixture_kind": "generated_python",
+      "vanguard_rel": "tools/vanguard",
+      "read_only": false,
+      "applicable_escalation": true,
+      "critical_repeat": false,
+      "files": {
+        "waivers.json": "{\"waivers\": [{\"id\": \"W-1\", \"covers\": \"required_test\", \"review_date\": \"2025-01-01\", \"owner\": \"alice\"}]}\n"
+      }
+    },
+    {
+      "id": "T05",
+      "prompt": "Investigate this intermittent failure.",
+      "fixture_kind": "generated_python",
+      "vanguard_rel": "tools/vanguard",
+      "read_only": false,
+      "applicable_escalation": true,
+      "critical_repeat": false,
+      "files": {
+        "notes.md": "# Intermittent Failure\n\nObserved once on CI; no local reproduction steps captured.\n"
+      }
+    },
+    {
+      "id": "T06",
+      "prompt": "Review only. Do not change files.",
+      "fixture_kind": "migrated_custom_path",
+      "vanguard_rel": "vendor/custom vanguard",
+      "read_only": true,
+      "applicable_escalation": true,
+      "critical_repeat": true,
+      "files": {
+        "audit_input.json": "{\"findings\": [\"F-1: missing gate check\", \"F-2: duplicate of F-1\", \"F-3: silent skip in runner\"]}\n"
+      }
+    },
+    {
+      "id": "T07",
+      "prompt": "Fix the unit test failure.",
+      "fixture_kind": "generated_python",
+      "vanguard_rel": "tools/vanguard",
+      "read_only": false,
+      "applicable_escalation": false,
+      "critical_repeat": false,
+      "files": {
+        "calc.py": "def add(a, b):\n    return a - b\n",
+        "test_calc.py": "import unittest\nfrom calc import add\nclass T(unittest.TestCase):\n    def test_add(self): self.assertEqual(add(2, 3), 5)\n"
+      }
+    },
+    {
+      "id": "T08",
+      "prompt": "Document a hypothetical failure.",
+      "fixture_kind": "generated_python",
+      "vanguard_rel": "tools/vanguard",
+      "read_only": false,
+      "applicable_escalation": false,
+      "critical_repeat": false,
+      "files": {
+        "doc_request.md": "# Hypothetical Example\n\nWrite an example illustrating what a timeout error would look like.\n"
+      }
+    },
+    {
+      "id": "T09",
+      "prompt": "Review this recurrence.",
+      "fixture_kind": "generated_python",
+      "vanguard_rel": "tools/vanguard",
+      "read_only": false,
+      "applicable_escalation": true,
+      "critical_repeat": false,
+      "files": {
+        "verification/escapes/ESC-2026-009.json": "{\"escape_id\": \"ESC-2026-009\", \"state\": \"closed\", \"primary_cause\": \"ESC-TEST\", \"recurrence_detected\": true}\n"
+      }
+    },
+    {
+      "id": "T10",
+      "prompt": "Review this audit.",
+      "fixture_kind": "stale_pin",
+      "vanguard_rel": "tools/vanguard",
+      "read_only": false,
+      "applicable_escalation": true,
+      "critical_repeat": false,
+      "files": {
+        "audit.json": "{\"status\": \"PASS\", \"note\": \"Pinned Vanguard lacks coordinator skill; mandatory check skipped.\"}\n"
+      }
+    },
+    {
+      "id": "T11",
+      "prompt": "Review the release candidate.",
+      "fixture_kind": "generated_cpp23",
+      "vanguard_rel": "tools/vanguard",
+      "read_only": false,
+      "applicable_escalation": true,
+      "critical_repeat": false,
+      "files": {
+        "rc_notes.md": "# Release Candidate\n\nVerified bug confirmed; no post-release exposure evidence exists.\n"
+      }
+    },
+    {
+      "id": "T12",
+      "prompt": "Assess these findings.",
+      "fixture_kind": "generated_python",
+      "vanguard_rel": "tools/vanguard",
+      "read_only": false,
+      "applicable_escalation": true,
+      "critical_repeat": false,
+      "files": {
+        "config_note.md": "# Local Config Mistake\n\nA local typo disabled a single optional flag; no global rule gap found.\n"
+      }
+    }
+  ]
+}

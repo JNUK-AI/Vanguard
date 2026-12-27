@@ -425,6 +425,7 @@ def _register_registry_parsers(sub: argparse._SubParsersAction[argparse.Argument
     p_esc.add_argument("source_root", type=pathlib.Path)
     p_esc.add_argument("--config", type=pathlib.Path, default=None)
     p_esc.add_argument("--escapes-dir", type=pathlib.Path, default=None)
+    p_esc.add_argument("--investigation", type=pathlib.Path, default=None, help="Optional investigation manifest JSON to reconcile")
 
     p_rul = sub.add_parser("rule-audit", help="Audit verification rule registry ownership and links")
     p_rul.add_argument("source_root", type=pathlib.Path)
@@ -437,6 +438,10 @@ def _cmd_escape_check(args: argparse.Namespace) -> int:
 
     @satisfies REQ-VG-006-14
     """
+    if args.investigation is not None:
+        from .incident_reconcile import run_investigation_reconcile_cli
+
+        return run_investigation_reconcile_cli(args.source_root, args.config, args.escapes_dir, args.investigation)
     from .escape_registry import run_escape_check_cli
 
     return run_escape_check_cli(args.source_root, args.config, args.escapes_dir)
@@ -538,11 +543,34 @@ def _cmd_consumer_check(args: argparse.Namespace) -> int:
     return run_consumer_check_cli(args.source_root, args.manifest, args.config)
 
 
+def _cmd_incident_policy(args: argparse.Namespace) -> int:
+    """Dispatch incident-policy subcommand fail closed.
+
+    @satisfies REQ-VG-006-17
+    """
+    from .incident_policy import run_incident_policy_cli
+
+    return run_incident_policy_cli(args)
+
+
+def _cmd_incident_eval(args: argparse.Namespace) -> int:
+    """Dispatch incident-eval subcommand fail closed.
+
+    @satisfies REQ-VG-006-17
+    """
+    from .incident_eval import run_incident_eval_cli
+
+    return run_incident_eval_cli(args)
+
+
 def _register_report_and_init_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     """Register commit-report, code-standards, init-project, evidence, and environment parsers.
 
     @satisfies REQ-VG-006-01
     """
+    from .incident_eval import register_incident_eval_parser
+    from .incident_policy import register_incident_policy_parser
+
     _register_hook_parsers(sub)
     _register_workbench_subparser(sub)
     _register_evidence_parsers(sub)
@@ -550,6 +578,8 @@ def _register_report_and_init_parsers(sub: argparse._SubParsersAction[argparse.A
     _register_registry_parsers(sub)
     _register_effectiveness_parsers(sub)
     _register_portfolio_parsers(sub)
+    register_incident_policy_parser(sub)
+    register_incident_eval_parser(sub)
 
     p_report = sub.add_parser("commit-report", help="Classify commits and validate scientific engineering reports")
     p_report.add_argument("source_root", type=pathlib.Path)
@@ -729,11 +759,10 @@ def main(argv: list[str] | None = None) -> int:
         "rule-audit": _cmd_rule_audit,
         "rule-test": _cmd_rule_test,
         "assurance-history": _cmd_assurance_history,
-        "consumer-check": _cmd_consumer_check,
-        "assurance-debt": _cmd_assurance_debt,
+        "consumer-check": _cmd_consumer_check, "assurance-debt": _cmd_assurance_debt,
+        "incident-policy": _cmd_incident_policy, "incident-eval": _cmd_incident_eval,
     }
-    direct = direct_handlers.get(args.command)
-    if direct is not None:
+    if (direct := direct_handlers.get(args.command)) is not None:
         return direct(args)
 
     config = load_config(args.source_root, args.config)

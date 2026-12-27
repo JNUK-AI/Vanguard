@@ -442,6 +442,17 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-006-17'> IncidentCliDispatch :> FailClosedCliAndConfig {
+        doc /* The CLI shall dispatch incident-policy, investigation reconciliation, and incident-eval subcommands fail closed within 500 ms and 64 MB memory for local checks. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incident CLI Dispatch";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-007'> ModuleDagAndIsolation {
         doc /* Vanguard shall enforce allowed module include or Python import edges and reusable library header isolation. */
         @NormativeRef {
@@ -1191,7 +1202,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-014-03'> ProjectStarterArtefactTemplates :> ProjectOnboardingScaffolding {
-        doc /* Vanguard shall render C++23 and Python starter manifests, models, sources, skill paths, and tests satisfying Vanguard gates. */
+        doc /* Vanguard shall render starter manifests, models, sources, tests, and resolved incident escalation skill paths without unresolved template placeholders. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -1812,6 +1823,105 @@ package VanguardRequirements {
             'standard' = "Vanguard Rules";
             volume = "1";
             clause = "Assurance Debt Expiry Blocking";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-021'> AutomaticIncidentEscalation {
+        doc /* Vanguard shall classify verification omissions, manage incident escalation policies, reconcile investigation evidence, and score fresh-session activation fail closed. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Automatic Incident Escalation";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-021-01'> IncidentTriggerRouting :> AutomaticIncidentEscalation {
+        doc /* The routing policy shall classify suspected verification omissions, proof weaknesses, silent skips, and recurrences for immediate triage without escalating ordinary caught defects. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incident Trigger Routing";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-021-02'> IncidentStageAndBoundaryGuards :> AutomaticIncidentEscalation {
+        doc /* The routing coordinator shall preserve read-only boundaries, prevent repeated active stage delegation, and block unverified closure or exposure claims. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incident Stage and Boundary Guards";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-021-03'> IncidentPolicyDriftDetection :> AutomaticIncidentEscalation {
+        doc /* The adoption checker shall detect missing, stale, locally modified, duplicate, or malformed managed escalation blocks and missing coordinator skill files. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incident Policy Drift Detection";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-021-04'> IncidentPolicyAtomicInstall :> AutomaticIncidentEscalation {
+        doc /* The policy installer shall preview diffs and apply managed escalation blocks atomically while preserving surrounding text, line endings, and root containment. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incident Policy Atomic Install";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-021-05'> IncidentFindingReconciliation :> AutomaticIncidentEscalation {
+        doc /* The investigation validator shall reconcile every source finding identifier against dispositions, obligation catalogues, and explicit cross-project links. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incident Finding Reconciliation";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-021-06'> IncidentClosureEvidence :> AutomaticIncidentEscalation {
+        doc /* The closure validator shall enforce reproduction, regression, approval, reopening evidence, non-empty coverage, and rejection of closed ESC-UNKNOWN records. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incident Closure Evidence";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-021-07'> IncidentScenarioStaging :> AutomaticIncidentEscalation {
+        doc /* The qualification runner shall load versioned behavioural scenarios and stage isolated disposable repositories without exposing assessor answers. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incident Scenario Staging";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-021-08'> IncidentActivationScoring :> AutomaticIncidentEscalation {
+        doc /* The evaluation scorer shall separate observed skill access from inferred activation, report raw counts, and fail closed on safety violations. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incident Activation Scoring";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }
