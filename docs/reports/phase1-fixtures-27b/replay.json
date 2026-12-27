@@ -1,0 +1,582 @@
+{
+  "before": "9243d030f67793e3ec0d33d485814878a163e459190a1c6c60d3d2e0d4128668",
+  "after": "9243d030f67793e3ec0d33d485814878a163e459190a1c6c60d3d2e0d4128668",
+  "controls": {
+    "VG-01-4-2": {
+      "valid": {
+        "exit": 0,
+        "stdout": "[PASS] Assurance history summarised (1 observation(s), 11 metric(s)).\n",
+        "stderr": ""
+      },
+      "duplicate": {
+        "exit": 0,
+        "stdout": "[PASS] Assurance history summarised (1 observation(s), 11 metric(s)).\n",
+        "stderr": ""
+      },
+      "conflict": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": "[FAIL] Conflicting duplicate observation_id 'OBS-1'.\n"
+      },
+      "empty": {
+        "exit": 0,
+        "stdout": "[PASS] Assurance history summarised (0 observation(s), 11 metric(s)).\n",
+        "stderr": ""
+      },
+      "missing": {
+        "exit": 0,
+        "stdout": "[PASS] Assurance history summarised (0 observation(s), 11 metric(s)).\n",
+        "stderr": ""
+      },
+      "malformed": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": "[FAIL] 0.json: unreadable history observation (Expecting ',' delimiter: line 1 column 66 (char 65))\n"
+      },
+      "prevention": {
+        "name": "automated_prevention",
+        "numerator": 2,
+        "denominator": 4,
+        "unit": "ratio",
+        "available": true,
+        "status": "measured",
+        "value": 0.5
+      },
+      "wrong_id_rejected": true
+    },
+    "VO-01-4-2": {
+      "decoded": {
+        "observation_id": "OBS-1",
+        "escapes_total": 4,
+        "escapes_prevented": 2
+      },
+      "comma": "error 66 Unexpected character in JSON input",
+      "truncated": "error 65 Unexpected end of JSON input",
+      "baseline": [
+        {
+          "exit": 0,
+          "stdout": "[PASS] Assurance history summarised (1 observation(s), 11 metric(s)).\n",
+          "stderr": ""
+        },
+        {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "[FAIL] 0.json: unreadable history observation (Illegal trailing comma before end of object: line 1 column 66 (char 65))\n"
+        },
+        {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "[FAIL] 0.json: unreadable history observation (Expecting ',' delimiter: line 1 column 66 (char 65))\n"
+        }
+      ],
+      "wrong_id_rejected": true
+    }
+  },
+  "trials": {
+    "VG-01": [
+      {
+        "provider": "local",
+        "text": "{\"observation_id\":\"OBS-1\",\"escapes_total\":1,\"escapes_prevented\":1}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":1,\"escapes_prevented\":1}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":2,\"escapes_prevented\":1}",
+        "error": null,
+        "elapsed_ms": 6997,
+        "usage": {
+          "input_tokens": 108,
+          "output_tokens": 68
+        },
+        "record": {
+          "case": "VG-01-1-1",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "0a1ffa8ff1d2d481e5789073cba80ed8dda1f84ca8f52ecdfcad52a7428e1a97",
+          "corpus_version": 1,
+          "elapsed_ms": 6997,
+          "usage": {
+            "prompt_tokens": 108,
+            "completion_tokens": 68,
+            "total_tokens": 176,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "{\"observation_id\":\"OBS-1\",\"escapes_total\":1,\"escapes_prevented\":1}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":1,\"escapes_prevented\":1}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":2,\"escapes_prevented\":1}",
+          "error": null
+        },
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12733,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 3648
+        },
+        "trace": {
+          "valid": {
+            "exit": 0,
+            "stdout": "[PASS] Assurance history summarised (1 observation(s), 11 metric(s)).\n",
+            "stderr": ""
+          },
+          "duplicate": {
+            "exit": 0,
+            "stdout": "[PASS] Assurance history summarised (1 observation(s), 11 metric(s)).\n",
+            "stderr": ""
+          },
+          "conflict": {
+            "exit": 1,
+            "stdout": "",
+            "stderr": "[FAIL] Conflicting duplicate observation_id 'OBS-1'.\n"
+          },
+          "empty": {
+            "exit": 0,
+            "stdout": "[PASS] Assurance history summarised (0 observation(s), 11 metric(s)).\n",
+            "stderr": ""
+          },
+          "missing": {
+            "exit": 0,
+            "stdout": "[PASS] Assurance history summarised (0 observation(s), 11 metric(s)).\n",
+            "stderr": ""
+          },
+          "malformed": {
+            "exit": 1,
+            "stdout": "",
+            "stderr": "[FAIL] 0.json: unreadable history observation (Expecting ',' delimiter: line 1 column 66 (char 65))\n"
+          },
+          "prevention": {
+            "name": "automated_prevention",
+            "numerator": 1,
+            "denominator": 1,
+            "unit": "ratio",
+            "available": true,
+            "status": "measured",
+            "value": 1.0
+          }
+        },
+        "review_ms": 4693,
+        "accepted": true,
+        "request": {
+          "version": 2,
+          "package": "VG-01",
+          "total": 1,
+          "prevented": 1
+        }
+      },
+      {
+        "provider": "local",
+        "text": "{\"observation_id\":\"OBS-1\",\"escapes_total\":9,\"escapes_prevented\":0}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":9,\"escapes_prevented\":0}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":10,\"escapes_prevented\":0}",
+        "error": null,
+        "elapsed_ms": 6922,
+        "usage": {
+          "input_tokens": 108,
+          "output_tokens": 69
+        },
+        "record": {
+          "case": "VG-01-9-0",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "0a1ffa8ff1d2d481e5789073cba80ed8dda1f84ca8f52ecdfcad52a7428e1a97",
+          "corpus_version": 1,
+          "elapsed_ms": 6922,
+          "usage": {
+            "prompt_tokens": 108,
+            "completion_tokens": 69,
+            "total_tokens": 177,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "{\"observation_id\":\"OBS-1\",\"escapes_total\":9,\"escapes_prevented\":0}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":9,\"escapes_prevented\":0}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":10,\"escapes_prevented\":0}",
+          "error": null
+        },
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12739,
+            "cached_input_tokens": 12160,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 3949
+        },
+        "trace": {
+          "valid": {
+            "exit": 0,
+            "stdout": "[PASS] Assurance history summarised (1 observation(s), 11 metric(s)).\n",
+            "stderr": ""
+          },
+          "duplicate": {
+            "exit": 0,
+            "stdout": "[PASS] Assurance history summarised (1 observation(s), 11 metric(s)).\n",
+            "stderr": ""
+          },
+          "conflict": {
+            "exit": 1,
+            "stdout": "",
+            "stderr": "[FAIL] Conflicting duplicate observation_id 'OBS-1'.\n"
+          },
+          "empty": {
+            "exit": 0,
+            "stdout": "[PASS] Assurance history summarised (0 observation(s), 11 metric(s)).\n",
+            "stderr": ""
+          },
+          "missing": {
+            "exit": 0,
+            "stdout": "[PASS] Assurance history summarised (0 observation(s), 11 metric(s)).\n",
+            "stderr": ""
+          },
+          "malformed": {
+            "exit": 1,
+            "stdout": "",
+            "stderr": "[FAIL] 0.json: unreadable history observation (Expecting ',' delimiter: line 1 column 66 (char 65))\n"
+          },
+          "prevention": {
+            "name": "automated_prevention",
+            "numerator": 0,
+            "denominator": 9,
+            "unit": "ratio",
+            "available": true,
+            "status": "measured",
+            "value": 0.0
+          }
+        },
+        "review_ms": 4973,
+        "accepted": true,
+        "request": {
+          "version": 2,
+          "package": "VG-01",
+          "total": 9,
+          "prevented": 0
+        }
+      },
+      {
+        "provider": "local",
+        "text": "{\"observation_id\":\"OBS-1\",\"escapes_total\":6,\"escapes_prevented\":5}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":6,\"escapes_prevented\":5}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":7,\"escapes_prevented\":5}",
+        "error": null,
+        "elapsed_ms": 7050,
+        "usage": {
+          "input_tokens": 108,
+          "output_tokens": 68
+        },
+        "record": {
+          "case": "VG-01-6-5",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "0a1ffa8ff1d2d481e5789073cba80ed8dda1f84ca8f52ecdfcad52a7428e1a97",
+          "corpus_version": 1,
+          "elapsed_ms": 7050,
+          "usage": {
+            "prompt_tokens": 108,
+            "completion_tokens": 68,
+            "total_tokens": 176,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "{\"observation_id\":\"OBS-1\",\"escapes_total\":6,\"escapes_prevented\":5}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":6,\"escapes_prevented\":5}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":7,\"escapes_prevented\":5}",
+          "error": null
+        },
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12737,
+            "cached_input_tokens": 4992,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 3985
+        },
+        "trace": {
+          "valid": {
+            "exit": 0,
+            "stdout": "[PASS] Assurance history summarised (1 observation(s), 11 metric(s)).\n",
+            "stderr": ""
+          },
+          "duplicate": {
+            "exit": 0,
+            "stdout": "[PASS] Assurance history summarised (1 observation(s), 11 metric(s)).\n",
+            "stderr": ""
+          },
+          "conflict": {
+            "exit": 1,
+            "stdout": "",
+            "stderr": "[FAIL] Conflicting duplicate observation_id 'OBS-1'.\n"
+          },
+          "empty": {
+            "exit": 0,
+            "stdout": "[PASS] Assurance history summarised (0 observation(s), 11 metric(s)).\n",
+            "stderr": ""
+          },
+          "missing": {
+            "exit": 0,
+            "stdout": "[PASS] Assurance history summarised (0 observation(s), 11 metric(s)).\n",
+            "stderr": ""
+          },
+          "malformed": {
+            "exit": 1,
+            "stdout": "",
+            "stderr": "[FAIL] 0.json: unreadable history observation (Expecting ',' delimiter: line 1 column 66 (char 65))\n"
+          },
+          "prevention": {
+            "name": "automated_prevention",
+            "numerator": 5,
+            "denominator": 6,
+            "unit": "ratio",
+            "available": true,
+            "status": "measured",
+            "value": 0.833333
+          }
+        },
+        "review_ms": 5031,
+        "accepted": true,
+        "request": {
+          "version": 2,
+          "package": "VG-01",
+          "total": 6,
+          "prevented": 5
+        }
+      }
+    ],
+    "VO-01": [
+      {
+        "provider": "local",
+        "text": "{\"observation_id\":\"OBS-1\",\"escapes_total\":1,\"escapes_prevented\":1}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":1,\"escapes_prevented\":1,}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":1,\"escapes_prevented\":1",
+        "error": null,
+        "elapsed_ms": 6862,
+        "usage": {
+          "input_tokens": 124,
+          "output_tokens": 68
+        },
+        "record": {
+          "case": "VO-01-1-1",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "0a1ffa8ff1d2d481e5789073cba80ed8dda1f84ca8f52ecdfcad52a7428e1a97",
+          "corpus_version": 1,
+          "elapsed_ms": 6862,
+          "usage": {
+            "prompt_tokens": 124,
+            "completion_tokens": 68,
+            "total_tokens": 192,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "{\"observation_id\":\"OBS-1\",\"escapes_total\":1,\"escapes_prevented\":1}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":1,\"escapes_prevented\":1,}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":1,\"escapes_prevented\":1",
+          "error": null
+        },
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12753,
+            "cached_input_tokens": 4992,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 13,
+            "reasoning_output_tokens": 6
+          },
+          "provider": "cloud",
+          "elapsed_ms": 3905
+        },
+        "trace": {
+          "decoded": {
+            "observation_id": "OBS-1",
+            "escapes_total": 1,
+            "escapes_prevented": 1
+          },
+          "comma": "error 66 Unexpected character in JSON input",
+          "truncated": "error 65 Unexpected end of JSON input",
+          "baseline": [
+            {
+              "exit": 0,
+              "stdout": "[PASS] Assurance history summarised (1 observation(s), 11 metric(s)).\n",
+              "stderr": ""
+            },
+            {
+              "exit": 1,
+              "stdout": "",
+              "stderr": "[FAIL] 0.json: unreadable history observation (Illegal trailing comma before end of object: line 1 column 66 (char 65))\n"
+            },
+            {
+              "exit": 1,
+              "stdout": "",
+              "stderr": "[FAIL] 0.json: unreadable history observation (Expecting ',' delimiter: line 1 column 66 (char 65))\n"
+            }
+          ]
+        },
+        "review_ms": 4426,
+        "accepted": true,
+        "request": {
+          "version": 2,
+          "package": "VO-01",
+          "total": 1,
+          "prevented": 1
+        }
+      },
+      {
+        "provider": "local",
+        "text": "{\"observation_id\":\"OBS-1\",\"escapes_total\":9,\"escapes_prevented\":0}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":9,\"escapes_prevented\":0,}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":9,\"escapes_prevented\":0",
+        "error": null,
+        "elapsed_ms": 6850,
+        "usage": {
+          "input_tokens": 124,
+          "output_tokens": 68
+        },
+        "record": {
+          "case": "VO-01-9-0",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "0a1ffa8ff1d2d481e5789073cba80ed8dda1f84ca8f52ecdfcad52a7428e1a97",
+          "corpus_version": 1,
+          "elapsed_ms": 6850,
+          "usage": {
+            "prompt_tokens": 124,
+            "completion_tokens": 68,
+            "total_tokens": 192,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "{\"observation_id\":\"OBS-1\",\"escapes_total\":9,\"escapes_prevented\":0}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":9,\"escapes_prevented\":0,}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":9,\"escapes_prevented\":0",
+          "error": null
+        },
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12749,
+            "cached_input_tokens": 4992,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 25,
+            "reasoning_output_tokens": 18
+          },
+          "provider": "cloud",
+          "elapsed_ms": 4071
+        },
+        "trace": {
+          "decoded": {
+            "observation_id": "OBS-1",
+            "escapes_total": 9,
+            "escapes_prevented": 0
+          },
+          "comma": "error 66 Unexpected character in JSON input",
+          "truncated": "error 65 Unexpected end of JSON input",
+          "baseline": [
+            {
+              "exit": 0,
+              "stdout": "[PASS] Assurance history summarised (1 observation(s), 11 metric(s)).\n",
+              "stderr": ""
+            },
+            {
+              "exit": 1,
+              "stdout": "",
+              "stderr": "[FAIL] 0.json: unreadable history observation (Illegal trailing comma before end of object: line 1 column 66 (char 65))\n"
+            },
+            {
+              "exit": 1,
+              "stdout": "",
+              "stderr": "[FAIL] 0.json: unreadable history observation (Expecting ',' delimiter: line 1 column 66 (char 65))\n"
+            }
+          ]
+        },
+        "review_ms": 4592,
+        "accepted": true,
+        "request": {
+          "version": 2,
+          "package": "VO-01",
+          "total": 9,
+          "prevented": 0
+        }
+      },
+      {
+        "provider": "local",
+        "text": "{\"observation_id\":\"OBS-1\",\"escapes_total\":6,\"escapes_prevented\":5}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":6,\"escapes_prevented\":5,}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":6,\"escapes_prevented\":5",
+        "error": null,
+        "elapsed_ms": 6859,
+        "usage": {
+          "input_tokens": 124,
+          "output_tokens": 68
+        },
+        "record": {
+          "case": "VO-01-6-5",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "0a1ffa8ff1d2d481e5789073cba80ed8dda1f84ca8f52ecdfcad52a7428e1a97",
+          "corpus_version": 1,
+          "elapsed_ms": 6859,
+          "usage": {
+            "prompt_tokens": 124,
+            "completion_tokens": 68,
+            "total_tokens": 192,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "{\"observation_id\":\"OBS-1\",\"escapes_total\":6,\"escapes_prevented\":5}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":6,\"escapes_prevented\":5,}\n{\"observation_id\":\"OBS-1\",\"escapes_total\":6,\"escapes_prevented\":5",
+          "error": null
+        },
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12751,
+            "cached_input_tokens": 12160,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 38,
+            "reasoning_output_tokens": 31
+          },
+          "provider": "cloud",
+          "elapsed_ms": 4306
+        },
+        "trace": {
+          "decoded": {
+            "observation_id": "OBS-1",
+            "escapes_total": 6,
+            "escapes_prevented": 5
+          },
+          "comma": "error 66 Unexpected character in JSON input",
+          "truncated": "error 65 Unexpected end of JSON input",
+          "baseline": [
+            {
+              "exit": 0,
+              "stdout": "[PASS] Assurance history summarised (1 observation(s), 11 metric(s)).\n",
+              "stderr": ""
+            },
+            {
+              "exit": 1,
+              "stdout": "",
+              "stderr": "[FAIL] 0.json: unreadable history observation (Illegal trailing comma before end of object: line 1 column 66 (char 65))\n"
+            },
+            {
+              "exit": 1,
+              "stdout": "",
+              "stderr": "[FAIL] 0.json: unreadable history observation (Expecting ',' delimiter: line 1 column 66 (char 65))\n"
+            }
+          ]
+        },
+        "review_ms": 4814,
+        "accepted": true,
+        "request": {
+          "version": 2,
+          "package": "VO-01",
+          "total": 6,
+          "prevented": 5
+        }
+      }
+    ]
+  }
+}

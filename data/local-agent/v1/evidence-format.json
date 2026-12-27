@@ -1,0 +1,37 @@
+{
+  "type": "json_schema",
+  "json_schema": {
+    "name": "evidence_table",
+    "strict": true,
+    "schema": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "array",
+        "minItems": 4,
+        "maxItems": 4,
+        "prefixItems": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "string",
+            "enum": [
+              "missing",
+              "stale",
+              "fail",
+              "pass"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

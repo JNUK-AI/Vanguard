@@ -1,0 +1,24 @@
+--- tests/local_savings.py
++++ tests/local_savings.py
+@@ -27,6 +27,6 @@
+
+-def schedule(repetitions, cases=CASES):
++def schedule(repetitions):
+     """Keep both arms adjacent and reverse the order at each repetition."""
+     for index in range(repetitions):
+-        for case in cases[::(-1 if index % 2 else 1)]:
++        for case in CASES[::(-1 if index % 2 else 1)]:
+             for arm in (("assisted", "cloud") if index % 2 else ("cloud", "assisted")):
+@@ -105,9 +105,8 @@
+
+-def deliver(config, pair, case, arm, generate=None):
++def deliver(config, pair, case, arm):
+     """Allow one fresh cloud fallback after rejection. No retries after a pass."""
+     start = time.monotonic()
+-    generate = generate or attempt
+-    attempts = [generate(config, case, "local" if arm == "assisted" else "cloud")]
++    attempts = [attempt(config, case, "local" if arm == "assisted" else "cloud")]
+     if attempts[0]["error"]:
+-        attempts.append(generate(config, case, "cloud"))
++        attempts.append(attempt(config, case, "cloud"))
+     return dict(pair=pair, case=case, arm=arm, attempts=attempts, elapsed_ms=elapsed(start))

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "request_version": 2,
+  "files": {"read": [], "write": []},
+  "budget": {"input_tokens": 2048, "output_tokens": 512, "timeout_ms": 30000, "attempts": 1},
+  "tasks": {
+    "VG-01": {
+      "inputs": ["total", "prevented"],
+      "instruction": "Generate Vanguard assurance-history test fixtures. Output exactly three raw lines without fences or explanation. First line: one compact JSON object with exactly observation_id (string OBS-1), escapes_total (integer from total) and escapes_prevented (integer from prevented), in this order. Second line: repeat the first line exactly to test deduplication. Third line: repeat it but increase escapes_total by one to test conflicting duplicate IDs."
+    },
+    "VO-01": {
+      "inputs": ["total", "prevented"],
+      "instruction": "Generate three VictoriOS JSON parser test fixtures for Vanguard history. Output exactly three raw lines without fences or explanation. First line: one compact JSON object with exactly observation_id (string OBS-1), escapes_total (integer from total) and escapes_prevented (integer from prevented), in this order. Second line: copy the first line but insert a trailing comma immediately before the closing brace. Third line: copy the first line but remove only the final closing brace. Both negative fixtures must be invalid JSON."
+    }
+  }
+}

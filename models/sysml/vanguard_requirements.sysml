@@ -1981,4 +1981,488 @@ package VanguardRequirements {
             uri = "rules/VERIFICATION_RULES.md";
         }
     }
+
+    requirement def <'REQ-VG-022'> LocalTaskCorpus {
+        doc /* The local evaluation corpus shall define reproducible offline tasks for assistant qualification. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-01";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-022-01'> LocalTaskContract :> LocalTaskCorpus {
+        doc /* Each task contract shall constrain input fields, output format, file access, resource limits and acceptance checks. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-01";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-022-02'> LocalTaskSeparation :> LocalTaskCorpus {
+        doc /* The evaluation set shall exclude worked example inputs. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-01";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-022-03'> LocalTaskRegressions :> LocalTaskCorpus {
+        doc /* The corpus shall retain invalid model replies for independent rejection tests. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-01";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-023'> LocalDispatch {
+        doc /* The dispatcher shall run one bounded evaluation case against a configured inference endpoint. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-02";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-023-01'> LocalDiscovery :> LocalDispatch {
+        doc /* The dispatcher shall reject unavailable or ambiguous model selections before inference. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-02";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-023-02'> LocalRequest :> LocalDispatch {
+        doc /* The dispatcher shall restrict each prompt to the selected contract instruction and permitted inputs within the case budget. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-02";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-023-03'> LocalOutcome :> LocalDispatch {
+        doc /* Each dispatcher result shall report model, token usage, elapsed milliseconds, finish reason and outcome. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-02";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-023-04'> LocalFailure :> LocalDispatch {
+        doc /* The dispatcher shall distinguish timeouts, unavailable models and truncated completions. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-02";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-024'> LocalReview {
+        doc /* The reviewer shall assess one dispatcher record against its embedded evaluation contract. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-03";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-024-01'> LocalEvidence :> LocalReview {
+        doc /* The reviewer shall reject malformed evidence tables, incorrect classifications and incomplete branch coverage. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-03";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-024-02'> LocalComment :> LocalReview {
+        doc /* The reviewer shall reject missing descriptions, invalid parameter order and mismatched requirement tags. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-03";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-024-03'> LocalScope :> LocalReview {
+        doc /* The reviewer shall restrict preview creation to the host target for the validated case. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-03";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-024-04'> LocalIsolation :> LocalReview {
+        doc /* The reviewer shall confine each preview to a disposable Git worktree without changing the primary checkout. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-03";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-025'> LocalExperiments {
+        doc /* The experiment suite shall record controlled comparisons for each supported local assistant setting. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-04";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-025-01'> LocalConditions :> LocalExperiments {
+        doc /* The dispatcher shall restrict experiment requests to named controls, the evidence schema, separate examples and fixed validation feedback. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-04";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-025-02'> LocalSchedule :> LocalExperiments {
+        doc /* The experiment runner shall alternate paired conditions for at least three repetitions per case after separate warm-ups. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-04";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-025-03'> LocalMeasurements :> LocalExperiments {
+        doc /* The runner shall retain measurements, structural checks, semantic verdicts and unsupported controls with each configuration. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-04";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-026'> LocalSavings {
+        doc /* The benchmark shall compare orchestrator delivery with local assistance for identical tasks. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-05";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-026-01'> LocalPairedReview :> LocalSavings {
+        doc /* Each arm shall apply identical acceptance checks and charge all generation, review and fallback attempts. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-05";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-026-02'> LocalUsage :> LocalSavings {
+        doc /* The benchmark shall report separate local and cloud tokens, elapsed time and reviewer effort per accepted task. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-05";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-026-03'> LocalComparison :> LocalSavings {
+        doc /* The benchmark shall withhold savings claims for incomplete accounting, unmatched deliveries or zero acceptances. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-05";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-027'> AssistantQualification {
+        doc /* Vanguard tooling shall publish advisory eligibility by model profile and task without overriding repository assignments. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-027-01'> QualificationEvidence :> AssistantQualification {
+        doc /* The evaluator shall require matching benchmark inputs and archived runner hashes, first-pass quality, positive measured cloud savings and bounded review time. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-027-02'> QualificationReplay :> AssistantQualification {
+        doc /* The evaluator shall check successful and rejected proposals in isolation without changing the primary checkout. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-027-03'> QualificationOffline :> AssistantQualification {
+        doc /* The evaluator shall demonstrate ordinary verification with the inference endpoint disconnected. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-027-04'> QualificationFallback :> AssistantQualification {
+        doc /* The evaluator shall route unsupported or failed cases to the orchestrator. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-027-05'> BoundedImplementation :> AssistantQualification {
+        doc /* The evaluator shall check bounded C++23 proposals against an exhaustive reference. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-027-06'> BoundedTests :> AssistantQualification {
+        doc /* The evaluator shall require generated unit tests to detect every designated mutant and accept the reference. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-027-07'> BoundedCorrection :> AssistantQualification {
+        doc /* The evaluator shall verify that each correction clears the specified Vanguard findings and preserves behaviour. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-027-08'> BoundedQualification :> AssistantQualification {
+        doc /* The evaluator shall determine eligibility per model profile and coding task from paired costs and fresh trials. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-028'> AutomaticDelegation {
+        doc /* Codex shall retain orchestration and integration authority for local proposals. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-028-01'> DelegationScope :> AutomaticDelegation {
+        doc /* The router shall restrict dispatch to the recorded task inputs, model profile and qualified artefacts. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-028-02'> DelegationReview :> AutomaticDelegation {
+        doc /* The router shall require independent host checks and Codex review before returning a proposal. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-028-03'> DelegationFallback :> AutomaticDelegation {
+        doc /* The router shall bound local and fallback attempts and return unresolved work to Codex. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-029'> WorkPackageDelegation {
+        doc /* The router shall restrict parameterised delegation to qualified work package contracts. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v2/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-029-01'> PackageScope :> WorkPackageDelegation {
+        doc /* The dispatcher shall accept only versioned package identifiers and bounded observation counters. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v2/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-029-02'> PackageReplay :> WorkPackageDelegation {
+        doc /* The reviewer shall verify fixtures against the Vanguard history command and the VictoriOS parser in isolation. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v2/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-029-03'> CodecProbe :> WorkPackageDelegation {
+        doc /* The probe shall expose decoded JSON values or parse diagnostics for bounded fixture lines. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v2/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-029-04'> PackageReview :> WorkPackageDelegation {
+        doc /* The router shall require independent Codex review after host checks for each proposed fixture. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v2/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-029-05'> PackageBenchmark :> WorkPackageDelegation {
+        doc /* The evaluator shall compare paired deliveries including independent reviews and fallback costs per package. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v2/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-029-06'> PackageEligibility :> WorkPackageDelegation {
+        doc /* The evaluator shall require fresh unseen inputs and offline verification before enabling each package. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v2/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-029-07'> PackageRouting :> WorkPackageDelegation {
+        doc /* The router shall withhold parameterised tasks when the evidence or runtime identity changes. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v2/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-029-08'> PackageAudit :> WorkPackageDelegation {
+        doc /* The auditor shall reproduce package decisions from saved deliveries, controls and independent reviews without inference. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v2/README.md";
+        }
+    }
 }

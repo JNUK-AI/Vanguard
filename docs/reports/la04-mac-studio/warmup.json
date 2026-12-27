@@ -1,0 +1,52 @@
+{
+  "experiment": "warmup",
+  "repetition": 1,
+  "arm": "plain",
+  "wall_ms": 3316,
+  "results": [
+    {
+      "case": "evidence-01",
+      "attempts": [
+        {
+          "condition": "plain",
+          "error": "shape",
+          "elapsed_ms": 1338,
+          "usage": {
+            "prompt_tokens": 131,
+            "completion_tokens": 49,
+            "total_tokens": 180,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish": "stop",
+          "corpus": "171f964251d60d04795fec1d7862fd5efa07b81eee8d4de1833ba84f5b057df6",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840"
+        }
+      ],
+      "accepted": false
+    },
+    {
+      "case": "review-01",
+      "attempts": [
+        {
+          "condition": "plain",
+          "error": null,
+          "elapsed_ms": 1967,
+          "usage": {
+            "prompt_tokens": 141,
+            "completion_tokens": 80,
+            "total_tokens": 221,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish": "stop",
+          "corpus": "171f964251d60d04795fec1d7862fd5efa07b81eee8d4de1833ba84f5b057df6",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840"
+        }
+      ],
+      "accepted": true
+    }
+  ]
+}

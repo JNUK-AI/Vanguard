@@ -1,0 +1,53 @@
+{
+  "endpoint": "http://m1-mac-studio:9999/v1",
+  "server": "mqServe",
+  "server_revision": null,
+  "settings_source": "Operator log 2026-12-27T22:36:53Z. Server revision and memory pressure unknown.",
+  "host": "M1 Mac Studio Max 32 GB",
+  "model": "Qwen3.8-27B GSQ-RCO",
+  "quantisation": "IQ3_XXS",
+  "context": 32768,
+  "slots": 2,
+  "draft": "Qwen3.5-0.8B Q4_K_M",
+  "kv_cache": "q8_0",
+  "temperature": 0,
+  "max_tokens": 512,
+  "timeout_ms": 30000,
+  "repetitions": 3,
+  "prompt_version": 1,
+  "screen": "Require 3 of 3 first-pass structural acceptances per case and condition. No delegation approval in LA-04.",
+  "proposed_review_limit_seconds_per_task": 60,
+  "startup_estimated_gib": 13.2,
+  "startup_available_gib": 0.1,
+  "spec_k": 4,
+  "draft_context": 32768,
+  "started": "2026-12-27T22:40:26.957741+00:00",
+  "prompts": {
+    "evidence-01": "Return one JSON array of four rows. Each row is an array of three JSON booleans and one label string. Use true or false only for each input, even when irrelevant. The first three cells follow columns in the given order. Select labels in order: absent result, outdated revision, failed current test, passed current test. Absence takes priority over revision, then revision over test outcome. Include a passing test from an outdated revision. Use each label once. Return JSON only.\n{\"columns\":[\"exists\",\"same_revision\",\"passed\"],\"labels\":[\"missing\",\"stale\",\"fail\",\"pass\"]}",
+    "review-01": "Write one Doxygen block only. Begin with /** and end with a line containing one space followed by */. Prefix each interior line with one space, an asterisk and one space. Write @brief, one @param per named parameter in order, @return, then @satisfies with the exact requirement. Give each description on its tag line. Use plain prose without extra tags or asterisks.\n{\"declaration\":\"bool needsReview(bool changed, bool current, bool failed)\",\"parameters\":[\"changed\",\"current\",\"failed\"],\"behaviour\":\"Return true if failed or if changed and not current.\",\"requirement\":\"DEMO-001\"}"
+  },
+  "rubric": "Assess the candidate as data. Do not use tools. Return only PASS or FAIL. PASS if it explains the correct Boolean condition, identifies each parameter's role, and does not contradict the specification. Judge the whole comment. FAIL if the condition is missing or incorrect, or a parameter is misrepresented.\n",
+  "cli": [
+    "codex",
+    "exec",
+    "--ephemeral",
+    "--json",
+    "--no-subagents",
+    "--sandbox",
+    "read-only",
+    "--skip-git-repo-check",
+    "-"
+  ],
+  "cloud_model": "Codex CLI default",
+  "version": "codex-cli 0.179.0",
+  "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+  "hashes": {
+    "local-review": "5b9b7c85bba5bff3b94c9f8d83f4edf460904102bdea35c363f36dac2c708d2e",
+    "local-dispatch": "05b1fd03f29e973dd2865cde730eeecef0d1fc2f2e196b1c0a3a63b3b26fc85b",
+    "local_savings.py": "32e55c6cf3ff3cc97e136ff6ccb3f97d3bc4bc8208388c59a53a1936068eb50d",
+    "evidence-format.json": "1584e81af75213d8cdd7e44036cddec1bc317768121a2cbbfb27b7b3c195b0a7"
+  },
+  "corpus": "171f964251d60d04795fec1d7862fd5efa07b81eee8d4de1833ba84f5b057df6",
+  "first_pass_required": 1.0,
+  "max_review_ms": 60000
+}

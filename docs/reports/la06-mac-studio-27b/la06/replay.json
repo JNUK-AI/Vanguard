@@ -1,0 +1,318 @@
+{
+  "before": "65c8ab5896c8062b33fc69afed25476990f571b6baa72adc50de0e6139231b1b",
+  "after": "65c8ab5896c8062b33fc69afed25476990f571b6baa72adc50de0e6139231b1b",
+  "controls": [
+    {
+      "case": "evidence-01",
+      "expected": "accept",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": true,
+        "error": null,
+        "diff": "diff --git a/Evidence.json b/Evidence.json\nnew file mode 100644\nindex 0000000..222a55b\n--- /dev/null\n+++ b/Evidence.json\n@@ -0,0 +1 @@\n+[[true,true,true,\"pass\"],[true,false,true,\"stale\"],[true,true,false,\"fail\"],[false,false,false,\"missing\"]]\n"
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "syntax",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "syntax",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "shape",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "shape",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "label",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "label",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "coverage",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "coverage",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "scope",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "scope",
+        "diff": null
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "accept",
+      "verdict": {
+        "case": "review-01",
+        "accepted": true,
+        "error": null,
+        "diff": "diff --git a/Review.hpp b/Review.hpp\nnew file mode 100644\nindex 0000000..56f75aa\n--- /dev/null\n+++ b/Review.hpp\n@@ -0,0 +1,9 @@\n+/**\n+ * @brief Check whether the change needs review.\n+ * @param changed The source changed.\n+ * @param current The evidence matches the revision.\n+ * @param failed The check failed.\n+ * @return True on failure or a change without current evidence.\n+ * @satisfies DEMO-001\n+ */\n+bool needsReview(bool changed, bool current, bool failed);\n"
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "block",
+      "verdict": {
+        "case": "review-01",
+        "accepted": false,
+        "error": "block",
+        "diff": null
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "binding",
+      "verdict": {
+        "case": "review-01",
+        "accepted": false,
+        "error": "binding",
+        "diff": null
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "binding",
+      "verdict": {
+        "case": "review-01",
+        "accepted": false,
+        "error": "binding",
+        "diff": null
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "fields",
+      "verdict": {
+        "case": "review-01",
+        "accepted": false,
+        "error": "fields",
+        "diff": null
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "scope",
+      "verdict": {
+        "case": "review-01",
+        "accepted": false,
+        "error": "scope",
+        "diff": null
+      }
+    }
+  ],
+  "trials": {
+    "evidence-01": [
+      {
+        "accepted": true,
+        "error": null,
+        "review_ms": 42,
+        "elapsed_ms": 5913,
+        "record": {
+          "case": "evidence-01",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "171f964251d60d04795fec1d7862fd5efa07b81eee8d4de1833ba84f5b057df6",
+          "corpus_version": 1,
+          "elapsed_ms": 5913,
+          "usage": {
+            "prompt_tokens": 131,
+            "completion_tokens": 72,
+            "total_tokens": 203,
+            "prompt_tokens_details": {
+              "cached_tokens": 131
+            }
+          },
+          "finish_reason": "stop",
+          "content": "[\n[\nfalse,\nfalse,\nfalse,\n\"missing\"\n],\n[\ntrue,\nfalse,\ntrue,\n\"stale\"\n],\n[\ntrue,\ntrue,\nfalse,\n\"fail\"\n],\n[\ntrue,\ntrue,\ntrue,\n\"pass\"\n]\n]",
+          "error": null
+        },
+        "preview": {
+          "case": "evidence-01",
+          "accepted": true,
+          "error": null,
+          "diff": "diff --git a/Evidence.json b/Evidence.json\nnew file mode 100644\nindex 0000000..3fad685\n--- /dev/null\n+++ b/Evidence.json\n@@ -0,0 +1,26 @@\n+[\n+[\n+false,\n+false,\n+false,\n+\"missing\"\n+],\n+[\n+true,\n+false,\n+true,\n+\"stale\"\n+],\n+[\n+true,\n+true,\n+false,\n+\"fail\"\n+],\n+[\n+true,\n+true,\n+true,\n+\"pass\"\n+]\n+]\n"
+        }
+      },
+      {
+        "accepted": true,
+        "error": null,
+        "review_ms": 36,
+        "elapsed_ms": 5591,
+        "record": {
+          "case": "evidence-01",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "171f964251d60d04795fec1d7862fd5efa07b81eee8d4de1833ba84f5b057df6",
+          "corpus_version": 1,
+          "elapsed_ms": 5591,
+          "usage": {
+            "prompt_tokens": 131,
+            "completion_tokens": 72,
+            "total_tokens": 203,
+            "prompt_tokens_details": {
+              "cached_tokens": 131
+            }
+          },
+          "finish_reason": "stop",
+          "content": "[\n[\nfalse,\nfalse,\nfalse,\n\"missing\"\n],\n[\ntrue,\nfalse,\ntrue,\n\"stale\"\n],\n[\ntrue,\ntrue,\nfalse,\n\"fail\"\n],\n[\ntrue,\ntrue,\ntrue,\n\"pass\"\n]\n]",
+          "error": null
+        },
+        "preview": {
+          "case": "evidence-01",
+          "accepted": true,
+          "error": null,
+          "diff": "diff --git a/Evidence.json b/Evidence.json\nnew file mode 100644\nindex 0000000..3fad685\n--- /dev/null\n+++ b/Evidence.json\n@@ -0,0 +1,26 @@\n+[\n+[\n+false,\n+false,\n+false,\n+\"missing\"\n+],\n+[\n+true,\n+false,\n+true,\n+\"stale\"\n+],\n+[\n+true,\n+true,\n+false,\n+\"fail\"\n+],\n+[\n+true,\n+true,\n+true,\n+\"pass\"\n+]\n+]\n"
+        }
+      },
+      {
+        "accepted": true,
+        "error": null,
+        "review_ms": 41,
+        "elapsed_ms": 5591,
+        "record": {
+          "case": "evidence-01",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "171f964251d60d04795fec1d7862fd5efa07b81eee8d4de1833ba84f5b057df6",
+          "corpus_version": 1,
+          "elapsed_ms": 5591,
+          "usage": {
+            "prompt_tokens": 131,
+            "completion_tokens": 72,
+            "total_tokens": 203,
+            "prompt_tokens_details": {
+              "cached_tokens": 131
+            }
+          },
+          "finish_reason": "stop",
+          "content": "[\n[\nfalse,\nfalse,\nfalse,\n\"missing\"\n],\n[\ntrue,\nfalse,\ntrue,\n\"stale\"\n],\n[\ntrue,\ntrue,\nfalse,\n\"fail\"\n],\n[\ntrue,\ntrue,\ntrue,\n\"pass\"\n]\n]",
+          "error": null
+        },
+        "preview": {
+          "case": "evidence-01",
+          "accepted": true,
+          "error": null,
+          "diff": "diff --git a/Evidence.json b/Evidence.json\nnew file mode 100644\nindex 0000000..3fad685\n--- /dev/null\n+++ b/Evidence.json\n@@ -0,0 +1,26 @@\n+[\n+[\n+false,\n+false,\n+false,\n+\"missing\"\n+],\n+[\n+true,\n+false,\n+true,\n+\"stale\"\n+],\n+[\n+true,\n+true,\n+false,\n+\"fail\"\n+],\n+[\n+true,\n+true,\n+true,\n+\"pass\"\n+]\n+]\n"
+        }
+      }
+    ],
+    "review-01": [
+      {
+        "accepted": true,
+        "error": null,
+        "review_ms": 38,
+        "elapsed_ms": 6129,
+        "record": {
+          "case": "review-01",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "171f964251d60d04795fec1d7862fd5efa07b81eee8d4de1833ba84f5b057df6",
+          "corpus_version": 1,
+          "elapsed_ms": 6129,
+          "usage": {
+            "prompt_tokens": 141,
+            "completion_tokens": 79,
+            "total_tokens": 220,
+            "prompt_tokens_details": {
+              "cached_tokens": 141
+            }
+          },
+          "finish_reason": "stop",
+          "content": "/**\n * @brief Determines whether a review is required.\n * @param changed Indicates whether the item has been modified.\n * @param current Indicates whether the item is up to date.\n * @param failed Indicates whether the previous check failed.\n * @return True if failed or if changed and not current.\n * @satisfies DEMO-001\n */",
+          "error": null
+        },
+        "preview": {
+          "case": "review-01",
+          "accepted": true,
+          "error": null,
+          "diff": "diff --git a/Review.hpp b/Review.hpp\nnew file mode 100644\nindex 0000000..04bc670\n--- /dev/null\n+++ b/Review.hpp\n@@ -0,0 +1,9 @@\n+/**\n+ * @brief Determines whether a review is required.\n+ * @param changed Indicates whether the item has been modified.\n+ * @param current Indicates whether the item is up to date.\n+ * @param failed Indicates whether the previous check failed.\n+ * @return True if failed or if changed and not current.\n+ * @satisfies DEMO-001\n+ */\n+bool needsReview(bool changed, bool current, bool failed);\n"
+        }
+      },
+      {
+        "accepted": true,
+        "error": null,
+        "review_ms": 41,
+        "elapsed_ms": 6129,
+        "record": {
+          "case": "review-01",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "171f964251d60d04795fec1d7862fd5efa07b81eee8d4de1833ba84f5b057df6",
+          "corpus_version": 1,
+          "elapsed_ms": 6129,
+          "usage": {
+            "prompt_tokens": 141,
+            "completion_tokens": 79,
+            "total_tokens": 220,
+            "prompt_tokens_details": {
+              "cached_tokens": 141
+            }
+          },
+          "finish_reason": "stop",
+          "content": "/**\n * @brief Determines whether a review is required.\n * @param changed Indicates whether the item has been modified.\n * @param current Indicates whether the item is up to date.\n * @param failed Indicates whether the previous check failed.\n * @return True if failed or if changed and not current.\n * @satisfies DEMO-001\n */",
+          "error": null
+        },
+        "preview": {
+          "case": "review-01",
+          "accepted": true,
+          "error": null,
+          "diff": "diff --git a/Review.hpp b/Review.hpp\nnew file mode 100644\nindex 0000000..04bc670\n--- /dev/null\n+++ b/Review.hpp\n@@ -0,0 +1,9 @@\n+/**\n+ * @brief Determines whether a review is required.\n+ * @param changed Indicates whether the item has been modified.\n+ * @param current Indicates whether the item is up to date.\n+ * @param failed Indicates whether the previous check failed.\n+ * @return True if failed or if changed and not current.\n+ * @satisfies DEMO-001\n+ */\n+bool needsReview(bool changed, bool current, bool failed);\n"
+        }
+      },
+      {
+        "accepted": true,
+        "error": null,
+        "review_ms": 45,
+        "elapsed_ms": 6125,
+        "record": {
+          "case": "review-01",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "171f964251d60d04795fec1d7862fd5efa07b81eee8d4de1833ba84f5b057df6",
+          "corpus_version": 1,
+          "elapsed_ms": 6125,
+          "usage": {
+            "prompt_tokens": 141,
+            "completion_tokens": 79,
+            "total_tokens": 220,
+            "prompt_tokens_details": {
+              "cached_tokens": 141
+            }
+          },
+          "finish_reason": "stop",
+          "content": "/**\n * @brief Determines whether a review is required.\n * @param changed Indicates whether the item has been modified.\n * @param current Indicates whether the item is up to date.\n * @param failed Indicates whether the previous check failed.\n * @return True if failed or if changed and not current.\n * @satisfies DEMO-001\n */",
+          "error": null
+        },
+        "preview": {
+          "case": "review-01",
+          "accepted": true,
+          "error": null,
+          "diff": "diff --git a/Review.hpp b/Review.hpp\nnew file mode 100644\nindex 0000000..04bc670\n--- /dev/null\n+++ b/Review.hpp\n@@ -0,0 +1,9 @@\n+/**\n+ * @brief Determines whether a review is required.\n+ * @param changed Indicates whether the item has been modified.\n+ * @param current Indicates whether the item is up to date.\n+ * @param failed Indicates whether the previous check failed.\n+ * @return True if failed or if changed and not current.\n+ * @satisfies DEMO-001\n+ */\n+bool needsReview(bool changed, bool current, bool failed);\n"
+        }
+      }
+    ]
+  }
+}

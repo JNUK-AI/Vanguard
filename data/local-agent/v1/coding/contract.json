@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "files": {"read": [], "write": []},
+  "budget": {"input_tokens": 2048, "output_tokens": 512, "timeout_ms": 30000, "attempts": 1},
+  "tasks": {
+    "implementation": {
+      "inputs": ["declaration", "rule"],
+      "instruction": "Implement the supplied C++23 function. Return only a single return statement ending in a semicolon. Use only offset, length, decimal integers, parentheses, +, -, comparisons and Boolean operators. No casts, comments or Markdown."
+    },
+    "tests": {
+      "inputs": ["declaration", "rule"],
+      "instruction": "Write exhaustive C++23 compile-time unit tests for the supplied function. Return only eight lines of the form static_assert(ready(a, b, c) == expected); replacing all four placeholders with true or false literals. No comments or Markdown."
+    },
+    "correction": {
+      "inputs": ["source", "findings"],
+      "instruction": "Correct the two Vanguard findings in this C++23 snippet. Remove the using directive, qualify the type with its namespace and use nullptr. Keep all other tokens and behaviour unchanged. Return the complete snippet only. No comments or Markdown."
+    }
+  }
+}

@@ -37,6 +37,14 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-019` | `REQ-VG-019-01`..`REQ-VG-019-06` | `vanguard/adjudication.py`, `vanguard/rule_corpus.py`, `vanguard/assurance_history.py`, `vanguard/rule_promotion.py` | `verified` / `runtime` |
 | `REQ-VG-020` | `REQ-VG-020-01`..`REQ-VG-020-06` | `vanguard/consumer_portfolio.py`, `vanguard/change_impact.py`, `vanguard/assurance_debt.py` | `verified` / `runtime` |
 | `REQ-VG-021` | `REQ-VG-021-01`..`REQ-VG-021-13` | `vanguard/incident_routing.py`, `vanguard/incident_policy.py`, `vanguard/incident_reconcile.py`, `vanguard/incident_eval.py`, `vanguard/incident_eval_policy.py`, `vanguard/incident_eval_evidence.py` | `verified` / `runtime` |
+| `REQ-VG-022` | `REQ-VG-022-01`..`REQ-VG-022-03` | `data/local-agent/v1/` | `runtime` |
+| `REQ-VG-023` | `REQ-VG-023-01`..`REQ-VG-023-04` | `scripts/local_agent/Dispatcher.cpp` | `runtime` |
+| `REQ-VG-024` | `REQ-VG-024-01`..`REQ-VG-024-04` | `scripts/local_agent/Review.cpp`, `scripts/local_agent/Preview.cpp` | `runtime` |
+| `REQ-VG-025` | `REQ-VG-025-01`..`REQ-VG-025-03` | `scripts/local_agent/Dispatcher.cpp`, `tests/local_experiments.py` | `runtime` |
+| `REQ-VG-026` | `REQ-VG-026-01`..`REQ-VG-026-03` | `tests/local_savings.py`, `tests/local_accounting.py` | `runtime` |
+| `REQ-VG-027` | `REQ-VG-027-01`..`REQ-VG-027-08` | `tests/local_qualification.py`, `tests/local_coding.py`, `tests/local_coding_review.py` | `runtime` |
+| `REQ-VG-028` | `REQ-VG-028-01`..`REQ-VG-028-03` | `scripts/local_agent/delegate.py` | `runtime` |
+| `REQ-VG-029` | `REQ-VG-029-01`..`REQ-VG-029-08` | `scripts/local_agent/packages.py`, `scripts/local_agent/JsonProbe.cpp`, `tests/local_packages.py`, `scripts/local_agent/delegate.py`, `tests/replay_packages.py` | `runtime` |
 
 ## Mandatory Verification Commands
 
@@ -103,3 +111,35 @@ Discover workspace skills under `.agents/skills/*/SKILL.md` (`16` skills):
 - **Escapes and Rule Governance:** `defect-escape-analysis`, `verification-rule-development`, `verification-integrity-review`.
 - **Corpus and History:** `regression-corpus-maintenance`, `post-release-assessment`.
 - **Portfolio, Impact, Debt, and Releases:** `cross-project-validation`, `change-impact-analysis`, `assurance-debt-review`, `release-assurance-review`.
+
+## Automatic delegation for Codex
+
+Codex owns planning, independent review, integration and fallback.
+During task decomposition, automatically route exact matches from the table below.
+Use the Vanguard root and run `python3 -m scripts.local_agent.delegate CASE`.
+Do not ask the user to choose a model. Respect project assignments and explicit offline requests.
+Skip routing inside a review or fallback session and during normal build and assurance gates.
+
+| Case | Exact task |
+| --- | --- |
+| `evidence-01` | Generate the missing, stale, fail and pass example table for the three corpus flags. |
+| `review-01` | Document the corpus `needsReview` predicate with `DEMO-001`. |
+| `implementation` | Implement the 32-byte `fits` predicate for byte offset and length. |
+| `tests` | Generate eight compile-time assertions for the three-flag `ready` predicate. |
+| `correction` | Correct the two namespace and null pointer findings in the supplied `demo::Item` fixture. |
+
+Check the precise inputs in `data/local-agent/v1/evaluation.json` and `data/local-agent/v1/coding/evaluation.json`.
+Never substitute an example for a different task. Keep changed inputs and source files with Codex.
+
+Use only an accepted proposal with exit status zero. Inspect the result before any integration.
+On unavailable tooling, disabled routing or unresolved work, complete the original task in the active Codex session.
+Never repeat a failed dispatch. Keep normal project tests and review gates in force.
+
+### Parameterised Phase 1 fixtures
+
+For an eligible package in `data/local-agent/v2/approval.json`, route history fixture generation through the same command with `-`.
+Pass one JSON object on standard input. Use version 2, package `VG-01` or `VO-01`, total and prevented.
+Use integer counters from zero to nine. The prevented count cannot exceed the total.
+
+See `data/local-agent/v2/README.md` for precise output and review rules.
+Never include paths or source. Missing approval keeps the task with Codex.

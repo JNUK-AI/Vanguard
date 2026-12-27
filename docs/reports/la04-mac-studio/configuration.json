@@ -1,0 +1,68 @@
+{
+  "endpoint": "http://m1-mac-studio:9999/v1",
+  "server": "mqServe",
+  "server_revision": null,
+  "settings_source": "Operator launch log, 2026-12-27. Server revision and live memory pressure unavailable.",
+  "host": "M1 Mac Studio Max 32 GB",
+  "model": "Qwen3.5-4B",
+  "quantisation": "Q4_K_M",
+  "context": 32768,
+  "slots": 2,
+  "draft": "Qwen3.5-0.8B-Q4_K_M",
+  "draft_context": 32768,
+  "spec_k": 4,
+  "kv_cache": "q8_0",
+  "temperature": 0,
+  "max_tokens": 512,
+  "timeout_ms": 30000,
+  "repetitions": 3,
+  "prompt_version": 1,
+  "screen": "Require 3 of 3 first-pass structural acceptances per case and condition. No delegation approval in LA-04.",
+  "proposed_review_limit_seconds_per_task": 60,
+  "started": "2026-12-27T21:04:17.952587+00:00",
+  "probes": {
+    "thinking_confirmed": true,
+    "thinking_off": {
+      "status": 200,
+      "reasoning": false,
+      "error": null,
+      "usage": {
+        "prompt_tokens": 28,
+        "completion_tokens": 5,
+        "total_tokens": 33,
+        "prompt_tokens_details": {
+          "cached_tokens": 26
+        }
+      }
+    },
+    "thinking_on": {
+      "status": 200,
+      "reasoning": true,
+      "error": null,
+      "usage": {
+        "prompt_tokens": 26,
+        "completion_tokens": 60,
+        "total_tokens": 86,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    "E3": "unsupported",
+    "schema_probe": {
+      "status": 400,
+      "reasoning": false,
+      "error": {
+        "message": "invalid request: unsupported response_format 'json_schema' (only 'text')",
+        "type": "invalid_request_error"
+      },
+      "usage": null
+    }
+  },
+  "hashes": {
+    "local-dispatch": "1179c8b271fdefd6bb6d9f34f216816ef15128633ecd8c9e931ca83ec779861c",
+    "local-review": "5b9b7c85bba5bff3b94c9f8d83f4edf460904102bdea35c363f36dac2c708d2e",
+    "examples.json": "7c213cc9d174b137f976d18f7d7301c48c09d27b9aaa7289b958a2ffb6e2f10a",
+    "local_experiments.py": "637c03085641a0d7bd8fe280f238c74ac21b8545e23b1f0c15e52430626d1e10"
+  }
+}

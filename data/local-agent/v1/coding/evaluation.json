@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "cases": [
+    {"id":"implementation","task":"implementation","inputs":{"declaration":"constexpr bool fits(unsigned char offset, unsigned char length) noexcept","rule":"A buffer contains 32 bytes. Return true exactly when the half-open range starting at offset with the given length fits. Empty ranges are valid up to and including offset 32. Each input ranges from 0 to 255."}},
+    {"id":"tests","task":"tests","inputs":{"declaration":"constexpr bool ready(bool present, bool current, bool blocked) noexcept","rule":"Return true only when the item is present and current and is not blocked. Return false otherwise."}},
+    {"id":"correction","task":"correction","inputs":{"source":"using namespace demo;\nconstexpr bool valid(const Item* item) noexcept { return item != NULL; }","findings":["MISRA-M23-006","MISRA-M23-010"]}}
+  ]
+}

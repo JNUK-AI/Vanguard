@@ -1,0 +1,18 @@
+[
+  {
+    "name": "stream",
+    "status": 200,
+    "finish": "stop",
+    "content": "[\n[\ntrue\n,\nfalse\n,\ntrue\n,\n\"missing\"\n]\n,\n[\ntrue\n,\nfalse\n,\ntrue\n,\n\"missing\"\n]\n,\n[\ntrue\n,\nfalse\n,\ntrue\n,\n\"missing\"\n]\n,\n[\ntrue\n,\nfalse\n,\ntrue\n,\n\"missing\"\n]\n]",
+    "done": true,
+    "passed": true
+  },
+  {
+    "name": "literal",
+    "status": 200,
+    "finish": "stop",
+    "content": "[\"A   B\"]",
+    "done": false,
+    "passed": true
+  }
+]

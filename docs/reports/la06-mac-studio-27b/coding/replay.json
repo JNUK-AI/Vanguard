@@ -1,0 +1,317 @@
+{
+  "before": "65c8ab5896c8062b33fc69afed25476990f571b6baa72adc50de0e6139231b1b",
+  "after": "65c8ab5896c8062b33fc69afed25476990f571b6baa72adc50de0e6139231b1b",
+  "controls": {
+    "implementation": {
+      "accepted": "return offset + length <= 32;",
+      "rejected": "return offset + length < 32;",
+      "reason": "implementation"
+    },
+    "tests": {
+      "accepted": "static_assert(ready(false, false, false) == false);\nstatic_assert(ready(false, false, true) == false);\nstatic_assert(ready(false, true, false) == false);\nstatic_assert(ready(false, true, true) == false);\nstatic_assert(ready(true, false, false) == false);\nstatic_assert(ready(true, false, true) == false);\nstatic_assert(ready(true, true, false) == true);\nstatic_assert(ready(true, true, true) == false);",
+      "rejected": "static_assert(ready(false, false, false) == false);",
+      "reason": "surviving_mutant"
+    },
+    "correction": {
+      "accepted": "constexpr bool valid(const demo::Item* item) noexcept { return item != nullptr; }",
+      "rejected": "using namespace demo;\nconstexpr bool valid(const Item* item) noexcept { return item != NULL; }",
+      "reason": "scope"
+    }
+  },
+  "trials": {
+    "implementation": [
+      {
+        "provider": "local",
+        "text": "return offset + length <= 32;",
+        "error": null,
+        "elapsed_ms": 2309,
+        "record": {
+          "case": "implementation",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 2309,
+          "usage": {
+            "prompt_tokens": 129,
+            "completion_tokens": 9,
+            "total_tokens": 138,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "return offset + length <= 32;",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 129,
+          "output_tokens": 9
+        },
+        "review": null,
+        "review_ms": 176,
+        "accepted": true
+      },
+      {
+        "provider": "local",
+        "text": "return offset + length <= 32;",
+        "error": null,
+        "elapsed_ms": 2347,
+        "record": {
+          "case": "implementation",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 2347,
+          "usage": {
+            "prompt_tokens": 129,
+            "completion_tokens": 9,
+            "total_tokens": 138,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "return offset + length <= 32;",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 129,
+          "output_tokens": 9
+        },
+        "review": null,
+        "review_ms": 176,
+        "accepted": true
+      },
+      {
+        "provider": "local",
+        "text": "return offset + length <= 32;",
+        "error": null,
+        "elapsed_ms": 882,
+        "record": {
+          "case": "implementation",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 882,
+          "usage": {
+            "prompt_tokens": 129,
+            "completion_tokens": 9,
+            "total_tokens": 138,
+            "prompt_tokens_details": {
+              "cached_tokens": 127
+            }
+          },
+          "finish_reason": "stop",
+          "content": "return offset + length <= 32;",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 129,
+          "output_tokens": 9
+        },
+        "review": null,
+        "review_ms": 179,
+        "accepted": true
+      }
+    ],
+    "tests": [
+      {
+        "provider": "local",
+        "text": "static_assert(ready(true, true, false) == true);\nstatic_assert(ready(true, true, true) == false);\nstatic_assert(ready(true, false, false) == false);\nstatic_assert(ready(false, true, false) == false);\nstatic_assert(ready(false, false, false) == false);\nstatic_assert(ready(true, false, true) == false);\nstatic_assert(ready(false, true, true) == false);\nstatic_assert(ready(false, false, true) == false);",
+        "error": null,
+        "elapsed_ms": 9926,
+        "record": {
+          "case": "tests",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 9926,
+          "usage": {
+            "prompt_tokens": 102,
+            "completion_tokens": 111,
+            "total_tokens": 213,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "static_assert(ready(true, true, false) == true);\nstatic_assert(ready(true, true, true) == false);\nstatic_assert(ready(true, false, false) == false);\nstatic_assert(ready(false, true, false) == false);\nstatic_assert(ready(false, false, false) == false);\nstatic_assert(ready(true, false, true) == false);\nstatic_assert(ready(false, true, true) == false);\nstatic_assert(ready(false, false, true) == false);",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 102,
+          "output_tokens": 111
+        },
+        "review": null,
+        "review_ms": 143,
+        "accepted": true
+      },
+      {
+        "provider": "local",
+        "text": "static_assert(ready(true, true, false) == true);\nstatic_assert(ready(true, true, true) == false);\nstatic_assert(ready(true, false, false) == false);\nstatic_assert(ready(false, true, false) == false);\nstatic_assert(ready(false, false, false) == false);\nstatic_assert(ready(true, false, true) == false);\nstatic_assert(ready(false, true, true) == false);\nstatic_assert(ready(false, false, true) == false);",
+        "error": null,
+        "elapsed_ms": 8700,
+        "record": {
+          "case": "tests",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 8700,
+          "usage": {
+            "prompt_tokens": 102,
+            "completion_tokens": 111,
+            "total_tokens": 213,
+            "prompt_tokens_details": {
+              "cached_tokens": 100
+            }
+          },
+          "finish_reason": "stop",
+          "content": "static_assert(ready(true, true, false) == true);\nstatic_assert(ready(true, true, true) == false);\nstatic_assert(ready(true, false, false) == false);\nstatic_assert(ready(false, true, false) == false);\nstatic_assert(ready(false, false, false) == false);\nstatic_assert(ready(true, false, true) == false);\nstatic_assert(ready(false, true, true) == false);\nstatic_assert(ready(false, false, true) == false);",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 102,
+          "output_tokens": 111
+        },
+        "review": null,
+        "review_ms": 148,
+        "accepted": true
+      },
+      {
+        "provider": "local",
+        "text": "static_assert(ready(true, true, false) == true);\nstatic_assert(ready(true, true, true) == false);\nstatic_assert(ready(true, false, false) == false);\nstatic_assert(ready(false, true, false) == false);\nstatic_assert(ready(false, false, false) == false);\nstatic_assert(ready(true, false, true) == false);\nstatic_assert(ready(false, true, true) == false);\nstatic_assert(ready(false, false, true) == false);",
+        "error": null,
+        "elapsed_ms": 8616,
+        "record": {
+          "case": "tests",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 8616,
+          "usage": {
+            "prompt_tokens": 102,
+            "completion_tokens": 111,
+            "total_tokens": 213,
+            "prompt_tokens_details": {
+              "cached_tokens": 102
+            }
+          },
+          "finish_reason": "stop",
+          "content": "static_assert(ready(true, true, false) == true);\nstatic_assert(ready(true, true, true) == false);\nstatic_assert(ready(true, false, false) == false);\nstatic_assert(ready(false, true, false) == false);\nstatic_assert(ready(false, false, false) == false);\nstatic_assert(ready(true, false, true) == false);\nstatic_assert(ready(false, true, true) == false);\nstatic_assert(ready(false, false, true) == false);",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 102,
+          "output_tokens": 111
+        },
+        "review": null,
+        "review_ms": 145,
+        "accepted": true
+      }
+    ],
+    "correction": [
+      {
+        "provider": "local",
+        "text": "constexpr bool valid(const demo::Item* item) noexcept { return item != nullptr; }",
+        "error": null,
+        "elapsed_ms": 2792,
+        "record": {
+          "case": "correction",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 2792,
+          "usage": {
+            "prompt_tokens": 110,
+            "completion_tokens": 18,
+            "total_tokens": 128,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "constexpr bool valid(const demo::Item* item) noexcept { return item != nullptr; }",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 110,
+          "output_tokens": 18
+        },
+        "review": null,
+        "review_ms": 16,
+        "accepted": true
+      },
+      {
+        "provider": "local",
+        "text": "constexpr bool valid(const demo::Item* item) noexcept { return item != nullptr; }",
+        "error": null,
+        "elapsed_ms": 1549,
+        "record": {
+          "case": "correction",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 1549,
+          "usage": {
+            "prompt_tokens": 110,
+            "completion_tokens": 18,
+            "total_tokens": 128,
+            "prompt_tokens_details": {
+              "cached_tokens": 108
+            }
+          },
+          "finish_reason": "stop",
+          "content": "constexpr bool valid(const demo::Item* item) noexcept { return item != nullptr; }",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 110,
+          "output_tokens": 18
+        },
+        "review": null,
+        "review_ms": 16,
+        "accepted": true
+      },
+      {
+        "provider": "local",
+        "text": "constexpr bool valid(const demo::Item* item) noexcept { return item != nullptr; }",
+        "error": null,
+        "elapsed_ms": 2794,
+        "record": {
+          "case": "correction",
+          "model": "Qwen3.8-27B GSQ-RCO",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 2794,
+          "usage": {
+            "prompt_tokens": 110,
+            "completion_tokens": 18,
+            "total_tokens": 128,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "constexpr bool valid(const demo::Item* item) noexcept { return item != nullptr; }",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 110,
+          "output_tokens": 18
+        },
+        "review": null,
+        "review_ms": 16,
+        "accepted": true
+      }
+    ]
+  }
+}

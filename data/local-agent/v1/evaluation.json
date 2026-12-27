@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "evidence-01",
+      "task": "table",
+      "inputs": {
+        "columns": ["exists", "same_revision", "passed"],
+        "labels": ["missing", "stale", "fail", "pass"]
+      }
+    },
+    {
+      "id": "review-01",
+      "task": "comment",
+      "inputs": {
+        "declaration": "bool needsReview(bool changed, bool current, bool failed)",
+        "parameters": ["changed", "current", "failed"],
+        "behaviour": "Return true if failed or if changed and not current.",
+        "requirement": "DEMO-001"
+      }
+    }
+  ]
+}

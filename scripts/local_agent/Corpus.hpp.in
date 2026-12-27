@@ -1,0 +1,17 @@
+#pragma once
+namespace dispatch {
+/// Configured host executable.
+inline constexpr char curl[] = "@CURL_PROGRAM@";
+/// Vanguard base revision at configuration.
+inline constexpr char revision[] = "@REVISION@";
+/// Digest of the exact contract and evaluation inputs.
+inline constexpr char corpusId[] = "@CORPUS_ID@";
+/// Read-only v1 policy.
+inline constexpr char contract[] = R"la(@CONTRACT@)la";
+/// E3 strict evidence response format.
+inline constexpr char evidenceFormat[] = R"la(@FORMAT@)la";
+/// Worked examples for the explicit example condition only.
+inline constexpr char examples[] = R"la(@EXAMPLES@)la";
+/// Request inputs only. Never embed answer keys.
+inline constexpr char evaluation[] = R"la(@EVALUATION@)la";
+}

@@ -3220,4 +3220,788 @@ package VanguardVerification {
             testTargets = "unit_core, coverage_python, resilience_faults";
         }
     }
+
+    verification def VerifyLocalTaskCorpus {
+        doc /* Check LocalTaskCorpus with offline fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-022";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "data/local-agent/v1/contract.json, data/local-agent/v1/evaluation.json, data/local-agent/v1/regressions.json";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_agent_corpus.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyLocalTaskContract {
+        doc /* Check LocalTaskContract with offline fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-022-01";
+            parentRequirementId = "REQ-VG-022";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "data/local-agent/v1/contract.json";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_agent_corpus.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyLocalTaskSeparation {
+        doc /* Check LocalTaskSeparation with offline fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-022-02";
+            parentRequirementId = "REQ-VG-022";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "data/local-agent/v1/evaluation.json";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_agent_corpus.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyLocalTaskRegressions {
+        doc /* Check LocalTaskRegressions with offline fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-022-03";
+            parentRequirementId = "REQ-VG-022";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "data/local-agent/v1/regressions.json";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_agent_corpus.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyLocalDispatch {
+        doc /* Exercise LocalDispatch against a local fixture server. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-023";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/Dispatcher.cpp";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_dispatch.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyLocalDiscovery {
+        doc /* Exercise LocalDiscovery against a local fixture server. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-023-01";
+            parentRequirementId = "REQ-VG-023";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/Dispatcher.cpp";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_dispatch.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyLocalRequest {
+        doc /* Exercise LocalRequest against a local fixture server. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-023-02";
+            parentRequirementId = "REQ-VG-023";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/Dispatcher.cpp";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_dispatch.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyLocalOutcome {
+        doc /* Exercise LocalOutcome against a local fixture server. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-023-03";
+            parentRequirementId = "REQ-VG-023";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/Dispatcher.cpp";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_dispatch.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyLocalFailure {
+        doc /* Exercise LocalFailure against a local fixture server. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-023-04";
+            parentRequirementId = "REQ-VG-023";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/Dispatcher.cpp";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_dispatch.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyLocalReview {
+        doc /* Exercise LocalReview with offline controls and rejection cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-024";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/Review.cpp, scripts/local_agent/Preview.cpp";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_dispatch.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyLocalEvidence {
+        doc /* Exercise LocalEvidence with offline controls and rejection cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-024-01";
+            parentRequirementId = "REQ-VG-024";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/Review.cpp";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_dispatch.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyLocalComment {
+        doc /* Exercise LocalComment with offline controls and rejection cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-024-02";
+            parentRequirementId = "REQ-VG-024";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/Review.cpp";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_dispatch.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyLocalScope {
+        doc /* Exercise LocalScope with offline controls and rejection cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-024-03";
+            parentRequirementId = "REQ-VG-024";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/Review.cpp";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_dispatch.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyLocalIsolation {
+        doc /* Exercise LocalIsolation with offline controls and rejection cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-024-04";
+            parentRequirementId = "REQ-VG-024";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/Preview.cpp";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_dispatch.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyLocalExperiments {
+        doc /* Exercise LocalExperiments against a controlled HTTP fixture. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-025";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/Dispatcher.cpp, tests/local_experiments.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_dispatch.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyLocalConditions {
+        doc /* Exercise LocalConditions against a controlled HTTP fixture. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-025-01";
+            parentRequirementId = "REQ-VG-025";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/Dispatcher.cpp";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_dispatch.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyLocalSchedule {
+        doc /* Exercise LocalSchedule against a controlled HTTP fixture. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-025-02";
+            parentRequirementId = "REQ-VG-025";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/local_experiments.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_dispatch.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyLocalMeasurements {
+        doc /* Exercise LocalMeasurements against a controlled HTTP fixture. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-025-03";
+            parentRequirementId = "REQ-VG-025";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/local_experiments.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_dispatch.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyLocalSavings {
+        doc /* Check LocalSavings with deterministic offline usage records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-026";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/local_savings.py, tests/local_accounting.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_savings.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyLocalPairedReview {
+        doc /* Check LocalPairedReview with deterministic offline usage records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-026-01";
+            parentRequirementId = "REQ-VG-026";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/local_savings.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_savings.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyLocalUsage {
+        doc /* Check LocalUsage with deterministic offline usage records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-026-02";
+            parentRequirementId = "REQ-VG-026";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/local_accounting.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_savings.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyLocalComparison {
+        doc /* Check LocalComparison with deterministic offline usage records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-026-03";
+            parentRequirementId = "REQ-VG-026";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/local_accounting.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_savings.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyAssistantQualification {
+        doc /* Exercise AssistantQualification with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-027";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/local_qualification.py, tests/local_coding.py, tests/local_coding_review.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_qualification.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyQualificationEvidence {
+        doc /* Exercise QualificationEvidence with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-027-01";
+            parentRequirementId = "REQ-VG-027";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/local_qualification.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_qualification.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyQualificationReplay {
+        doc /* Exercise QualificationReplay with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-027-02";
+            parentRequirementId = "REQ-VG-027";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/local_qualification.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_qualification.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyQualificationOffline {
+        doc /* Exercise QualificationOffline with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-027-03";
+            parentRequirementId = "REQ-VG-027";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/local_qualification.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_qualification.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyQualificationFallback {
+        doc /* Exercise QualificationFallback with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-027-04";
+            parentRequirementId = "REQ-VG-027";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/local_qualification.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_qualification.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyBoundedImplementation {
+        doc /* Exercise BoundedImplementation with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-027-05";
+            parentRequirementId = "REQ-VG-027";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/local_coding_review.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_coding.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyBoundedTests {
+        doc /* Exercise BoundedTests with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-027-06";
+            parentRequirementId = "REQ-VG-027";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/local_coding_review.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_coding.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyBoundedCorrection {
+        doc /* Exercise BoundedCorrection with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-027-07";
+            parentRequirementId = "REQ-VG-027";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/local_coding_review.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_coding.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyBoundedQualification {
+        doc /* Exercise BoundedQualification with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-027-08";
+            parentRequirementId = "REQ-VG-027";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/local_coding.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_coding.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyAutomaticDelegation {
+        doc /* Exercise AutomaticDelegation with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-028";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/delegate.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_delegate.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyDelegationScope {
+        doc /* Exercise DelegationScope with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-028-01";
+            parentRequirementId = "REQ-VG-028";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/delegate.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_delegate.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyDelegationReview {
+        doc /* Exercise DelegationReview with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-028-02";
+            parentRequirementId = "REQ-VG-028";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/delegate.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_delegate.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyDelegationFallback {
+        doc /* Exercise DelegationFallback with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-028-03";
+            parentRequirementId = "REQ-VG-028";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/delegate.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_delegate.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyWorkPackageDelegation {
+        doc /* Exercise WorkPackageDelegation with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-029";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/packages.py, scripts/local_agent/JsonProbe.cpp, tests/local_packages.py, scripts/local_agent/delegate.py, tests/replay_packages.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_packages.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyPackageScope {
+        doc /* Exercise PackageScope with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-029-01";
+            parentRequirementId = "REQ-VG-029";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/packages.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_packages.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyPackageReplay {
+        doc /* Exercise PackageReplay with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-029-02";
+            parentRequirementId = "REQ-VG-029";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/packages.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_packages.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyCodecProbe {
+        doc /* Exercise CodecProbe with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-029-03";
+            parentRequirementId = "REQ-VG-029";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/JsonProbe.cpp";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_packages.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyPackageReview {
+        doc /* Exercise PackageReview with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-029-04";
+            parentRequirementId = "REQ-VG-029";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/packages.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_packages.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyPackageBenchmark {
+        doc /* Exercise PackageBenchmark with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-029-05";
+            parentRequirementId = "REQ-VG-029";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/local_packages.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_packages.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyPackageEligibility {
+        doc /* Exercise PackageEligibility with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-029-06";
+            parentRequirementId = "REQ-VG-029";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/local_packages.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_packages.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyPackageRouting {
+        doc /* Exercise PackageRouting with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-029-07";
+            parentRequirementId = "REQ-VG-029";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/delegate.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_packages.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyPackageAudit {
+        doc /* Exercise PackageAudit with positive and adverse qualification records. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-029-08";
+            parentRequirementId = "REQ-VG-029";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/replay_packages.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_local_packages.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
 }

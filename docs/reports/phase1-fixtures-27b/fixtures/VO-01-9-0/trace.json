@@ -1,0 +1,26 @@
+{
+  "decoded": {
+    "observation_id": "OBS-1",
+    "escapes_total": 9,
+    "escapes_prevented": 0
+  },
+  "comma": "error 66 Unexpected character in JSON input",
+  "truncated": "error 65 Unexpected end of JSON input",
+  "baseline": [
+    {
+      "exit": 0,
+      "stdout": "[PASS] Assurance history summarised (1 observation(s), 11 metric(s)).\n",
+      "stderr": ""
+    },
+    {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "[FAIL] 0.json: unreadable history observation (Illegal trailing comma before end of object: line 1 column 66 (char 65))\n"
+    },
+    {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "[FAIL] 0.json: unreadable history observation (Expecting ',' delimiter: line 1 column 66 (char 65))\n"
+    }
+  ]
+}

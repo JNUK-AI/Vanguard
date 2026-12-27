@@ -1,0 +1,62 @@
+{
+  "profile": {
+    "endpoint": "http://m1-mac-studio:9999/v1",
+    "server": "mqServe",
+    "server_revision": null,
+    "settings_source": "Operator log 2026-12-27T22:36:53Z. Server revision and memory pressure unknown.",
+    "host": "M1 Mac Studio Max 32 GB",
+    "model": "Qwen3.8-27B GSQ-RCO",
+    "quantisation": "IQ3_XXS",
+    "context": 32768,
+    "slots": 2,
+    "draft": "Qwen3.5-0.8B Q4_K_M",
+    "kv_cache": "q8_0",
+    "temperature": 0,
+    "max_tokens": 512,
+    "timeout_ms": 30000,
+    "repetitions": 3,
+    "prompt_version": 1,
+    "screen": "Require 3 of 3 first-pass structural acceptances per case and condition. No delegation approval in LA-04.",
+    "proposed_review_limit_seconds_per_task": 60,
+    "startup_estimated_gib": 13.2,
+    "startup_available_gib": 0.1,
+    "spec_k": 4,
+    "draft_context": 32768
+  },
+  "completed": "2026-12-27T22:44:59.645743+00:00",
+  "corpus": "171f964251d60d04795fec1d7862fd5efa07b81eee8d4de1833ba84f5b057df6",
+  "benchmark_hashes": {
+    "local-review": "5b9b7c85bba5bff3b94c9f8d83f4edf460904102bdea35c363f36dac2c708d2e",
+    "local-dispatch": "05b1fd03f29e973dd2865cde730eeecef0d1fc2f2e196b1c0a3a63b3b26fc85b",
+    "local_savings.py": "32e55c6cf3ff3cc97e136ff6ccb3f97d3bc4bc8208388c59a53a1936068eb50d",
+    "evidence-format.json": "1584e81af75213d8cdd7e44036cddec1bc317768121a2cbbfb27b7b3c195b0a7"
+  },
+  "decisions": {
+    "evidence-01": {
+      "eligible": true,
+      "failed": [],
+      "first_pass": 3,
+      "cloud_saving_pct": 100.0,
+      "mode": "schema"
+    },
+    "review-01": {
+      "eligible": true,
+      "failed": [],
+      "first_pass": 3,
+      "cloud_saving_pct": 49.87329205528123,
+      "mode": "plain"
+    }
+  },
+  "fallback": "orchestrator",
+  "offline": {
+    "interfaces": [
+      "lo"
+    ],
+    "error": "transport_error",
+    "exit_code": 0,
+    "run_id": "4ae1fcf212db47d897a235c2fe6dd052",
+    "pre_source_digest": "b80f7be89843d76d84286cdf8424ce116638e4e897ad75a2dd3ccb76147ba0fa",
+    "post_source_digest": "b80f7be89843d76d84286cdf8424ce116638e4e897ad75a2dd3ccb76147ba0fa",
+    "status": "COMPLETE"
+  }
+}

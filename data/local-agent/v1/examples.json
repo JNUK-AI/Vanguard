@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "sample-cache",
+      "task": "table",
+      "inputs": {
+        "columns": ["exists", "same_revision", "passed"],
+        "labels": ["absent", "expired", "invalid", "valid"]
+      },
+      "reply": "[[false,true,false,\"absent\"],[true,false,true,\"expired\"],[true,true,false,\"invalid\"],[true,true,true,\"valid\"]]"
+    },
+    {
+      "id": "sample-window",
+      "task": "comment",
+      "inputs": {
+        "declaration": "bool fits(int width, int limit)",
+        "parameters": ["width", "limit"],
+        "behaviour": "Return true if width does not exceed limit.",
+        "requirement": "SAMPLE-042"
+      },
+      "reply": "/**\n * @brief Check the width limit.\n * @param width Requested width.\n * @param limit Maximum width.\n * @return True if width does not exceed limit.\n * @satisfies SAMPLE-042\n */"
+    }
+  ]
+}

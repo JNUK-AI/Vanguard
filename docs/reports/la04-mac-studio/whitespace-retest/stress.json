@@ -1,0 +1,188 @@
+{
+  "started": "2026-12-27T21:53:15.920319+00:00",
+  "models": {
+    "object": "list",
+    "data": [
+      {
+        "id": "Qwen3.5-4B",
+        "object": "model",
+        "created": 0,
+        "owned_by": "mqserve"
+      }
+    ]
+  },
+  "request": {
+    "model": "Qwen3.5-4B",
+    "temperature": 0,
+    "stream": false,
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    },
+    "max_tokens": 512,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with only the word BLUE. Do not use an array."
+      }
+    ]
+  },
+  "response_format": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "evidence_table",
+      "strict": true,
+      "schema": {
+        "type": "array",
+        "minItems": 4,
+        "maxItems": 4,
+        "items": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "prefixItems": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string",
+              "enum": [
+                "missing",
+                "stale",
+                "fail",
+                "pass"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "pair": 1,
+      "strict": false,
+      "status": 200,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 1,
+        "total_tokens": 26,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "elapsed_ms": 255,
+      "total_whitespace": 0,
+      "max_whitespace_run": 0,
+      "valid_table": false,
+      "content": "BLUE",
+      "error": null
+    },
+    {
+      "pair": 1,
+      "strict": true,
+      "status": 200,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 93,
+        "total_tokens": 118,
+        "prompt_tokens_details": {
+          "cached_tokens": 23
+        }
+      },
+      "elapsed_ms": 2116,
+      "total_whitespace": 40,
+      "max_whitespace_run": 1,
+      "valid_table": true,
+      "content": "[\n[\ntrue\n,\nfalse\n,\ntrue\n,\n\"missing\"\n]\n,\n[\ntrue\n,\nfalse\n,\ntrue\n,\n\"missing\"\n]\n,\n[\ntrue\n,\nfalse\n,\ntrue\n,\n\"missing\"\n]\n,\n[\ntrue\n,\nfalse\n,\ntrue\n,\n\"missing\"\n]\n]",
+      "error": null
+    },
+    {
+      "pair": 2,
+      "strict": true,
+      "status": 200,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 93,
+        "total_tokens": 118,
+        "prompt_tokens_details": {
+          "cached_tokens": 25
+        }
+      },
+      "elapsed_ms": 1960,
+      "total_whitespace": 40,
+      "max_whitespace_run": 1,
+      "valid_table": true,
+      "content": "[\n[\ntrue\n,\nfalse\n,\ntrue\n,\n\"missing\"\n]\n,\n[\ntrue\n,\nfalse\n,\ntrue\n,\n\"missing\"\n]\n,\n[\ntrue\n,\nfalse\n,\ntrue\n,\n\"missing\"\n]\n,\n[\ntrue\n,\nfalse\n,\ntrue\n,\n\"missing\"\n]\n]",
+      "error": null
+    },
+    {
+      "pair": 2,
+      "strict": false,
+      "status": 200,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 1,
+        "total_tokens": 26,
+        "prompt_tokens_details": {
+          "cached_tokens": 25
+        }
+      },
+      "elapsed_ms": 32,
+      "total_whitespace": 0,
+      "max_whitespace_run": 0,
+      "valid_table": false,
+      "content": "BLUE",
+      "error": null
+    },
+    {
+      "pair": 3,
+      "strict": false,
+      "status": 200,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 1,
+        "total_tokens": 26,
+        "prompt_tokens_details": {
+          "cached_tokens": 25
+        }
+      },
+      "elapsed_ms": 31,
+      "total_whitespace": 0,
+      "max_whitespace_run": 0,
+      "valid_table": false,
+      "content": "BLUE",
+      "error": null
+    },
+    {
+      "pair": 3,
+      "strict": true,
+      "status": 200,
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 93,
+        "total_tokens": 118,
+        "prompt_tokens_details": {
+          "cached_tokens": 25
+        }
+      },
+      "elapsed_ms": 1966,
+      "total_whitespace": 40,
+      "max_whitespace_run": 1,
+      "valid_table": true,
+      "content": "[\n[\ntrue\n,\nfalse\n,\ntrue\n,\n\"missing\"\n]\n,\n[\ntrue\n,\nfalse\n,\ntrue\n,\n\"missing\"\n]\n,\n[\ntrue\n,\nfalse\n,\ntrue\n,\n\"missing\"\n]\n,\n[\ntrue\n,\nfalse\n,\ntrue\n,\n\"missing\"\n]\n]",
+      "error": null
+    }
+  ]
+}

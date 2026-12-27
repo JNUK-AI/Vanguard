@@ -116,7 +116,7 @@ class SelfVerificationMutationTests(unittest.TestCase):
     def _copy_self_metadata(self, dst: pathlib.Path) -> None:
         shutil.copy2(ROOT / "vanguard.toml", dst / "vanguard.toml")
         shutil.copy2(ROOT / "vanguard.py", dst / "vanguard.py")
-        for folder in ("sysml", "models", "vanguard", "scripts", "verification", "tests"):
+        for folder in ("sysml", "models", "vanguard", "scripts", "verification", "tests", "data"):
             shutil.copytree(
                 ROOT / folder,
                 dst / folder,

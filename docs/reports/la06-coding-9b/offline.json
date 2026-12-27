@@ -1,0 +1,11 @@
+{
+  "interfaces": [
+    "lo"
+  ],
+  "error": "transport_error",
+  "exit_code": 0,
+  "run_id": "683a75fcec8e453ca5c3f1b8a60baec2",
+  "pre_source_digest": "079ec9f35983595481c3fa40e585b37a7691ec63f0f9dea340216d1180246f71",
+  "post_source_digest": "079ec9f35983595481c3fa40e585b37a7691ec63f0f9dea340216d1180246f71",
+  "status": "COMPLETE"
+}

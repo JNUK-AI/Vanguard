@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "escape_id": "ESC-2026-004",
+  "project": "vanguard",
+  "observed_revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+  "vanguard_revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+  "environment": "native-linux-x86_64",
+  "expected_behaviour": "Archived LA-05 runners match their recorded hashes after reconstruction.",
+  "actual_behaviour": "In the pending Phase 0 changes above the base revision, the old 4B patch yielded 0391ac13 instead of 8f66ad08. The 9B runner lacked a reconstruction patch.",
+  "reproduction": "Apply the earlier 4B patch to the generalised runner in a temporary checkout. Compare the resulting hash with the recorded configuration. Run python3 -m unittest tests.test_local_savings.SavingsTests.test_archived_runner_identity for the corrected versions.",
+  "severity": "low",
+  "violated_obligation": "REQ-VG-027-01",
+  "primary_cause": "ESC-PROVENANCE",
+  "secondary_causes": ["ESC-TEST"],
+  "exposure_class": "pre_release",
+  "state": "validated",
+  "disposition": "prevented",
+  "disposition_rationale": "Both patches now reverse the later changes to scheduling and delivery. A regression checks both hashes without model calls.",
+  "correction_ref": "docs/reports/la05-mac-studio/measurement-version.diff",
+  "verification_link": "tests/test_local_savings.py",
+  "evidence_refs": ["docs/reports/la05-mac-studio/configuration.json", "docs/reports/la05-mac-studio-9b/configuration.json", "docs/reports/la05-mac-studio-9b/measurement-version.diff", "tests/test_local_savings.py"]
+}

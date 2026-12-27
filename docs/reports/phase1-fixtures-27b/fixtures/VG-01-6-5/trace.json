@@ -1,0 +1,41 @@
+{
+  "valid": {
+    "exit": 0,
+    "stdout": "[PASS] Assurance history summarised (1 observation(s), 11 metric(s)).\n",
+    "stderr": ""
+  },
+  "duplicate": {
+    "exit": 0,
+    "stdout": "[PASS] Assurance history summarised (1 observation(s), 11 metric(s)).\n",
+    "stderr": ""
+  },
+  "conflict": {
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[FAIL] Conflicting duplicate observation_id 'OBS-1'.\n"
+  },
+  "empty": {
+    "exit": 0,
+    "stdout": "[PASS] Assurance history summarised (0 observation(s), 11 metric(s)).\n",
+    "stderr": ""
+  },
+  "missing": {
+    "exit": 0,
+    "stdout": "[PASS] Assurance history summarised (0 observation(s), 11 metric(s)).\n",
+    "stderr": ""
+  },
+  "malformed": {
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[FAIL] 0.json: unreadable history observation (Expecting ',' delimiter: line 1 column 66 (char 65))\n"
+  },
+  "prevention": {
+    "name": "automated_prevention",
+    "numerator": 5,
+    "denominator": 6,
+    "unit": "ratio",
+    "available": true,
+    "status": "measured",
+    "value": 0.833333
+  }
+}

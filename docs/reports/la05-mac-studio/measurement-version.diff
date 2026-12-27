@@ -1,0 +1,80 @@
+--- tests/local_savings.py
++++ tests/local_savings.py
+@@ -25,10 +25,10 @@
+     return round((time.monotonic() - start) * 1000)
+
+
+-def schedule(repetitions, cases=CASES):
++def schedule(repetitions):
+     """Keep both arms adjacent and reverse the order at each repetition."""
+     for index in range(repetitions):
+-        for case in cases[::(-1 if index % 2 else 1)]:
++        for case in CASES[::(-1 if index % 2 else 1)]:
+             for arm in (("assisted", "cloud") if index % 2 else ("cloud", "assisted")):
+                 yield index + 1, case, arm
+
+@@ -103,26 +103,23 @@
+     return result
+
+
+-def deliver(config, pair, case, arm, generate=None):
++def deliver(config, pair, case, arm):
+     """Allow one fresh cloud fallback after rejection. No retries after a pass."""
+     start = time.monotonic()
+-    generate = generate or attempt
+-    attempts = [generate(config, case, "local" if arm == "assisted" else "cloud")]
++    attempts = [attempt(config, case, "local" if arm == "assisted" else "cloud")]
+     if attempts[0]["error"]:
+-        attempts.append(generate(config, case, "cloud"))
++        attempts.append(attempt(config, case, "cloud"))
+     return dict(pair=pair, case=case, arm=arm, attempts=attempts, elapsed_ms=elapsed(start))
+
+
+-def configuration(profile_path=DATA / "mac-studio.json"):
++def configuration():
+     """Pin the task prompts, programme versions, scoring thresholds and input digests."""
+     contract = (DATA / "contract.json").read_bytes()
+     evaluation = (DATA / "evaluation.json").read_bytes()
+     tasks = json.loads(contract)["tasks"]
+     prompts = {c["id"]: tasks[c["task"]]["instruction"] + "\n" +
+                json.dumps(c["inputs"], separators=(",", ":")) for c in json.loads(evaluation)["cases"]}
+-    profile = json.loads(profile_path.read_text())
+-    if profile["repetitions"] < 3 or (profile["max_tokens"], profile["temperature"], profile["timeout_ms"]) != (512, 0, 30000):
+-        raise ValueError("Require three or more repetitions and the fixed LA-04 generation settings")
++    profile = json.loads((DATA / "mac-studio.json").read_text())
+     paths = (BIN / "local-review", BIN / "local-dispatch", Path(__file__), DATA / "evidence-format.json")
+     return dict(profile, started=datetime.now(timezone.utc).isoformat(), prompts=prompts, rubric=RUBRIC,
+                 cli=CLI, cloud_model="Codex CLI default", version=subprocess.check_output(["codex", "--version"], text=True).strip(),
+@@ -131,9 +128,9 @@
+                 corpus=sha256(contract+b"|"+evaluation).hexdigest(), first_pass_required=1.0, max_review_ms=60000)
+
+
+-def run(folder, profile):
++def run(folder):
+     """Write a durable measurement after each delivery. Require explicit live invocation."""
+-    config = configuration(profile)
++    config = configuration()
+     folder.mkdir(parents=True, exist_ok=False)
+     (folder / "configuration.json").write_text(json.dumps(config, indent=2) + "\n")
+     with (folder / "deliveries.jsonl").open("x") as stream:
+@@ -141,15 +138,14 @@
+             row = deliver(config, *job)
+             print(json.dumps(row), file=stream, flush=True)
+             print(*job, row["elapsed_ms"], [a["error"] for a in row["attempts"]], flush=True)
+-            calls = (c for a in row["attempts"] for c in (a, a["review"]) if c)
+-            if any(c["usage"] is None for c in calls):
+-                raise RuntimeError("Unmeasured inference. Stop before incurring more usage.")
++            for generation in row["attempts"]:
++                for call in (generation, generation["review"]):
++                    if call and call["usage"] is None:
++                        raise RuntimeError("Unmeasured inference. Stop before incurring more usage.")
+
+
+ if __name__ == "__main__":
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument("--live", required=True, action="store_true")
+     parser.add_argument("directory", type=Path)
+-    parser.add_argument("--profile", type=Path, default=DATA / "mac-studio.json")
+-    args = parser.parse_args()
+-    run(args.directory, args.profile)
++    run(parser.parse_args().directory)

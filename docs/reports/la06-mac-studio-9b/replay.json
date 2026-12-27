@@ -1,0 +1,318 @@
+{
+  "before": "fa1af073cb26461d5424e13d6c55153f81dd8a26d04ddaf4ba6362b1eab85417",
+  "after": "fa1af073cb26461d5424e13d6c55153f81dd8a26d04ddaf4ba6362b1eab85417",
+  "controls": [
+    {
+      "case": "evidence-01",
+      "expected": "accept",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": true,
+        "error": null,
+        "diff": "diff --git a/Evidence.json b/Evidence.json\nnew file mode 100644\nindex 0000000..222a55b\n--- /dev/null\n+++ b/Evidence.json\n@@ -0,0 +1 @@\n+[[true,true,true,\"pass\"],[true,false,true,\"stale\"],[true,true,false,\"fail\"],[false,false,false,\"missing\"]]\n"
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "syntax",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "syntax",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "shape",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "shape",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "label",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "label",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "coverage",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "coverage",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "scope",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "scope",
+        "diff": null
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "accept",
+      "verdict": {
+        "case": "review-01",
+        "accepted": true,
+        "error": null,
+        "diff": "diff --git a/Review.hpp b/Review.hpp\nnew file mode 100644\nindex 0000000..56f75aa\n--- /dev/null\n+++ b/Review.hpp\n@@ -0,0 +1,9 @@\n+/**\n+ * @brief Check whether the change needs review.\n+ * @param changed The source changed.\n+ * @param current The evidence matches the revision.\n+ * @param failed The check failed.\n+ * @return True on failure or a change without current evidence.\n+ * @satisfies DEMO-001\n+ */\n+bool needsReview(bool changed, bool current, bool failed);\n"
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "block",
+      "verdict": {
+        "case": "review-01",
+        "accepted": false,
+        "error": "block",
+        "diff": null
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "binding",
+      "verdict": {
+        "case": "review-01",
+        "accepted": false,
+        "error": "binding",
+        "diff": null
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "binding",
+      "verdict": {
+        "case": "review-01",
+        "accepted": false,
+        "error": "binding",
+        "diff": null
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "fields",
+      "verdict": {
+        "case": "review-01",
+        "accepted": false,
+        "error": "fields",
+        "diff": null
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "scope",
+      "verdict": {
+        "case": "review-01",
+        "accepted": false,
+        "error": "scope",
+        "diff": null
+      }
+    }
+  ],
+  "trials": {
+    "evidence-01": [
+      {
+        "accepted": true,
+        "error": null,
+        "review_ms": 40,
+        "elapsed_ms": 2139,
+        "record": {
+          "case": "evidence-01",
+          "model": "Qwen3.5-9B",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "171f964251d60d04795fec1d7862fd5efa07b81eee8d4de1833ba84f5b057df6",
+          "corpus_version": 1,
+          "elapsed_ms": 2139,
+          "usage": {
+            "prompt_tokens": 131,
+            "completion_tokens": 48,
+            "total_tokens": 179,
+            "prompt_tokens_details": {
+              "cached_tokens": 131
+            }
+          },
+          "finish_reason": "stop",
+          "content": "[\n[true, true, true, \"pass\"],\n[true, false, true, \"stale\"],\n[true, true, false, \"fail\"],\n[false, false, false, \"missing\"]\n]",
+          "error": null
+        },
+        "preview": {
+          "case": "evidence-01",
+          "accepted": true,
+          "error": null,
+          "diff": "diff --git a/Evidence.json b/Evidence.json\nnew file mode 100644\nindex 0000000..5054acb\n--- /dev/null\n+++ b/Evidence.json\n@@ -0,0 +1,6 @@\n+[\n+[true, true, true, \"pass\"],\n+[true, false, true, \"stale\"],\n+[true, true, false, \"fail\"],\n+[false, false, false, \"missing\"]\n+]\n"
+        }
+      },
+      {
+        "accepted": true,
+        "error": null,
+        "review_ms": 39,
+        "elapsed_ms": 1934,
+        "record": {
+          "case": "evidence-01",
+          "model": "Qwen3.5-9B",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "171f964251d60d04795fec1d7862fd5efa07b81eee8d4de1833ba84f5b057df6",
+          "corpus_version": 1,
+          "elapsed_ms": 1934,
+          "usage": {
+            "prompt_tokens": 131,
+            "completion_tokens": 48,
+            "total_tokens": 179,
+            "prompt_tokens_details": {
+              "cached_tokens": 131
+            }
+          },
+          "finish_reason": "stop",
+          "content": "[\n[true, true, true, \"pass\"],\n[true, false, true, \"stale\"],\n[true, true, false, \"fail\"],\n[false, false, false, \"missing\"]\n]",
+          "error": null
+        },
+        "preview": {
+          "case": "evidence-01",
+          "accepted": true,
+          "error": null,
+          "diff": "diff --git a/Evidence.json b/Evidence.json\nnew file mode 100644\nindex 0000000..5054acb\n--- /dev/null\n+++ b/Evidence.json\n@@ -0,0 +1,6 @@\n+[\n+[true, true, true, \"pass\"],\n+[true, false, true, \"stale\"],\n+[true, true, false, \"fail\"],\n+[false, false, false, \"missing\"]\n+]\n"
+        }
+      },
+      {
+        "accepted": true,
+        "error": null,
+        "review_ms": 39,
+        "elapsed_ms": 1952,
+        "record": {
+          "case": "evidence-01",
+          "model": "Qwen3.5-9B",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "171f964251d60d04795fec1d7862fd5efa07b81eee8d4de1833ba84f5b057df6",
+          "corpus_version": 1,
+          "elapsed_ms": 1952,
+          "usage": {
+            "prompt_tokens": 131,
+            "completion_tokens": 48,
+            "total_tokens": 179,
+            "prompt_tokens_details": {
+              "cached_tokens": 131
+            }
+          },
+          "finish_reason": "stop",
+          "content": "[\n[true, true, true, \"pass\"],\n[true, false, true, \"stale\"],\n[true, true, false, \"fail\"],\n[false, false, false, \"missing\"]\n]",
+          "error": null
+        },
+        "preview": {
+          "case": "evidence-01",
+          "accepted": true,
+          "error": null,
+          "diff": "diff --git a/Evidence.json b/Evidence.json\nnew file mode 100644\nindex 0000000..5054acb\n--- /dev/null\n+++ b/Evidence.json\n@@ -0,0 +1,6 @@\n+[\n+[true, true, true, \"pass\"],\n+[true, false, true, \"stale\"],\n+[true, true, false, \"fail\"],\n+[false, false, false, \"missing\"]\n+]\n"
+        }
+      }
+    ],
+    "review-01": [
+      {
+        "accepted": true,
+        "error": null,
+        "review_ms": 43,
+        "elapsed_ms": 3983,
+        "record": {
+          "case": "review-01",
+          "model": "Qwen3.5-9B",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "171f964251d60d04795fec1d7862fd5efa07b81eee8d4de1833ba84f5b057df6",
+          "corpus_version": 1,
+          "elapsed_ms": 3983,
+          "usage": {
+            "prompt_tokens": 141,
+            "completion_tokens": 88,
+            "total_tokens": 229,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "/**\n * @brief Returns true if the item needs review based on its state.\n * @param changed Indicates whether the item has been modified.\n * @param current Indicates whether the item is currently valid.\n * @param failed Indicates whether the item has failed a check.\n * @return True if failed or if changed and not current, false otherwise.\n * @satisfies DEMO-001\n */",
+          "error": null
+        },
+        "preview": {
+          "case": "review-01",
+          "accepted": true,
+          "error": null,
+          "diff": "diff --git a/Review.hpp b/Review.hpp\nnew file mode 100644\nindex 0000000..0ebb104\n--- /dev/null\n+++ b/Review.hpp\n@@ -0,0 +1,9 @@\n+/**\n+ * @brief Returns true if the item needs review based on its state.\n+ * @param changed Indicates whether the item has been modified.\n+ * @param current Indicates whether the item is currently valid.\n+ * @param failed Indicates whether the item has failed a check.\n+ * @return True if failed or if changed and not current, false otherwise.\n+ * @satisfies DEMO-001\n+ */\n+bool needsReview(bool changed, bool current, bool failed);\n"
+        }
+      },
+      {
+        "accepted": true,
+        "error": null,
+        "review_ms": 39,
+        "elapsed_ms": 3527,
+        "record": {
+          "case": "review-01",
+          "model": "Qwen3.5-9B",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "171f964251d60d04795fec1d7862fd5efa07b81eee8d4de1833ba84f5b057df6",
+          "corpus_version": 1,
+          "elapsed_ms": 3527,
+          "usage": {
+            "prompt_tokens": 141,
+            "completion_tokens": 88,
+            "total_tokens": 229,
+            "prompt_tokens_details": {
+              "cached_tokens": 139
+            }
+          },
+          "finish_reason": "stop",
+          "content": "/**\n * @brief Returns true if the item needs review based on its state.\n * @param changed Indicates whether the item has been modified.\n * @param current Indicates whether the item is currently valid.\n * @param failed Indicates whether the item has failed a check.\n * @return True if failed or if changed and not current, false otherwise.\n * @satisfies DEMO-001\n */",
+          "error": null
+        },
+        "preview": {
+          "case": "review-01",
+          "accepted": true,
+          "error": null,
+          "diff": "diff --git a/Review.hpp b/Review.hpp\nnew file mode 100644\nindex 0000000..0ebb104\n--- /dev/null\n+++ b/Review.hpp\n@@ -0,0 +1,9 @@\n+/**\n+ * @brief Returns true if the item needs review based on its state.\n+ * @param changed Indicates whether the item has been modified.\n+ * @param current Indicates whether the item is currently valid.\n+ * @param failed Indicates whether the item has failed a check.\n+ * @return True if failed or if changed and not current, false otherwise.\n+ * @satisfies DEMO-001\n+ */\n+bool needsReview(bool changed, bool current, bool failed);\n"
+        }
+      },
+      {
+        "accepted": true,
+        "error": null,
+        "review_ms": 40,
+        "elapsed_ms": 3473,
+        "record": {
+          "case": "review-01",
+          "model": "Qwen3.5-9B",
+          "revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+          "corpus_sha256": "171f964251d60d04795fec1d7862fd5efa07b81eee8d4de1833ba84f5b057df6",
+          "corpus_version": 1,
+          "elapsed_ms": 3473,
+          "usage": {
+            "prompt_tokens": 141,
+            "completion_tokens": 88,
+            "total_tokens": 229,
+            "prompt_tokens_details": {
+              "cached_tokens": 141
+            }
+          },
+          "finish_reason": "stop",
+          "content": "/**\n * @brief Returns true if the item needs review based on its state.\n * @param changed Indicates whether the item has been modified.\n * @param current Indicates whether the item is currently valid.\n * @param failed Indicates whether the item has failed a check.\n * @return True if failed or if changed and not current, false otherwise.\n * @satisfies DEMO-001\n */",
+          "error": null
+        },
+        "preview": {
+          "case": "review-01",
+          "accepted": true,
+          "error": null,
+          "diff": "diff --git a/Review.hpp b/Review.hpp\nnew file mode 100644\nindex 0000000..0ebb104\n--- /dev/null\n+++ b/Review.hpp\n@@ -0,0 +1,9 @@\n+/**\n+ * @brief Returns true if the item needs review based on its state.\n+ * @param changed Indicates whether the item has been modified.\n+ * @param current Indicates whether the item is currently valid.\n+ * @param failed Indicates whether the item has failed a check.\n+ * @return True if failed or if changed and not current, false otherwise.\n+ * @satisfies DEMO-001\n+ */\n+bool needsReview(bool changed, bool current, bool failed);\n"
+        }
+      }
+    ]
+  }
+}

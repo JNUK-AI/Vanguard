@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "files": {"read": [], "write": []},
+  "budget": {"input_tokens": 2048, "output_tokens": 512, "timeout_ms": 30000, "attempts": 1},
+  "tasks": {
+    "table": {
+      "inputs": ["columns", "labels"],
+      "instruction": "Return one JSON array of four rows. Each row is an array of three JSON booleans and one label string. Use true or false only for each input, even when irrelevant. The first three cells follow columns in the given order. Select labels in order: absent result, outdated revision, failed current test, passed current test. Absence takes priority over revision, then revision over test outcome. Include a passing test from an outdated revision. Use each label once. Return JSON only.",
+      "output": {"type": "array", "minItems": 4, "maxItems": 4, "items": {
+        "type": "array", "minItems": 4, "maxItems": 4,
+        "prefixItems": [{"type":"boolean"}, {"type":"boolean"}, {"type":"boolean"}, {"type":"string"}]
+      }},
+      "checks": ["syntax", "shape", "label", "coverage"]
+    },
+    "comment": {
+      "inputs": ["declaration", "parameters", "behaviour", "requirement"],
+      "instruction": "Write one Doxygen block only. Begin with /** and end with a line containing one space followed by */. Prefix each interior line with one space, an asterisk and one space. Write @brief, one @param per named parameter in order, @return, then @satisfies with the exact requirement. Give each description on its tag line. Use plain prose without extra tags or asterisks.",
+      "output": {"type": "string", "pattern": "^/\\*\\*\\n( \\* @[^\\n]+\\n)+ \\*/$"},
+      "checks": ["block", "binding", "fields"]
+    }
+  }
+}
