@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import re
 from typing import Any
 
-_CLEAN_ALLOW_RE = re.compile(r"(?:#|//)\s*clean-allow\s*:\s*([^\n]+)", re.IGNORECASE)
+_CLEAN_ALLOW_RE = re.compile(r"(?:#|//|--)\s*clean-allow\s*:\s*([^\n]+)", re.IGNORECASE)
 
 _ASSIGN_OPCODES = frozenset({"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="})
 

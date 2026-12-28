@@ -4876,4 +4876,165 @@ package VanguardVerification {
             testTargets = "unit_core";
         }
     }
+
+    verification def VerifyVhdlFpgaVerification {
+        doc /* Parent trace for `VHDL` traceability, coding standards, simulation, benchmarks, and project scaffolding. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040";
+            subsystem = "VhdlFpga";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/config_schema_tables.py, vanguard/vhdl_parser.py, vanguard/vhdl_standards.py, vanguard/vhdl_standards_extra.py, vanguard/vhdl_external.py, vanguard/vhdl_drivers.py, vanguard/project_init_vhdl.py";
+            smtProof = "verification/smt/vhdl_verification_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_vhdl_support.py";
+            testCategories = "unit, integration";
+            testTargets = "unit_core, integration_pipeline";
+        }
+    }
+
+    verification def VerifyVhdlManifestSchemaTables {
+        doc /* Verify typed `VHDL` and `FPGA` manifest schema table keys and helper export. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040-01";
+            parentRequirementId = "REQ-VG-040";
+            subsystem = "VhdlFpga";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/config_schema_tables.py";
+            smtProof = "verification/smt/vhdl_verification_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_vhdl_support.py";
+            testCategories = "unit, integration";
+            testTargets = "unit_core, integration_pipeline";
+        }
+    }
+
+    verification def VerifyVhdlSymbolTraceability {
+        doc /* Verify `VHDL` declaration extraction and satisfies citation auditing. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040-02";
+            parentRequirementId = "REQ-VG-040";
+            subsystem = "VhdlFpga";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/vhdl_parser.py";
+            smtProof = "verification/smt/vhdl_verification_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_vhdl_support.py";
+            testCategories = "unit, integration";
+            testTargets = "unit_core, integration_pipeline";
+        }
+    }
+
+    verification def VerifyVhdlCodeStandards {
+        doc /* Verify `VHDL` Clean Code and synthesisable `RTL` rule checks. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040-03";
+            parentRequirementId = "REQ-VG-040";
+            subsystem = "VhdlFpga";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/vhdl_standards.py";
+            smtProof = "verification/smt/vhdl_verification_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_vhdl_support.py";
+            testCategories = "unit, integration";
+            testTargets = "unit_core, integration_pipeline";
+        }
+    }
+
+    verification def VerifyVhdlSafetyAndTargetStandards {
+        doc /* Verify `IEEE` 1076.6, `DO-254`, `RMM`, Spartan-3E, and built-in `VSG` `VHDL` checks. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040-04";
+            parentRequirementId = "REQ-VG-040";
+            subsystem = "VhdlFpga";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/vhdl_standards_extra.py";
+            smtProof = "verification/smt/vhdl_verification_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_vhdl_support.py";
+            testCategories = "unit, integration";
+            testTargets = "unit_core, integration_pipeline";
+        }
+    }
+
+    verification def VerifyVhdlExternalLinters {
+        doc /* Verify dependency-ordered `GHDL` warning analysis and external `VSG` linting. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040-05";
+            parentRequirementId = "REQ-VG-040";
+            subsystem = "VhdlFpga";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/vhdl_external.py";
+            smtProof = "verification/smt/vhdl_verification_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_vhdl_drivers.py";
+            testCategories = "unit, integration";
+            testTargets = "unit_core, integration_pipeline";
+        }
+    }
+
+    verification def VerifyVhdlGhdlSimulationDriver {
+        doc /* Verify `GHDL` testbench execution and non-vacuous assertion checking. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040-06";
+            parentRequirementId = "REQ-VG-040";
+            subsystem = "VhdlFpga";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/vhdl_drivers.py";
+            smtProof = "verification/smt/vhdl_verification_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_vhdl_drivers.py";
+            testCategories = "unit, integration";
+            testTargets = "unit_core, integration_pipeline";
+        }
+    }
+
+    verification def VerifyFpgaSynthBenchmarkDriver {
+        doc /* Verify `FPGA` synthesis, timing closure, and resource utilisation budget checks. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040-07";
+            parentRequirementId = "REQ-VG-040";
+            subsystem = "VhdlFpga";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/vhdl_drivers.py";
+            smtProof = "verification/smt/vhdl_verification_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_vhdl_drivers.py";
+            testCategories = "unit, integration";
+            testTargets = "unit_core, integration_pipeline";
+        }
+    }
+
+    verification def VerifyVhdlProjectBootstrap {
+        doc /* Verify `VHDL` `FPGA` project template scaffolding and manifest validation. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040-08";
+            parentRequirementId = "REQ-VG-040";
+            subsystem = "VhdlFpga";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/project_init_vhdl.py";
+            smtProof = "verification/smt/vhdl_verification_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_vhdl_support.py";
+            testCategories = "unit, integration";
+            testTargets = "unit_core, integration_pipeline";
+        }
+    }
 }

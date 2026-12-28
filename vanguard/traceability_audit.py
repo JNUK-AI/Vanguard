@@ -19,6 +19,7 @@ from .sysml import (
     strip_sysml_comments,
 )
 from .traceability_granularity import SATISFIES_CLAUSE_RE, _audit_leaf_fanout
+from .vhdl_parser import audit_vhdl_symbols
 
 @dataclasses.dataclass
 class _SymbolAuditContext:
@@ -376,19 +377,20 @@ def _run_symbol_audits(
         )
         symbol_counts.update(dox_counts)
 
-    py_symbol_roots = list(trace_cfg.get("python_symbol_roots", []))
-    if py_symbol_roots:
-        py_ctx = _SymbolAuditContext(
-            source_root, known_req_ids, satisfies_re, req_to_files, req_to_dirs, strict_match
-        )
-        py_checked, py_orphans, py_dangling, py_mismatches, py_counts = _audit_python_symbols(
-            _iter_scoped_files(source_root, py_symbol_roots, {".py"}, exclude_under), py_ctx
-        )
-        symbol_checked += py_checked
-        symbol_orphans.extend(py_orphans)
-        dangling_ids.extend(py_dangling)
-        component_mismatches.extend(py_mismatches)
-        for rid, count in py_counts.items():
+    for key, exts, auditor in (
+        ("python_symbol_roots", {".py"}, _audit_python_symbols),
+        ("vhdl_symbol_roots", {".vhd", ".vhdl"}, audit_vhdl_symbols),
+    ):
+        roots = list(trace_cfg.get(key, []))
+        if not roots:
+            continue
+        ctx = _SymbolAuditContext(source_root, known_req_ids, satisfies_re, req_to_files, req_to_dirs, strict_match)
+        checked, orphans, dangling, mismatches, counts = auditor(_iter_scoped_files(source_root, roots, exts, exclude_under), ctx)
+        symbol_checked += checked
+        symbol_orphans.extend(orphans)
+        dangling_ids.extend(dangling)
+        component_mismatches.extend(mismatches)
+        for rid, count in counts.items():
             symbol_counts[rid] = symbol_counts.get(rid, 0) + count
 
     return symbol_checked, symbol_orphans, dangling_ids, component_mismatches, symbol_counts

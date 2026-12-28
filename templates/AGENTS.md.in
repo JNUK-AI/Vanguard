@@ -38,6 +38,8 @@ A test that catches an ordinary defect as intended needs no escape record.
 
 ## Mandatory Verification Commands
 
+For `VHDL` and `FPGA` repositories (`profile = "fpga"`), keep `vhdl_run_ghdl_lint = true`, `vhdl_run_vsg = true`, and `.vsg.yaml` aligned with `rules/CODING_STANDARDS.md`.
+
 ```bash
 python3 @VANGUARD_REL@/vanguard.py dag .
 python3 @VANGUARD_REL@/vanguard.py code-standards .

@@ -729,15 +729,10 @@ def _verification_trace_kwargs(slug: str, profile: str) -> dict[str, str]:
     """
     if profile == "cpp23":
         hpp, cpp = f"include/{slug}/core/sample_value.hpp", f"src/{slug}/core/sample_value.cpp"
-        return {
-            "parent_comp": f"{hpp}, {cpp}", "leaf_one_comp": hpp, "leaf_two_comp": cpp,
-            "runtime_test": "tests/test_core.cpp",
-            "parent_cats": "unit, smoke, integration, performance, resilience",
-            "parent_targets": "unit_core, smoke_core, integration_core, performance_core, resilience_core",
-            "leaf_one_cats": "unit, integration", "leaf_one_targets": "unit_core, integration_core",
-            "leaf_two_cats": "unit, resilience, performance",
-            "leaf_two_targets": "unit_core, resilience_core, performance_core",
-        }
+        return {"parent_comp": f"{hpp}, {cpp}", "leaf_one_comp": hpp, "leaf_two_comp": cpp, "runtime_test": "tests/test_core.cpp", "parent_cats": "unit, smoke, integration, performance, resilience", "parent_targets": "unit_core, smoke_core, integration_core, performance_core, resilience_core", "leaf_one_cats": "unit, integration", "leaf_one_targets": "unit_core, integration_core", "leaf_two_cats": "unit, resilience, performance", "leaf_two_targets": "unit_core, resilience_core, performance_core"}
+    if profile == "vhdl":
+        vtop = f"src/{slug}_top.vhd"
+        return {"parent_comp": vtop, "leaf_one_comp": vtop, "leaf_two_comp": vtop, "runtime_test": f"tb/{slug}_top_tb.vhd", "parent_cats": "unit, smoke, integration, performance, resilience", "parent_targets": "unit_core, smoke_core, integration_core, performance_core, resilience_core", "leaf_one_cats": "unit, integration", "leaf_one_targets": "unit_core, integration_core", "leaf_two_cats": "unit, performance, resilience", "leaf_two_targets": "unit_core, performance_core, resilience_core"}
     py_core = f"src/{slug}/core.py"
     return {
         "parent_comp": py_core, "leaf_one_comp": py_core, "leaf_two_comp": py_core,

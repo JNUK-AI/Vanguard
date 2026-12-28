@@ -605,7 +605,7 @@ def _register_report_and_init_parsers(sub: argparse._SubParsersAction[argparse.A
     p_init = sub.add_parser("init-project", help="Bootstrap a new repository with Vanguard standards")
     p_init.add_argument("target_dir", type=pathlib.Path)
     p_init.add_argument("--name", default=None, help="Human-readable project name")
-    p_init.add_argument("--profile", choices=("cpp23", "python"), default="cpp23", help="Starter project profile")
+    p_init.add_argument("--profile", choices=("cpp23", "python", "vhdl"), default="cpp23", help="Starter project profile")
     p_init.add_argument("--vanguard-rel", default="tools/vanguard", help="Relative path to Vanguard submodule")
     p_init.add_argument("--install-hooks", action="store_true", help="Install Git pre-commit, commit-msg, and pre-push hooks")
     p_init.add_argument("--force", action="store_true", help="Overwrite existing scaffold files")

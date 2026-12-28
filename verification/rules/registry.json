@@ -8,10 +8,16 @@
       "applicability": "python, cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/code_standards.py",
-      "requirements": ["REQ-VG-013-01"],
+      "requirements": [
+        "REQ-VG-013-01"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_code_standards.py"],
-      "negative_fixtures": ["tests/test_code_standards.py"],
+      "positive_fixtures": [
+        "tests/test_code_standards.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_code_standards.py"
+      ],
       "limitations": "Measures AST body span excluding docstrings.",
       "status": "enforced",
       "origin": "baseline-standard"
@@ -23,10 +29,16 @@
       "applicability": "python, cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/code_standards.py",
-      "requirements": ["REQ-VG-013-01"],
+      "requirements": [
+        "REQ-VG-013-01"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_code_standards.py"],
-      "negative_fixtures": ["tests/test_code_standards.py"],
+      "positive_fixtures": [
+        "tests/test_code_standards.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_code_standards.py"
+      ],
       "limitations": "Excludes implicit self/cls parameters.",
       "status": "enforced",
       "origin": "baseline-standard"
@@ -38,10 +50,16 @@
       "applicability": "python, cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/code_standards.py",
-      "requirements": ["REQ-VG-013-01"],
+      "requirements": [
+        "REQ-VG-013-01"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_code_standards.py"],
-      "negative_fixtures": ["tests/test_code_standards.py"],
+      "positive_fixtures": [
+        "tests/test_code_standards.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_code_standards.py"
+      ],
       "limitations": "Counts structured control blocks.",
       "status": "enforced",
       "origin": "baseline-standard"
@@ -53,10 +71,16 @@
       "applicability": "python, cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/code_standards.py",
-      "requirements": ["REQ-VG-013-01"],
+      "requirements": [
+        "REQ-VG-013-01"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_code_standards.py"],
-      "negative_fixtures": ["tests/test_code_standards.py"],
+      "positive_fixtures": [
+        "tests/test_code_standards.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_code_standards.py"
+      ],
       "limitations": "Approximates McCabe complexity statically.",
       "status": "enforced",
       "origin": "baseline-standard"
@@ -68,10 +92,16 @@
       "applicability": "python",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/code_standards.py",
-      "requirements": ["REQ-VG-013-01"],
+      "requirements": [
+        "REQ-VG-013-01"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_code_standards.py"],
-      "negative_fixtures": ["tests/test_code_standards.py"],
+      "positive_fixtures": [
+        "tests/test_code_standards.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_code_standards.py"
+      ],
       "limitations": "AST check only; ignores comment rationales unless suppressed.",
       "status": "enforced",
       "origin": "baseline-standard"
@@ -80,13 +110,19 @@
       "rule_id": "CC-009",
       "purpose": "Keep source file length within 800 lines.",
       "severity": "error",
-      "applicability": "python, cpp23",
+      "applicability": "python, cpp23, vhdl",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/code_standards.py",
-      "requirements": ["REQ-VG-013-01"],
+      "requirements": [
+        "REQ-VG-013-01"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_code_standards.py"],
-      "negative_fixtures": ["tests/test_code_standards.py"],
+      "positive_fixtures": [
+        "tests/test_code_standards.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_code_standards.py"
+      ],
       "limitations": "Configurable per repository.",
       "status": "enforced",
       "origin": "baseline-standard"
@@ -98,10 +134,16 @@
       "applicability": "cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/dag_check.py",
-      "requirements": ["REQ-VG-007"],
+      "requirements": [
+        "REQ-VG-007"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_vanguard.py"],
-      "negative_fixtures": ["tests/test_vanguard.py"],
+      "positive_fixtures": [
+        "tests/test_vanguard.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vanguard.py"
+      ],
       "limitations": "Relies on configured include regex.",
       "status": "enforced",
       "origin": "baseline-standard"
@@ -113,10 +155,16 @@
       "applicability": "cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/libclang_rules.py",
-      "requirements": ["REQ-VG-013-15"],
+      "requirements": [
+        "REQ-VG-013-15"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_code_standards_misra.py"],
-      "negative_fixtures": ["tests/test_code_standards_misra.py"],
+      "positive_fixtures": [
+        "tests/test_code_standards_misra.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_code_standards_misra.py"
+      ],
       "limitations": "Requires Clang AST backend.",
       "status": "enforced",
       "origin": "baseline-standard"
@@ -128,10 +176,16 @@
       "applicability": "cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/misra_extra.py",
-      "requirements": ["REQ-VG-013-25"],
+      "requirements": [
+        "REQ-VG-013-25"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_assurance_gates.py"],
-      "negative_fixtures": ["tests/test_assurance_gates.py"],
+      "positive_fixtures": [
+        "tests/test_assurance_gates.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_assurance_gates.py"
+      ],
       "limitations": "Opt-in lexical check.",
       "status": "enforced",
       "origin": "assurance-r5.1"
@@ -143,10 +197,16 @@
       "applicability": "cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/misra_extra.py",
-      "requirements": ["REQ-VG-013-25"],
+      "requirements": [
+        "REQ-VG-013-25"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_assurance_gates.py"],
-      "negative_fixtures": ["tests/test_assurance_gates.py"],
+      "positive_fixtures": [
+        "tests/test_assurance_gates.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_assurance_gates.py"
+      ],
       "limitations": "Opt-in lexical check.",
       "status": "enforced",
       "origin": "assurance-r5.1"
@@ -158,10 +218,16 @@
       "applicability": "cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/misra_extra.py",
-      "requirements": ["REQ-VG-013-25"],
+      "requirements": [
+        "REQ-VG-013-25"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_assurance_gates.py"],
-      "negative_fixtures": ["tests/test_assurance_gates.py"],
+      "positive_fixtures": [
+        "tests/test_assurance_gates.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_assurance_gates.py"
+      ],
       "limitations": "Detects direct and chained pointer-member mutations for configured encapsulated_types.",
       "status": "enforced",
       "origin": "assurance-r5.1"
@@ -173,10 +239,16 @@
       "applicability": "python, cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/assurance_debt.py",
-      "requirements": ["REQ-VG-020-05"],
+      "requirements": [
+        "REQ-VG-020-05"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_assurance_debt.py"],
-      "negative_fixtures": ["tests/test_assurance_debt.py"],
+      "positive_fixtures": [
+        "tests/test_assurance_debt.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_assurance_debt.py"
+      ],
       "limitations": "Requires human review of each waiver rationale before renewal.",
       "status": "enforced",
       "origin": "ironduke-ESC-ID-2026-001"
@@ -188,10 +260,16 @@
       "applicability": "python, cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/proof_hygiene.py",
-      "requirements": ["REQ-VG-005-08"],
+      "requirements": [
+        "REQ-VG-005-08"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_proof_hygiene.py"],
-      "negative_fixtures": ["tests/test_proof_hygiene.py"],
+      "positive_fixtures": [
+        "tests/test_proof_hygiene.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_proof_hygiene.py"
+      ],
       "limitations": "Lexical citation checks cannot prove semantic adequacy alone.",
       "status": "enforced",
       "origin": "ironduke-ESC-ID-2026-002"
@@ -203,10 +281,16 @@
       "applicability": "cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/proof_hygiene.py",
-      "requirements": ["REQ-VG-005-08"],
+      "requirements": [
+        "REQ-VG-005-08"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_proof_hygiene.py"],
-      "negative_fixtures": ["tests/test_proof_hygiene.py"],
+      "positive_fixtures": [
+        "tests/test_proof_hygiene.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_proof_hygiene.py"
+      ],
       "limitations": "Covers explicit numeric enum class declarations referenced by formal models.",
       "status": "enforced",
       "origin": "ironduke-ESC-ID-2026-003"
@@ -218,10 +302,16 @@
       "applicability": "cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/abi.py",
-      "requirements": ["REQ-VG-004"],
+      "requirements": [
+        "REQ-VG-004"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_vanguard.py"],
-      "negative_fixtures": ["tests/test_vanguard.py"],
+      "positive_fixtures": [
+        "tests/test_vanguard.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vanguard.py"
+      ],
       "limitations": "Scans only SysML files referenced by configured [[abi]] entries.",
       "status": "enforced",
       "origin": "ironduke-ESC-ID-2026-005"
@@ -233,10 +323,16 @@
       "applicability": "cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/dag_check.py",
-      "requirements": ["REQ-VG-007"],
+      "requirements": [
+        "REQ-VG-007"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_vanguard.py"],
-      "negative_fixtures": ["tests/test_vanguard.py"],
+      "positive_fixtures": [
+        "tests/test_vanguard.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vanguard.py"
+      ],
       "limitations": "Verifies structural include and binding presence rather than call semantics.",
       "status": "enforced",
       "origin": "ironduke-ESC-ID-2026-005"
@@ -248,10 +344,16 @@
       "applicability": "cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/code_standards.py",
-      "requirements": ["REQ-VG-013-03"],
+      "requirements": [
+        "REQ-VG-013-03"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_assurance_gates.py"],
-      "negative_fixtures": ["tests/test_assurance_gates.py"],
+      "positive_fixtures": [
+        "tests/test_assurance_gates.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_assurance_gates.py"
+      ],
       "limitations": "Applies only to files matching C and C++ extensions inside src/.",
       "status": "enforced",
       "origin": "ironduke-ESC-ID-2026-005"
@@ -263,10 +365,16 @@
       "applicability": "cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/sanitisers_check.py",
-      "requirements": ["REQ-VG-009-06"],
+      "requirements": [
+        "REQ-VG-009-06"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_assurance_gates.py"],
-      "negative_fixtures": ["tests/test_assurance_gates.py"],
+      "positive_fixtures": [
+        "tests/test_assurance_gates.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_assurance_gates.py"
+      ],
       "limitations": "Verifies include coverage in stateful targets rather than branch depth.",
       "status": "enforced",
       "origin": "ironduke-ESC-ID-2026-006"
@@ -278,10 +386,18 @@
       "applicability": "python, cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/evidence_schema.py",
-      "requirements": ["REQ-VG-016-01"],
-      "escapes": ["ESC-2026-001"],
-      "positive_fixtures": ["tests/test_release_assurance.py"],
-      "negative_fixtures": ["tests/test_release_assurance.py"],
+      "requirements": [
+        "REQ-VG-016-01"
+      ],
+      "escapes": [
+        "ESC-2026-001"
+      ],
+      "positive_fixtures": [
+        "tests/test_release_assurance.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_release_assurance.py"
+      ],
       "limitations": "Requires loaded vanguard.toml to resolve expected plan.",
       "status": "enforced",
       "origin": "ESC-2026-001"
@@ -293,10 +409,16 @@
       "applicability": "python, cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/evidence_schema.py",
-      "requirements": ["REQ-VG-016-02"],
+      "requirements": [
+        "REQ-VG-016-02"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_release_assurance.py"],
-      "negative_fixtures": ["tests/test_release_assurance.py"],
+      "positive_fixtures": [
+        "tests/test_release_assurance.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_release_assurance.py"
+      ],
       "limitations": "Applies to required integer counters in release bundles.",
       "status": "enforced",
       "origin": "release-a"
@@ -308,10 +430,16 @@
       "applicability": "python, cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/evidence_identity.py",
-      "requirements": ["REQ-VG-016-04"],
+      "requirements": [
+        "REQ-VG-016-04"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_release_assurance.py"],
-      "negative_fixtures": ["tests/test_release_assurance.py"],
+      "positive_fixtures": [
+        "tests/test_release_assurance.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_release_assurance.py"
+      ],
       "limitations": "Requires matching build context from test-matrix.",
       "status": "enforced",
       "origin": "release-a"
@@ -323,13 +451,502 @@
       "applicability": "python, cpp23",
       "owner": "vanguard-maintainers",
       "implementation": "vanguard/evidence_identity.py",
-      "requirements": ["REQ-VG-016-05"],
+      "requirements": [
+        "REQ-VG-016-05"
+      ],
       "escapes": [],
-      "positive_fixtures": ["tests/test_release_assurance.py"],
-      "negative_fixtures": ["tests/test_release_assurance.py"],
+      "positive_fixtures": [
+        "tests/test_release_assurance.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_release_assurance.py"
+      ],
       "limitations": "Applies to v2 matrix runs writing run_manifest.json.",
       "status": "enforced",
       "origin": "release-a"
+    },
+    {
+      "rule_id": "VHDL-001",
+      "purpose": "Keep process body length within 60 lines (RMM Section 5.4; DO-254 Section 5.3).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards.py",
+      "requirements": [
+        "REQ-VG-040-03"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Configurable via vhdl_max_process_lines.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-002",
+      "purpose": "Keep entity port count within 24 ports (RMM Section 5.2; IEEE 1076-2008 Cl. 3.2.2).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards.py",
+      "requirements": [
+        "REQ-VG-040-03"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Configurable via vhdl_max_ports.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-003",
+      "purpose": "Keep process nesting depth within 4 levels (DO-254 Appendix B; RMM Section 5.4).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards.py",
+      "requirements": [
+        "REQ-VG-040-03"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Configurable via vhdl_max_nesting_depth.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-004",
+      "purpose": "Keep process cyclomatic complexity within 12 (DO-254 Appendix B; RMM Section 5.4).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards.py",
+      "requirements": [
+        "REQ-VG-040-03"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Configurable via vhdl_max_cyclomatic_complexity.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-005",
+      "purpose": "Use ieee.numeric_std instead of legacy arithmetic packages (IEEE 1076-2008 Cl. 16; IEEE 1076.6 Cl. 8).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards.py",
+      "requirements": [
+        "REQ-VG-040-03"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Lexical use-clause check on masked source.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-006",
+      "purpose": "Forbid wait statements in synthesisable RTL files (IEEE 1076.6-2004 Cl. 6.1, 8).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards.py",
+      "requirements": [
+        "REQ-VG-040-03"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Apply only to RTL roots, not simulation testbenches.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-007",
+      "purpose": "Forbid after delay clauses in synthesisable RTL files (IEEE 1076.6-2004 Cl. 8).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards.py",
+      "requirements": [
+        "REQ-VG-040-03"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Supports inline clean-allow suppression.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-008",
+      "purpose": "Require when others => branch in every case statement (IEEE 1076.6 Cl. 6.4; DO-254 Appendix B).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards.py",
+      "requirements": [
+        "REQ-VG-040-03"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Syntactic check across matched case blocks.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-009",
+      "purpose": "Forbid consecutive commented-out VHDL code lines (RMM Section 5.3; Clean Code).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards.py",
+      "requirements": [
+        "REQ-VG-040-03"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Controlled by max_commented_code_lines.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-010",
+      "purpose": "Require rising_edge() or falling_edge() instead of 'event (IEEE 1076.6 Cl. 6.1; RMM Section 5.5).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards.py",
+      "requirements": [
+        "REQ-VG-040-03"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Lexical attribute check on masked source.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-011",
+      "purpose": "Require VHDL-2008 process (all) on combinational processes (IEEE 1076-2008 Cl. 11.3; IEEE 1076.6 Cl. 6.3).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards_extra.py",
+      "requirements": [
+        "REQ-VG-040-04"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Applies only to non-clocked processes.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-012",
+      "purpose": "Require else coverage in combinational if blocks to prevent latches (IEEE 1076.6 Cl. 6.4; DO-254 Appendix B).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards_extra.py",
+      "requirements": [
+        "REQ-VG-040-04"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Heuristic if/else presence check per process.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-013",
+      "purpose": "Forbid non-synthesisable constructs in RTL files (IEEE 1076.6-2004 Cl. 8).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards_extra.py",
+      "requirements": [
+        "REQ-VG-040-04"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Covers shared variable, file, access, transport, reject, guarded, disconnect.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-014",
+      "purpose": "Restrict each synchronous process to one clock signal and edge (IEEE 1076.6 Cl. 6.1; DO-254 Section 5.3).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards_extra.py",
+      "requirements": [
+        "REQ-VG-040-04"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Checks rising_edge/falling_edge call diversity.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-015",
+      "purpose": "Forbid buffer ports and internal high-impedance 'Z' literals (DO-254 Appendix B; Xilinx UG331).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards_extra.py",
+      "requirements": [
+        "REQ-VG-040-04"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "IOB tri-states require clean-allow rationale.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-016",
+      "purpose": "Enforce one entity per file matching the filename stem (RMM Section 5.2; IEEE 1076-2008 Cl. 3.2).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards_extra.py",
+      "requirements": [
+        "REQ-VG-040-04"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Case-insensitive filename stem comparison.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-017",
+      "purpose": "Require named => associations in port and generic maps (RMM Section 5.2, 5.6).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards_extra.py",
+      "requirements": [
+        "REQ-VG-040-04"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Parses balanced parenthesis map clauses.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-018",
+      "purpose": "Require synchronous active-high reset for Spartan-3E (Xilinx WP231, WP272, UG331, DS312).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards_extra.py",
+      "requirements": [
+        "REQ-VG-040-04"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Auto-enabled when vhdl_target_family = spartan3e.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-019",
+      "purpose": "Forbid gated or derived clock expressions in edge calls (Xilinx UG331; DO-254 Section 5.3).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards_extra.py",
+      "requirements": [
+        "REQ-VG-040-04"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Requires plain clock identifier inside edge call.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-020",
+      "purpose": "Enforce built-in VSG style hygiene for tabs, trailing space, width, labels, and end clauses (VSG 3.36.0).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_standards_extra.py",
+      "requirements": [
+        "REQ-VG-040-04"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_support.py"
+      ],
+      "limitations": "Subset complements external VSG runs.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-GHDL-LINT",
+      "purpose": "Fail on GHDL -Wall -Werror warnings or compile errors (IEEE 1076-2008 Cl. 13.2; GHDL 6.0.0).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_external.py",
+      "requirements": [
+        "REQ-VG-040-05"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_drivers.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_drivers.py"
+      ],
+      "limitations": "Opt-in via vhdl_run_ghdl_lint = true.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-VSG",
+      "purpose": "Fail on external VSG syntastic style findings (VSG 3.36.0; DO-254 Section 6.2).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_external.py",
+      "requirements": [
+        "REQ-VG-040-05"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_drivers.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_drivers.py"
+      ],
+      "limitations": "Opt-in via vhdl_run_vsg = true.",
+      "status": "enforced",
+      "origin": "baseline-standard"
+    },
+    {
+      "rule_id": "VHDL-TOOL-MISSING",
+      "purpose": "Fail closed when a required external GHDL or VSG binary is unavailable (DO-254 Table A-1).",
+      "severity": "error",
+      "applicability": "vhdl",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/vhdl_external.py",
+      "requirements": [
+        "REQ-VG-040-05"
+      ],
+      "escapes": [],
+      "positive_fixtures": [
+        "tests/test_vhdl_drivers.py"
+      ],
+      "negative_fixtures": [
+        "tests/test_vhdl_drivers.py"
+      ],
+      "limitations": "Triggered when vhdl_require_external_tools = true.",
+      "status": "enforced",
+      "origin": "baseline-standard"
     }
   ]
 }

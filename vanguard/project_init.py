@@ -17,6 +17,7 @@ from .project_init_templates import (
     render_sysml_models,
     render_tcb_md,
 )
+from .project_init_vhdl import render_vhdl_files
 
 
 @dataclass(frozen=True)
@@ -53,24 +54,26 @@ def build_project_files(
 
     @satisfies REQ-VG-014-01
     """
-    if profile not in ("cpp23", "python"):
-        raise ValueError(f"Unsupported project profile '{profile}' (expected 'cpp23' or 'python').")
+    if profile not in ("cpp23", "python", "vhdl"):
+        raise ValueError(f"Unsupported project profile '{profile}' (expected 'cpp23', 'python', or 'vhdl').")
     slug = _normalise_project_slug(project_name)
-    files = (
-        {
+    if profile == "cpp23":
+        files = {
             **render_cpp23_manifest_and_cmake(project_name, slug, vanguard_rel),
             **render_cpp23_sources(project_name, slug),
         }
-        if profile == "cpp23"
-        else render_python_files(project_name, slug, vanguard_rel)
-    )
+    elif profile == "vhdl":
+        files = render_vhdl_files(project_name, slug, vanguard_rel)
+    else:
+        files = render_python_files(project_name, slug, vanguard_rel)
     validate_manifest_schema(tomllib.loads(files["vanguard.toml"]))
     files["AGENTS.md"] = render_agents_md(project_name, slug, profile, vanguard_rel)
-    standards_desc = (
-        "`MISRA` C++:2023 compliance, and formal verification"
-        if profile == "cpp23"
-        else "strict traceability, and formal verification"
-    )
+    standards_map = {
+        "cpp23": "`MISRA` C++:2023 compliance, and formal verification",
+        "python": "strict traceability, and formal verification",
+        "vhdl": "synthesisable `VHDL` discipline, `FPGA` timing benchmarks, and formal verification",
+    }
+    standards_desc = standards_map[profile]
     files["README.md"] = (
         f"# {project_name}\n\n"
         f"{project_name} uses Vanguard (`{profile}` profile) for Clean Code, "

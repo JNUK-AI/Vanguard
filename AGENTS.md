@@ -55,6 +55,7 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-037` | `REQ-VG-037-01`..`REQ-VG-037-02` | `scripts/migration/decision.ws` | `runtime` |
 | `REQ-VG-038` | `REQ-VG-038-01`..`REQ-VG-038-04` | `scripts/migration/projects.py` | `runtime` |
 | `REQ-VG-039` | `REQ-VG-039-01`..`REQ-VG-039-07` | `scripts/local_agent/development.py`, `scripts/local_agent/delegate.py`, `tests/development_qualification.py` | `runtime` |
+| `REQ-VG-040` | `REQ-VG-040-01`..`REQ-VG-040-08` | `vanguard/config_schema_tables.py`, `vanguard/vhdl_parser.py`, `vanguard/vhdl_standards.py`, `vanguard/vhdl_standards_extra.py`, `vanguard/vhdl_external.py`, `vanguard/vhdl_drivers.py`, `vanguard/project_init_vhdl.py` | `verified` |
 
 ## Mandatory Verification Commands
 
@@ -93,7 +94,7 @@ python3 vanguard.py sysml-verify . build
 - **TCB Accuracy:** Keep `verification/TCB.md` accurate and minimal. Vanguard enforces `strict_tcb_paths = true`, so stale entries fail `sysml-verify`.
 - **Parser Hygiene:** Strip or mask `SysML` v2 comments while preserving quoted strings before matching keywords, braces, or annotations.
 - **Commit Engineering Reports:** Scaffold substantive commit reports with `python3 vanguard.py commit-report . --init --staged --slug <topic>`. Name each report `YYYY-MM-DD-<slug>.md` with today's ISO date and no time. Open with an Executive Summary, include Mermaid diagrams and SVG charts, and include LaTeX mathematical analysis.
-- **Clean Code, OOP, and MISRA C++:2023:** Apply OOP where suitable, keep functions concise under `rules/CODING_STANDARDS.md`, and run `python3 vanguard.py code-standards .`. Bootstrap new repositories with `python3 vanguard.py init-project <dir> --profile cpp23|python --install-hooks`.
+- **Clean Code, OOP, and MISRA C++:2023:** Apply OOP where suitable, keep functions concise under `rules/CODING_STANDARDS.md`, and run `python3 vanguard.py code-standards .`. Bootstrap new repositories with `python3 vanguard.py init-project <dir> --profile cpp23|python|vhdl --install-hooks`.
 
 ## Agent Skills
 

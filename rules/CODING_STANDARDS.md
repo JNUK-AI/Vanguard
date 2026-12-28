@@ -151,6 +151,37 @@ Every exemption annotation must cite one registered feature key and a rationale 
 | `constexpr-cpp23` | Expanded `constexpr` control flow, `<cmath>`, and `<bitset>` operations. |
 | `import-std` | Standard library module imports (`import std;`). |
 
+## `VHDL` Synthesisable `RTL` and Style Standards
+
+Enable `vhdl_roots` under `[code_standards]` to enforce `VHDL` Clean Code and `RTL` rules. The rules cover `IEEE` 1076, `IEEE` 1076.6, `DO-254`, `RMM`, Spartan-3E, `GHDL` `6.0.0`, and `VSG` `3.36.0`. Annotate justified exceptions inline with `-- clean-allow: <RULE-ID> <rationale>`.
+
+| Rule ID | Check | Standard Reference |
+| :--- | :--- | :--- |
+| `CC-009` | File length `<= 800` lines. | Clean Code; `RMM` Section 5.3 |
+| `VHDL-001` | Process length `<= 60` lines. | `RMM` Section 5.4; `DO-254` Section 5.3 |
+| `VHDL-002` | Entity port count `<= 24`. | `RMM` Section 5.2; `IEEE` 1076-2008 Cl. 3.2.2 |
+| `VHDL-003` | Process nesting depth `<= 4`. | `DO-254` Appendix B; `RMM` Section 5.4 |
+| `VHDL-004` | Process cyclomatic complexity `<= 12`. | `DO-254` Appendix B; `RMM` Section 5.4 |
+| `VHDL-005` | Ban legacy `std_logic_arith`, `unsigned`, and `signed` packages. | `IEEE` 1076-2008 Cl. 16; `IEEE` 1076.6 Cl. 8 |
+| `VHDL-006` | Ban `wait` statements in synthesisable `RTL`. | `IEEE` 1076.6-2004 Cl. 6.1, 8 |
+| `VHDL-007` | Ban `after` delay clauses in synthesisable `RTL`. | `IEEE` 1076.6-2004 Cl. 8 |
+| `VHDL-008` | Require `when others =>` in every `case` block. | `IEEE` 1076.6 Cl. 6.4; `DO-254` Appendix B |
+| `VHDL-009` | Ban consecutive commented-out `VHDL` code lines. | `RMM` Section 5.3; Clean Code |
+| `VHDL-010` | Require `rising_edge()` or `falling_edge()` instead of `'event`. | `IEEE` 1076.6 Cl. 6.1; `RMM` Section 5.5 |
+| `VHDL-011` | Require `process (all)` in combinational processes. | `IEEE` 1076-2008 Cl. 11.3; `IEEE` 1076.6 Cl. 6.3 |
+| `VHDL-012` | Require `else` coverage in combinational `if` blocks. | `IEEE` 1076.6 Cl. 6.4; `DO-254` Appendix B |
+| `VHDL-013` | Ban non-synthesisable `RTL` constructs. | `IEEE` 1076.6-2004 Cl. 8 |
+| `VHDL-014` | Restrict synchronous processes to one clock and edge. | `IEEE` 1076.6 Cl. 6.1; `DO-254` Section 5.3 |
+| `VHDL-015` | Ban `buffer` ports and internal `'Z'` assignments. | `DO-254` Appendix B; Xilinx `UG331` |
+| `VHDL-016` | Enforce one entity matching the filename stem. | `RMM` Section 5.2; `IEEE` 1076-2008 Cl. 3.2 |
+| `VHDL-017` | Require named `=>` port and generic map associations. | `RMM` Section 5.2, 5.6 |
+| `VHDL-018` | Require synchronous active-high reset for Spartan-3E. | Xilinx `WP231`, `WP272`, `UG331`, `DS312` |
+| `VHDL-019` | Ban gated or derived clock expressions. | Xilinx `UG331`; `DO-254` Section 5.3 |
+| `VHDL-020` | Enforce built-in `VSG` hygiene rules. | `VSG` `3.36.0` |
+| `VHDL-GHDL-LINT` | Fail on `GHDL` `-Wall -Werror` diagnostics. | `IEEE` 1076-2008 Cl. 13.2; `GHDL` `6.0.0` |
+| `VHDL-VSG` | Fail on external `VSG` syntastic findings. | `VSG` `3.36.0`; `DO-254` Section 6.2 |
+| `VHDL-TOOL-MISSING` | Fail closed when a required external tool is missing. | `DO-254` Table A-1 |
+
 ## Bootstrapping Projects
 
 Scaffold a new project that inherits this complete standard:
@@ -158,6 +189,7 @@ Scaffold a new project that inherits this complete standard:
 ```bash
 python3 tools/vanguard/vanguard.py init-project /path/to/repo --profile cpp23 --install-hooks
 python3 tools/vanguard/vanguard.py init-project /path/to/repo --profile python --install-hooks
+python3 tools/vanguard/vanguard.py init-project /path/to/repo --profile vhdl --install-hooks
 ```
 
 Check any project against this standard with:

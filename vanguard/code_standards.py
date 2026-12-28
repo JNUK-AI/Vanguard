@@ -38,6 +38,7 @@ from .cpp_parser import (
     parse_cpp_source,
     strip_cpp_comments_and_strings as _strip_cpp_comments_and_strings,
 )
+from .vhdl_standards import analyse_vhdl_inventory, default_vhdl_standards_config
 
 _PY_DEAD_CODE_RE = re.compile(
     r"^\s*#\s*(?:def |class |return\b|if |elif |else:|for |while |try:|except\b|import |from \S+ import |[A-Za-z_][A-Za-z0-9_.]*\s*=[^=])"
@@ -355,6 +356,7 @@ def resolve_code_standards_config(config: VanguardConfig) -> dict[str, Any]:
     cfg = config.code_standards
     return {
         **_resolve_misra_extra_config(cfg),
+        **default_vhdl_standards_config(cfg),
         "python_roots": list(cfg.get("python_roots", [])),
         "cpp_roots": list(cfg.get("cpp_roots", [])),
         "include_dirs": list(cfg.get("include_dirs", ["include"])),
@@ -505,17 +507,17 @@ def evaluate_code_standards(
     cfg = resolve_code_standards_config(config)
     py_files = _collect_standards_files(config.source_root, cfg["python_roots"], (".py",), cfg["exclude_globs"])
     cpp_files = _collect_standards_files(config.source_root, cfg["cpp_roots"], (".h", ".hh", ".hpp", ".hxx", ".c", ".cc", ".cpp", ".cxx"), cfg["exclude_globs"])
+    vhdl_files = _collect_standards_files(config.source_root, cfg["vhdl_roots"], (".vhd", ".vhdl"), cfg["exclude_globs"])
     if cfg.get("forbid_cross_module_field_mutation") and cfg.get("encapsulated_types"):
         cfg["encapsulated_member_names"] = discover_encapsulated_member_names(cpp_files, tuple(cfg["encapsulated_types"]))
     findings: list[StandardsFinding] = []
     findings.extend(_check_unscanned_src_entrypoints(config.source_root, cpp_files, cfg))
     if cfg["fail_on_empty_inventory"]:
-        for key, files, label in (("python_roots", py_files, "Python"), ("cpp_roots", cpp_files, "C++")):
-            if cfg[key] and not files:
-                findings.append(StandardsFinding(".", 1, "INVENTORY-EMPTY", "inventory", f"Configured {key} resolved to zero {label} files."))
+        inv = (("python_roots", py_files, "Python"), ("cpp_roots", cpp_files, "C++"), ("vhdl_roots", vhdl_files, "VHDL"))
+        findings.extend(StandardsFinding(".", 1, "INVENTORY-EMPTY", "inventory", f"Configured {k} resolved to zero {lbl} files.") for k, fs, lbl in inv if cfg[k] and not fs)
     t_py = time.perf_counter()
-    for py_path in py_files:
-        findings.extend(analyse_python_clean_code(py_path, config.source_root, cfg))
+    findings.extend(f for p in py_files for f in analyse_python_clean_code(p, config.source_root, cfg))
+    findings.extend(analyse_vhdl_inventory(vhdl_files, config.source_root, cfg))
     py_s = time.perf_counter() - t_py
     t_cpp = time.perf_counter()
     exemptions_by_file: dict[str, dict[int, set[str]]] = {}
@@ -548,7 +550,7 @@ def evaluate_code_standards(
     findings.extend(_check_clean_allow_caps(cpp_files, config.source_root, cfg["max_clean_allow_per_rule"]))
     findings.extend(run_external_cpp_analysers(cpp_files, config.source_root, build_dir, cfg))
     timings = {"python_s": round(py_s, 4), "cpp_parse_and_lexical_s": round(cpp_s, 4), "clang_ast_s": round(ast_s, 4), "external_s": round(time.perf_counter() - t_ext, 4), "total_s": round(time.perf_counter() - t_total, 4)}
-    return {"status": "PASS" if not findings else "FAIL", "python_files": len(py_files), "cpp_files": len(cpp_files), "cpp23_exemptions_audited": exempt_count, "findings": [f.__dict__ for f in findings], "ast_coverage": ast_coverage, "phase_timings_s": timings}
+    return {"status": "PASS" if not findings else "FAIL", "python_files": len(py_files), "cpp_files": len(cpp_files), "vhdl_files": len(vhdl_files), "cpp23_exemptions_audited": exempt_count, "findings": [f.__dict__ for f in findings], "ast_coverage": ast_coverage, "phase_timings_s": timings}
 
 
 def run_code_standards_check(
@@ -576,9 +578,10 @@ def format_standards_summary(report: dict[str, Any]) -> str:
 
     @satisfies REQ-VG-013-03
     """
+    vhdl_part = f", vhdl={report['vhdl_files']}" if report.get("vhdl_files") else ""
     return (
         f"[{report['status']}] Code standards check: "
-        f"python={report['python_files']}, cpp={report['cpp_files']}, "
+        f"python={report['python_files']}, cpp={report['cpp_files']}{vhdl_part}, "
         f"cpp23_exemptions={report['cpp23_exemptions_audited']}, "
         f"findings={len(report['findings'])}"
     )

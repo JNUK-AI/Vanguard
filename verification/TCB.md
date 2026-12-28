@@ -13,6 +13,7 @@ Vanguard trusts these external components during verification runs:
 - `Z3` (`4.13.4`) for `SMT` soundness and non-vacuity proofs.
 - OpenJDK and `TLC` (`2.19`, bundled in `TLA+` tools `v1.7.4`) for `TLA+` state-space model checking.
 - `Clang` (`libclang`, `clang++`, `clang-format`), `GCC` (`g++`, `gcov`), `Doxygen`, and `CMake`/`CTest` during C++23 quality and matrix runs.
+- `GHDL` (`6.0.0`), `silinx-fpga` (`0.6.2`), and `VSG` (`3.36.0`) during opt-in `VHDL` and `FPGA` verification runs.
 - Optional `ESBMC`, `syside`, and Node.js (`sysml-v2-lsp`) binaries when enabled in `vanguard.toml`.
 
 ## Internal Trusted Files

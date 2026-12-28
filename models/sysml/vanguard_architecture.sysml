@@ -177,6 +177,11 @@ package VanguardArchitecture {
         port reportOut : VerificationReportPort;
     }
 
+    part def VhdlVerificationEngine {
+        doc /* Parses `VHDL` declarations, checks `RTL` standards, drives `GHDL` simulation, and benchmarks Spartan-3E `FPGA` bitstreams. */
+        port reportOut : VerificationReportPort;
+    }
+
     action def RunSysmlVerifyPipeline {
         doc /* Executes toolchain, model, ABI, traceability, orphan, proof-hygiene, proof, proof-closure, test-matrix, and quality stages. */
     }
@@ -192,7 +197,7 @@ package VanguardArchitecture {
         attribute mutation_controlDeps : String = "config";
         attribute clang_astDeps : String = "libclang_abi";
         attribute cliDeps : String = "abi, assurance_debt, assurance_history, code_standards, commit_report, config, consumer_portfolio, coverage_check, dag_check, doxygen_check, environment_identity, environment_runner, escape_registry, evidence_identity, evidence_schema, format_check, hooks, incident_eval, incident_policy, incident_reconcile, project_init, proof_hygiene, proofs, release_assurance, rule_corpus, rule_registry, sanitisers_check, ste100_check, sysml, test_matrix, toolchain, traceability, workbench_server";
-        attribute code_standardsDeps : String = "clang_ast, code_standards_const, code_standards_misra, config, cpp_parser";
+        attribute code_standardsDeps : String = "clang_ast, code_standards_const, code_standards_misra, config, cpp_parser, vhdl_standards";
         attribute code_standards_constDeps : String = "";
         attribute code_standards_misraDeps : String = "clang_ast, code_standards_const, cpp_parser, misra_extra";
         attribute commit_reportDeps : String = "commit_report_scaffold, commit_report_validate, config";
@@ -225,8 +230,9 @@ package VanguardArchitecture {
         attribute libclang_astDeps : String = "libclang_abi, libclang_rules";
         attribute libclang_rulesDeps : String = "libclang_abi";
         attribute misra_extraDeps : String = "cpp_parser";
-        attribute project_initDeps : String = "config, config_schema, hooks, project_init_templates";
+        attribute project_initDeps : String = "config, config_schema, hooks, project_init_templates, project_init_vhdl";
         attribute project_init_templatesDeps : String = "config";
+        attribute project_init_vhdlDeps : String = "";
         attribute proof_hygieneDeps : String = "config, proofs, smt_hygiene";
         attribute proofsDeps : String = "config, toolchain";
         attribute python_coverageDeps : String = "";
@@ -241,16 +247,23 @@ package VanguardArchitecture {
         attribute ste100_uk_siDeps : String = "";
         attribute svg_accessibilityDeps : String = "config, test_matrix_runtime";
         attribute sysmlDeps : String = "config, toolchain";
-        attribute test_matrixDeps : String = "assurance_drivers, config, evidence_identity, svg_accessibility, test_matrix_audit, test_matrix_drivers, test_matrix_runtime";
+        attribute test_matrixDeps : String = "assurance_drivers, config, evidence_identity, svg_accessibility, test_matrix_audit, test_matrix_drivers, test_matrix_runtime, vhdl_drivers";
         attribute test_matrix_auditDeps : String = "config, ste100_check, test_matrix_runtime";
         attribute test_matrix_driversDeps : String = "config, coverage_check, test_matrix_runtime";
         attribute test_matrix_runtimeDeps : String = "config";
         attribute toolchainDeps : String = "config";
         attribute traceabilityDeps : String = "config, sysml, test_matrix, traceability_audit, traceability_granularity";
-        attribute traceability_auditDeps : String = "config, sysml, traceability_granularity";
+        attribute traceability_auditDeps : String = "config, sysml, traceability_granularity, vhdl_parser";
         attribute traceability_granularityDeps : String = "config, ste100_check, sysml";
-        attribute workbench_apiDeps : String = "config, workbench_editor, workbench_model, workbench_trace, workbench_validate";
+        attribute vhdl_driversDeps : String = "config, test_matrix_runtime";
+        attribute vhdl_externalDeps : String = "code_standards_const";
+        attribute vhdl_parserDeps : String = "";
+        attribute vhdl_standardsDeps : String = "code_standards_const, vhdl_external, vhdl_parser, vhdl_standards_extra";
+        attribute vhdl_standards_extraDeps : String = "code_standards_const, vhdl_parser";
+        attribute workbench_apiDeps : String = "config, workbench_editor, workbench_evidence, workbench_export, workbench_model, workbench_trace, workbench_validate";
         attribute workbench_editorDeps : String = "config, sysml, workbench_model";
+        attribute workbench_evidenceDeps : String = "";
+        attribute workbench_exportDeps : String = "config, workbench_model";
         attribute workbench_modelDeps : String = "config, dag_check, sysml, traceability_granularity";
         attribute workbench_serverDeps : String = "config, workbench_api, workbench_model";
         attribute workbench_traceDeps : String = "config, sysml, traceability, traceability_audit, traceability_granularity, workbench_model";
@@ -291,6 +304,7 @@ package VanguardArchitecture {
         part workbenchEditorEngine : WorkbenchEditorEngine;
         part workbenchHttpServer : WorkbenchHttpServer;
         part workbenchFrontendUi : WorkbenchFrontendUi;
+        part vhdlVerificationEngine : VhdlVerificationEngine;
         part cliDispatcher : CliDispatcher;
         action pipeline : RunSysmlVerifyPipeline;
     }

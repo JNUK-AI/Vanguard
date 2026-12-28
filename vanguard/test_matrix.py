@@ -48,6 +48,7 @@ from .test_matrix_runtime import (
     compute_toolchain_identity,
     write_report_provenance,
 )
+from .vhdl_drivers import _run_fpga_benchmark_driver, _run_vhdl_ghdl_driver
 
 CANONICAL_TEST_CATEGORIES: tuple[str, ...] = (
     "unit",
@@ -99,6 +100,16 @@ PROFILE_REQUIRED_CATEGORIES: dict[str, tuple[str, ...]] = {
         "security",
         "resilience",
     ),
+    "fpga": (
+        "unit",
+        "smoke",
+        "integration",
+        "coverage",
+        "fuzz",
+        "performance",
+        "security",
+        "resilience",
+    ),
 }
 
 
@@ -120,6 +131,8 @@ _DRIVER_DISPATCH: dict[
     "static_security": _run_static_security_driver,
     "structured_report": _run_structured_report_driver,
     "cli_ux_a11y": _run_cli_ux_a11y_driver,
+    "vhdl_ghdl": _run_vhdl_ghdl_driver,
+    "fpga_benchmark": _run_fpga_benchmark_driver,
 }
 
 

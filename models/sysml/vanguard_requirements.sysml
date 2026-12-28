@@ -916,11 +916,11 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-013-03'> CodeStandardsGateRunner :> CodeStandardsEnforcement {
-        doc /* Vanguard shall orchestrate Clean Code and MISRA C++:2023 gates with fail-closed diagnostics and JSON reports. */
+        doc /* Vanguard shall orchestrate Python, C++23, and `VHDL` coding standards gates with fail-closed diagnostics and JSON reports. */
         @NormativeRef {
-            'standard' = "Vanguard Rules";
+            'standard' = "MISRA C++:2023; IEEE Std 1076.6-2004; RTCA DO-254 / EUROCAE ED-80";
             volume = "1";
-            clause = "Code Standards Orchestration";
+            clause = "IEEE 1076.6 Cl. 6, 8; DO-254 Section 6.2, Table A-1";
             normType = "shall";
             uri = "rules/CODING_STANDARDS.md";
         }
@@ -1169,11 +1169,11 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-014'> ProjectOnboardingScaffolding {
-        doc /* Vanguard shall bootstrap new C++23 and Python repositories with uniform development standards, test matrices, and verification gates. */
+        doc /* Vanguard shall bootstrap C++23, Python, and `VHDL` repositories with uniform development standards, test matrices, and verification gates. */
         @NormativeRef {
-            'standard' = "Vanguard Rules";
+            'standard' = "RTCA DO-254; IEEE Std 1076-2008; ISO/IEC 14882:2024; Python 3.11+";
             volume = "1";
-            clause = "Project Bootstrap";
+            clause = "DO-254 Section 4.1; IEEE 1076-2008 Cl. 3.2-3.3";
             normType = "shall";
             uri = "rules/CODING_STANDARDS.md";
         }
@@ -3002,6 +3002,105 @@ package VanguardRequirements {
             clause = "LA-06";
             normType = "shall";
             uri = "data/local-agent/v3/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040'> VhdlFpgaVerification {
+        doc /* Vanguard shall verify `VHDL` designs across traceability, coding standards, simulation, synthesis benchmarks, and project scaffolding. */
+        @NormativeRef {
+            'standard' = "IEEE Std 1076-2008; IEEE Std 1076.6-2004; RTCA DO-254 / EUROCAE ED-80";
+            volume = "1";
+            clause = "IEEE 1076 Cl. 3, 11, 16; IEEE 1076.6 Cl. 6, 8; DO-254 Section 5, 6, Table A-1";
+            normType = "shall";
+            uri = "ARCHITECTURE.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040-01'> VhdlManifestSchemaTables :> VhdlFpgaVerification {
+        doc /* The schema table module shall accept typed `VHDL` traceability, coding-standard, simulation, and `FPGA` benchmark manifest keys fail closed. */
+        @NormativeRef {
+            'standard' = "TOML v1.0.0; OMG SysML v2 (ptc/2025); RTCA DO-254 / EUROCAE ED-80";
+            volume = "1";
+            clause = "TOML Table Syntax; DO-254 Section 6.1, Table A-1";
+            normType = "shall";
+            uri = "vanguard/config_schema_tables.py";
+        }
+    }
+
+    requirement def <'REQ-VG-040-02'> VhdlSymbolTraceability :> VhdlFpgaVerification {
+        doc /* The parser shall extract `VHDL` declarations and audit satisfies citations against requirement components fail closed. */
+        @NormativeRef {
+            'standard' = "IEEE Std 1076-2008; RTCA DO-254 / EUROCAE ED-80; VSG 3.36.0";
+            volume = "1";
+            clause = "IEEE 1076 Cl. 3.2-3.3, 4.2, 4.7-4.8, 11.3, 15.7-15.9; DO-254 Section 5.3, 6.2, Table A-1, Appendix B; VSG entity_003, architecture_002";
+            normType = "shall";
+            uri = "vanguard/vhdl_parser.py";
+        }
+    }
+
+    requirement def <'REQ-VG-040-03'> VhdlCodeStandards :> VhdlFpgaVerification {
+        doc /* The `VHDL` checker shall enforce Clean Code metrics and core synthesisable `RTL` rules with inline suppressions. */
+        @NormativeRef {
+            'standard' = "IEEE Std 1076-2008; IEEE Std 1076.6-2004; RMM 3rd Ed.; RTCA DO-254 / EUROCAE ED-80";
+            volume = "1";
+            clause = "IEEE 1076 Cl. 16 (numeric_std); IEEE 1076.6 Cl. 6.1, 6.4, 8; RMM Section 5.2-5.5; DO-254 Section 5.3, Appendix B";
+            normType = "shall";
+            uri = "vanguard/vhdl_standards.py";
+        }
+    }
+
+    requirement def <'REQ-VG-040-04'> VhdlSafetyAndTargetStandards :> VhdlFpgaVerification {
+        doc /* The `VHDL` checker shall enforce synthesis safety, reuse, Spartan-3E reset, clock discipline, and built-in style rules. */
+        @NormativeRef {
+            'standard' = "IEEE Std 1076-2008; IEEE Std 1076.6-2004; RTCA DO-254; RMM 3rd Ed.; Xilinx WP231/WP272/UG331/DS312; VSG 3.36.0";
+            volume = "1";
+            clause = "IEEE 1076 Cl. 11.3; IEEE 1076.6 Cl. 6.1-6.4, 8; DO-254 Section 5.3, Appendix B; RMM Section 5.2-5.6; UG331; DS312";
+            normType = "shall";
+            uri = "vanguard/vhdl_standards_extra.py";
+        }
+    }
+
+    requirement def <'REQ-VG-040-05'> VhdlExternalLinters :> VhdlFpgaVerification {
+        doc /* The external linter runner shall execute dependency-ordered `GHDL` warnings and `VSG` style checks fail closed. */
+        @NormativeRef {
+            'standard' = "IEEE Std 1076-2008; GHDL 6.0.0; VSG 3.36.0; RTCA DO-254 / EUROCAE ED-80";
+            volume = "1";
+            clause = "IEEE 1076 Cl. 13.2; GHDL -Wall -Werror; VSG syntastic; DO-254 Section 6.2, Table A-1";
+            normType = "shall";
+            uri = "vanguard/vhdl_external.py";
+        }
+    }
+
+    requirement def <'REQ-VG-040-06'> VhdlGhdlSimulationDriver :> VhdlFpgaVerification {
+        doc /* The `GHDL` driver shall simulate `VHDL` testbenches in isolated work directories and reject assertion failures or zero-test runs. */
+        @NormativeRef {
+            'standard' = "IEEE Std 1076-2008; RTCA DO-254 / EUROCAE ED-80; GHDL 6.0.0";
+            volume = "1";
+            clause = "IEEE 1076 Cl. 10.3-10.4, 13.2, 14; DO-254 Section 6.2, Table A-1";
+            normType = "shall";
+            uri = "vanguard/vhdl_drivers.py";
+        }
+    }
+
+    requirement def <'REQ-VG-040-07'> FpgaSynthBenchmarkDriver :> VhdlFpgaVerification {
+        doc /* The benchmark driver shall synthesise `VHDL` bitstreams and enforce static timing closure, resource budgets, and `SHA-256` provenance. */
+        @NormativeRef {
+            'standard' = "IEEE Std 1076.6-2004; Xilinx DS312/UG331; RTCA DO-254; FIPS 180-4; silinx-fpga 0.6.2";
+            volume = "1";
+            clause = "IEEE 1076.6 Cl. 6; DS312 Module 1 Table 1; DO-254 Section 5.4, 6.2, Table A-1; FIPS 180-4 Section 6.2";
+            normType = "shall";
+            uri = "vanguard/vhdl_drivers.py";
+        }
+    }
+
+    requirement def <'REQ-VG-040-08'> VhdlProjectBootstrap :> VhdlFpgaVerification {
+        doc /* The `VHDL` bootstrapper shall scaffold schema-valid `FPGA` repositories with `SysML` models, starter `RTL`, testbenches, constraints, and proofs. */
+        @NormativeRef {
+            'standard' = "IEEE Std 1076-2008; IEEE Std 1076.6-2004; RMM 3rd Ed.; Xilinx UG331/DS312; VSG 3.36.0; RTCA DO-254";
+            volume = "1";
+            clause = "IEEE 1076 Cl. 3.2-3.3, 16; IEEE 1076.6 Cl. 6.1; RMM Section 5.2; DO-254 Section 5.1-5.3, Table A-1";
+            normType = "shall";
+            uri = "vanguard/project_init_vhdl.py";
         }
     }
 }

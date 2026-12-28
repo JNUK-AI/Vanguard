@@ -202,6 +202,21 @@ GATE_SCHEMA: dict[str, str] = {
     "mutants": "table_list:mutants",
     "fuzz_targets": "table_list:fuzz_targets",
     "test_suites": "table_list:test_suites",
+    "vhdl_std": "str",
+    "vhdl_sources": "list_str",
+    "vhdl_testbenches": "list_str",
+    "top_entity": "str",
+    "ghdl_bin": "str",
+    "ghdl_flags": "list_str",
+    "stop_time": "str",
+    "wave_path": "str",
+    "vcd_path": "str",
+    "part": "str",
+    "ucf": "str",
+    "silinx_bin": "str",
+    "bitstream_out": "str",
+    "benchmark_out": "str",
+    "effort": "str",
 }
 
 LIB_ISOLATION_SCHEMA: dict[str, str] = {
@@ -252,6 +267,7 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
     "traceability": {
         "impl_roots": "list_str",
         "python_symbol_roots": "list_str",
+        "vhdl_symbol_roots": "list_str",
         "inline_req_roots": "list_str",
         "inline_req_regex": "str",
         "satisfies_id_regex": "str",
@@ -368,6 +384,7 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "diagnostics_files": "list_str",
         "sysml_doc_roots": "list_str",
         "python_roots": "list_str",
+        "vhdl_roots": "list_str",
         "extra_text_files": "list_str",
         "comment_targets": "table_list:dir_targets",
     },
@@ -452,6 +469,36 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
     "code_standards": {
         "python_roots": "list_str",
         "cpp_roots": "list_str",
+        "vhdl_roots": "list_str",
+        "vhdl_max_file_lines": "int",
+        "vhdl_max_process_lines": "int",
+        "vhdl_max_ports": "int",
+        "vhdl_max_nesting_depth": "int",
+        "vhdl_max_cyclomatic_complexity": "int",
+        "vhdl_forbid_legacy_arith": "bool",
+        "vhdl_forbid_rtl_wait": "bool",
+        "vhdl_forbid_rtl_after": "bool",
+        "vhdl_require_case_others": "bool",
+        "vhdl_require_rising_edge": "bool",
+        "vhdl_target_family": "str",
+        "vhdl_std": "str",
+        "vhdl_require_process_all": "bool",
+        "vhdl_forbid_comb_latches": "bool",
+        "vhdl_forbid_nonsynth_constructs": "bool",
+        "vhdl_require_single_clock_process": "bool",
+        "vhdl_forbid_tristate_and_buffer": "bool",
+        "vhdl_require_one_entity_per_file": "bool",
+        "vhdl_require_named_associations": "bool",
+        "vhdl_require_sync_active_high_reset": "bool",
+        "vhdl_forbid_gated_clocks": "bool",
+        "vhdl_enforce_style_rules": "bool",
+        "vhdl_max_line_length": "int",
+        "vhdl_run_ghdl_lint": "bool",
+        "vhdl_ghdl_bin": "str",
+        "vhdl_run_vsg": "bool",
+        "vhdl_vsg_bin": "str",
+        "vhdl_vsg_config": "str",
+        "vhdl_require_external_tools": "bool",
         "include_dirs": "list_str",
         "system_include_dirs": "list_str",
         "cpp_defines": "list_str",
@@ -568,3 +615,22 @@ def get_known_top_level() -> frozenset[str]:
     @satisfies REQ-VG-006-11
     """
     return KNOWN_TOP_LEVEL
+
+
+def get_vhdl_schema_keys() -> dict[str, tuple[str, ...]]:
+    """Return the opt-in `VHDL` and `FPGA` manifest keys grouped by section name.
+
+    @satisfies REQ-VG-040-01
+    """
+    gate_keys = (
+        "vhdl_std", "vhdl_sources", "vhdl_testbenches", "top_entity", "ghdl_bin",
+        "ghdl_flags", "stop_time", "wave_path", "vcd_path", "part", "ucf",
+        "silinx_bin", "bitstream_out", "benchmark_out", "effort",
+    )
+    cs_keys = tuple(k for k in SECTION_SCHEMAS["code_standards"] if k.startswith("vhdl_"))
+    return {
+        "traceability": ("vhdl_symbol_roots",),
+        "ste100": ("vhdl_roots",),
+        "code_standards": cs_keys,
+        "gates": gate_keys,
+    }

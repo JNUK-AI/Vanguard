@@ -32,6 +32,10 @@ sudo apt-get update && sudo apt-get install -y python3 python3-venv python3-pip 
 
 C++23 AST analysis in `code-standards` loads `libclang` directly through Python `ctypes` by default (bundled with `clang` and `libclang1`). Set `clang_ast_backend = "json"` in `[code_standards]` to force the streaming JSON fallback.
 
+**Optional `VHDL` and `FPGA` tools (`fpga` profile):**
+
+Install `ghdl`, `ghdl-llvm`, `yosys`, `vsg` (`3.36.0`), and `silinx-fpga` (`0.6.2`) for `VHDL` linting, simulation, and synthesis benchmarks.
+
 **Formal verification tools:**
 
 Install the pinned `syster` `SysML` v2 validator with `--locked` (required on Debian Trixie `rustc 1.85`) and add Cargo binaries to `PATH`. Then provision `Z3` and `TLA+` tools `v1.7.4` (`TLC` `2.19`) into `${VANGUARD_TOOLS_DIR}` (default `.cache/verify-tools`):
@@ -134,8 +138,8 @@ Invoke subcommands directly through `python3 tools/vanguard/vanguard.py`:
 - `sanitisers <source_root> <build_dir>`: Build and run `libFuzzer` and `ASan`/`UBSan` host test suites, checking optional `require_all_glob` completeness.
 - `dag <source_root>`: Check module include or Python import Directed Acyclic Graph (DAG) rules and reusable-library isolation.
 - `commit-report <source_root> [build_dir]`: Classify commits and validate or scaffold scientific Markdown engineering reports with diagrams, SVG charts, and LaTeX mathematics.
-- `code-standards <source_root> [build_dir]`: Enforce Clean Code metrics and MISRA C++:2023 static rules with audited C++23 feature exemptions.
-- `init-project <target_dir>`: Bootstrap new C++23 and Python repositories with uniform Vanguard standards, models, configs, and Git hooks.
+- `code-standards <source_root> [build_dir]`: Enforce Clean Code, `MISRA` C++:2023, and opt-in `VHDL` `RTL` rules with audited exemptions.
+- `init-project <target_dir>`: Bootstrap new C++23, Python, and `VHDL` repositories with uniform Vanguard standards, models, configs, and Git hooks.
 - `hook-run <hook_name> [source_root] [build_dir]`: Execute manifest-configured quality gates for `pre-commit`, `commit-msg`, or `pre-push` Git hooks.
 - `install-hooks <source_root>`: Install the Git `pre-commit`, `commit-msg`, and `pre-push` hook templates.
 - `workbench <source_root> [--host H] [--port P] [--no-browser] [--read-only]`: Launch the offline local browser `GUI` workbench for inspecting, editing, and tracing `SysML` v2 models.
@@ -186,7 +190,7 @@ Vanguard tracks eleven canonical software testing disciplines in `[testing]`:
 
 `unit`, `smoke`, `integration`, `system`, `coverage`, `fuzz`, `performance`, `security`, `resilience`, `usability`, and `accessibility`.
 
-Projects select a domain profile (`full`, `application`, `cli_tool`, `service`, `library`, or `embedded`). Omitted categories fail closed unless `[[testing.waivers]]` declares a non-empty rationale. Requirements bind to disciplines with `testCategories` and `testTargets` inside `@VerificationTrace`. C++ repositories can wire `ctest`, `cpp_coverage`, and `cpp_sanitisers` directly as matrix drivers.
+Projects select a domain profile (`full`, `application`, `cli_tool`, `service`, `library`, `embedded`, or `fpga`). Omitted categories fail closed unless `[[testing.waivers]]` declares a non-empty rationale. Requirements bind to disciplines with `testCategories` and `testTargets` inside `@VerificationTrace`. C++ repositories wire `ctest`, `cpp_coverage`, and `cpp_sanitisers` as matrix drivers. `FPGA` repositories wire `vhdl_ghdl` and `fpga_benchmark` drivers.
 
 **Verification integrity rules:**
 
@@ -207,12 +211,34 @@ Annotate unavoidable C++23 conflicts inline with `// misra-cpp23-exempt: <RULE-I
 # Bootstrap a new project with uniform Vanguard rules, templates, and hooks
 python3 vanguard.py init-project /path/to/repo --profile cpp23 --install-hooks
 python3 vanguard.py init-project /path/to/repo --profile python --install-hooks
+python3 vanguard.py init-project /path/to/repo --profile vhdl --install-hooks
 
-# Enforce Clean Code and MISRA C++:2023 checks
+# Enforce Clean Code, MISRA C++:2023, and VHDL checks
 python3 vanguard.py code-standards .
 ```
 
-`load_config()` validates every `vanguard.toml` manifest fail closed against Vanguard's schema. It rejects unknown tables, unrecognised keys, alias conflicts, and wrong value types. Store custom downstream metadata or local hook parameters inside `[custom]`. Both `init-project` profiles scaffold schema-valid manifests, atomic `SysML` models, `DAG` specs, `TCB` records, and library test matrices.
+`load_config()` validates every `vanguard.toml` manifest fail closed against Vanguard's schema. It rejects unknown tables, unrecognised keys, alias conflicts, and wrong value types. Store custom downstream metadata or local hook parameters inside `[custom]`. All three `init-project` profiles scaffold schema-valid manifests, atomic `SysML` models, `DAG` specs, `TCB` records, and library test matrices.
+
+## `VHDL` and `FPGA` Verification Profile
+
+Enable opt-in `VHDL` traceability, `RTL` standards, `GHDL` simulation, and `FPGA` synthesis benchmarks inside `vanguard.toml`. Rules cite `IEEE` Std 1076-2008, `IEEE` Std 1076.6-2004, `RTCA` `DO-254`, `RMM` 3rd Ed., Xilinx `UG331`/`DS312`, `GHDL` `6.0.0`, and `VSG` `3.36.0`.
+
+```toml
+[traceability]
+vhdl_symbol_roots = ["src"]
+
+[code_standards]
+vhdl_roots = ["src"]
+vhdl_target_family = "spartan3e"
+vhdl_run_ghdl_lint = true
+vhdl_run_vsg = true
+vhdl_vsg_config = ".vsg.yaml"
+
+[testing]
+profile = "fpga"
+```
+
+The `fpga_benchmark` driver enforces setup and hold timing closure even without explicit `min_metrics` or `max_metrics`. It records bitstream size in `B`, clock period and slack in `ns`, frequency in `MHz`, and `SHA-256` provenance.
 
 ## Commit Engineering Reports
 
