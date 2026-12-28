@@ -5,11 +5,45 @@
   "tasks": {
     "table": {
       "inputs": ["columns", "labels"],
-      "instruction": "Return one JSON array of four rows. Each row is an array of three JSON booleans and one label string. Use true or false only for each input, even when irrelevant. The first three cells follow columns in the given order. Select labels in order: absent result, outdated revision, failed current test, passed current test. Absence takes priority over revision, then revision over test outcome. Include a passing test from an outdated revision. Use each label once. Return JSON only.",
-      "output": {"type": "array", "minItems": 4, "maxItems": 4, "items": {
-        "type": "array", "minItems": 4, "maxItems": 4,
-        "prefixItems": [{"type":"boolean"}, {"type":"boolean"}, {"type":"boolean"}, {"type":"string"}]
-      }},
+      "instruction": "Return one JSON object with only a rows array of four objects. Each row has exactly four fields: exists, same_revision and passed are JSON booleans, and label is a string. Use true or false even for irrelevant flags. Use each supplied label once. In label order the cases are missing evidence, an outdated revision, a failed current test and a passed current test. Absence takes priority over revision, then revision over test outcome. Include a passing test from an outdated revision (exists true, same_revision false, passed true). Return JSON only.",
+      "output": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "properties": {
+                "exists": {
+                  "type": "boolean"
+                },
+                "same_revision": {
+                  "type": "boolean"
+                },
+                "passed": {
+                  "type": "boolean"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "exists",
+                "same_revision",
+                "passed",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "additionalProperties": false
+      },
       "checks": ["syntax", "shape", "label", "coverage"]
     },
     "comment": {

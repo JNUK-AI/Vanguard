@@ -1,0 +1,15 @@
+{
+  "interfaces": [
+    "lo"
+  ],
+  "error": "transport_error",
+  "exit_code": 0,
+  "run_id": "f928bad011e449bbb4f5c6a83cc87c65",
+  "pre_source_digest": "e32d57a9938d0d1676b8ed7fc0a3952d96a5b80464e0f068606f6cc8e3144386",
+  "post_source_digest": "e32d57a9938d0d1676b8ed7fc0a3952d96a5b80464e0f068606f6cc8e3144386",
+  "status": "COMPLETE",
+  "blocked": [
+    "herald",
+    "mac"
+  ]
+}

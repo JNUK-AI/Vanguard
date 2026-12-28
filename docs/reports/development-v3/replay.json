@@ -1,0 +1,467 @@
+{
+  "before": "2613532a6f983f1b97b78738099e2a1c7e6a3860b31beb09f79fb0915168e312",
+  "after": "2613532a6f983f1b97b78738099e2a1c7e6a3860b31beb09f79fb0915168e312",
+  "controls": {
+    "VG-04-paired-1": "from vanguard.workbench_evidence import with_evidence\n\ndef test_shared_runtimeTest_3_2_1():\n    graph = {'revision': '3', 'edges': [{'source': 'R1', 'kind': 'runtimeTest', 'target': 'shared'}, {'source': 'R2', 'kind': 'runtimeTest', 'target': 'shared'}, {'source': 'R3', 'kind': 'runtimeTest', 'target': 'shared'}, {'source': 'R4', 'kind': 'runtimeTest', 'target': 'shared'}]}\n    runs = [{'source': 'R4', 'kind': 'runtimeTest', 'target': 'shared', 'revision': '3', 'passed': True}, {'source': 'R3', 'kind': 'runtimeTest', 'target': 'shared', 'revision': '2', 'passed': True}, {'source': 'R2', 'kind': 'runtimeTest', 'target': 'shared', 'revision': '3', 'passed': False}]\n    result = with_evidence(graph, runs)\n    assert {e['source']: e['evidence'] for e in result['edges']} == {'R1': 'missing', 'R2': 'fail', 'R3': 'stale', 'R4': 'pass'}\n",
+    "VG-04-paired-2": "from vanguard.workbench_evidence import with_evidence\n\ndef test_shared_smtProof_6_4_0():\n    graph = {'revision': '6', 'edges': [{'source': 'R1', 'kind': 'smtProof', 'target': 'shared'}, {'source': 'R2', 'kind': 'smtProof', 'target': 'shared'}, {'source': 'R3', 'kind': 'smtProof', 'target': 'shared'}, {'source': 'R4', 'kind': 'smtProof', 'target': 'shared'}]}\n    runs = [{'source': 'R3', 'kind': 'smtProof', 'target': 'shared', 'revision': '6', 'passed': True}, {'source': 'R2', 'kind': 'smtProof', 'target': 'shared', 'revision': '4', 'passed': True}, {'source': 'R1', 'kind': 'smtProof', 'target': 'shared', 'revision': '6', 'passed': False}]\n    result = with_evidence(graph, runs)\n    assert {e['source']: e['evidence'] for e in result['edges']} == {'R1': 'fail', 'R2': 'stale', 'R3': 'pass', 'R4': 'missing'}\n",
+    "VO-03-paired-1": "#include <gtest/gtest.h>\n#include <diagram/Geometry.hpp>\n\nTEST(Workbench, Case41feb55fdd52)\n{\n    const diagram::Box boxes[] = { { 10, 0, 0, 10, 10 }, { 5, 5, 5, 15, 15 }, { 129, 0, 0, 0, 10 }, { 0, 0, 0, 15, 15 } };\n    EXPECT_EQ(diagram::pick(boxes, 4, 0, 0), 10U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 5, 5), 5U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 10, 0), 0U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 0, 10), 0U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 10, 10), 5U);\n}\n",
+    "VO-03-paired-2": "#include <gtest/gtest.h>\n#include <diagram/Geometry.hpp>\n\nTEST(Workbench, Case16df6db457aa)\n{\n    const diagram::Box boxes[] = { { 2, 4, 5, 10, 11 }, { 6, 2, 3, 8, 9 }, { 129, 2, 3, 2, 9 }, { 0, 2, 3, 10, 11 } };\n    EXPECT_EQ(diagram::pick(boxes, 4, 2, 3), 6U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 4, 5), 6U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 8, 3), 0U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 2, 9), 0U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 8, 9), 2U);\n}\n",
+    "OR-03-paired-1": "#include <gtest/gtest.h>\n#include <orion/Scene.h>\n\nTEST(Workbench, Case37807a9a5837)\n{\n    orion::Scene scene;\n    using Action = orion::SceneAction;\n    ASSERT_TRUE(scene.add(1, 1));\n    ASSERT_TRUE(scene.add(2, 2));\n    ASSERT_TRUE(scene.apply(Action::Select, 1, 5));\n    ASSERT_TRUE(scene.apply(Action::Highlight, 1, 5));\n    EXPECT_EQ(scene.apply(Action::Select, 2, 1), true);\n    EXPECT_EQ(scene.apply(Action::Highlight, 2, 1), false);\n    EXPECT_FALSE(scene.apply(Action::Select, 4096, 1));\n    EXPECT_EQ(scene.selection(), 2U);\n    EXPECT_EQ(scene.highlight(), 1U);\n}\n",
+    "OR-03-paired-2": "#include <gtest/gtest.h>\n#include <orion/Scene.h>\n\nTEST(Workbench, Case783e84720ec6)\n{\n    orion::Scene scene;\n    using Action = orion::SceneAction;\n    ASSERT_TRUE(scene.add(3, 1));\n    ASSERT_TRUE(scene.add(7, 2));\n    ASSERT_TRUE(scene.apply(Action::Select, 3, 5));\n    ASSERT_TRUE(scene.apply(Action::Highlight, 3, 5));\n    EXPECT_EQ(scene.apply(Action::Select, 7, 4), false);\n    EXPECT_EQ(scene.apply(Action::Highlight, 7, 4), true);\n    EXPECT_FALSE(scene.apply(Action::Select, 4096, 1));\n    EXPECT_EQ(scene.selection(), 3U);\n    EXPECT_EQ(scene.highlight(), 7U);\n}\n",
+    "VG-04-held-1": "from vanguard.workbench_evidence import with_evidence\n\ndef test_shared_bmcProof_1_2_0():\n    graph = {'revision': '1', 'edges': [{'source': 'R1', 'kind': 'bmcProof', 'target': 'shared'}, {'source': 'R2', 'kind': 'bmcProof', 'target': 'shared'}, {'source': 'R3', 'kind': 'bmcProof', 'target': 'shared'}, {'source': 'R4', 'kind': 'bmcProof', 'target': 'shared'}]}\n    runs = [{'source': 'R4', 'kind': 'bmcProof', 'target': 'shared', 'revision': '1', 'passed': False}, {'source': 'R3', 'kind': 'bmcProof', 'target': 'shared', 'revision': '2', 'passed': True}, {'source': 'R2', 'kind': 'bmcProof', 'target': 'shared', 'revision': '1', 'passed': True}]\n    result = with_evidence(graph, runs)\n    assert {e['source']: e['evidence'] for e in result['edges']} == {'R1': 'missing', 'R2': 'pass', 'R3': 'stale', 'R4': 'fail'}\n",
+    "VG-04-held-2": "from vanguard.workbench_evidence import with_evidence\n\ndef test_shared_tlaModel_10_9_1():\n    graph = {'revision': '10', 'edges': [{'source': 'R1', 'kind': 'tlaModel', 'target': 'shared'}, {'source': 'R2', 'kind': 'tlaModel', 'target': 'shared'}, {'source': 'R3', 'kind': 'tlaModel', 'target': 'shared'}, {'source': 'R4', 'kind': 'tlaModel', 'target': 'shared'}]}\n    runs = [{'source': 'R3', 'kind': 'tlaModel', 'target': 'shared', 'revision': '10', 'passed': False}, {'source': 'R2', 'kind': 'tlaModel', 'target': 'shared', 'revision': '9', 'passed': True}, {'source': 'R1', 'kind': 'tlaModel', 'target': 'shared', 'revision': '10', 'passed': True}]\n    result = with_evidence(graph, runs)\n    assert {e['source']: e['evidence'] for e in result['edges']} == {'R1': 'pass', 'R2': 'stale', 'R3': 'fail', 'R4': 'missing'}\n",
+    "VG-04-held-3": "from vanguard.workbench_evidence import with_evidence\n\ndef test_shared_runtimeTest_8_3_0():\n    graph = {'revision': '8', 'edges': [{'source': 'R1', 'kind': 'runtimeTest', 'target': 'shared'}, {'source': 'R2', 'kind': 'runtimeTest', 'target': 'shared'}, {'source': 'R3', 'kind': 'runtimeTest', 'target': 'shared'}, {'source': 'R4', 'kind': 'runtimeTest', 'target': 'shared'}]}\n    runs = [{'source': 'R3', 'kind': 'runtimeTest', 'target': 'shared', 'revision': '8', 'passed': True}, {'source': 'R2', 'kind': 'runtimeTest', 'target': 'shared', 'revision': '3', 'passed': True}, {'source': 'R1', 'kind': 'runtimeTest', 'target': 'shared', 'revision': '8', 'passed': False}]\n    result = with_evidence(graph, runs)\n    assert {e['source']: e['evidence'] for e in result['edges']} == {'R1': 'fail', 'R2': 'stale', 'R3': 'pass', 'R4': 'missing'}\n",
+    "VO-03-held-1": "#include <gtest/gtest.h>\n#include <diagram/Geometry.hpp>\n\nTEST(Workbench, Case081a8330f64f)\n{\n    const diagram::Box boxes[] = { { 4, 0, 2, 8, 10 }, { 8, -4, -2, 4, 6 }, { 129, -4, -2, -4, 6 }, { 0, -4, -2, 8, 10 } };\n    EXPECT_EQ(diagram::pick(boxes, 4, -4, -2), 8U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 0, 2), 8U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 4, -2), 0U);\n    EXPECT_EQ(diagram::pick(boxes, 4, -4, 6), 0U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 4, 6), 4U);\n}\n",
+    "VO-03-held-2": "#include <gtest/gtest.h>\n#include <diagram/Geometry.hpp>\n\nTEST(Workbench, Case4a807b6b363f)\n{\n    const diagram::Box boxes[] = { { 3, 7, 1, 10, 4 }, { 1, 8, 2, 11, 5 }, { 129, 7, 1, 7, 4 }, { 0, 7, 1, 11, 5 } };\n    EXPECT_EQ(diagram::pick(boxes, 4, 7, 1), 3U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 8, 2), 1U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 10, 1), 0U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 7, 4), 0U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 10, 4), 1U);\n}\n",
+    "VO-03-held-3": "#include <gtest/gtest.h>\n#include <diagram/Geometry.hpp>\n\nTEST(Workbench, Caseed6f7acc5765)\n{\n    const diagram::Box boxes[] = { { 12, 0, 10, 12, 22 }, { 11, 11, 21, 23, 33 }, { 129, 0, 10, 0, 22 }, { 0, 0, 10, 23, 33 } };\n    EXPECT_EQ(diagram::pick(boxes, 4, 0, 10), 12U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 11, 21), 11U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 12, 10), 0U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 0, 22), 0U);\n    EXPECT_EQ(diagram::pick(boxes, 4, 12, 22), 11U);\n}\n",
+    "OR-03-held-1": "#include <gtest/gtest.h>\n#include <orion/Scene.h>\n\nTEST(Workbench, Case9a8c7599dfa4)\n{\n    orion::Scene scene;\n    using Action = orion::SceneAction;\n    ASSERT_TRUE(scene.add(2, 1));\n    ASSERT_TRUE(scene.add(5, 2));\n    ASSERT_TRUE(scene.apply(Action::Select, 2, 5));\n    ASSERT_TRUE(scene.apply(Action::Highlight, 2, 5));\n    EXPECT_EQ(scene.apply(Action::Select, 5, 0), false);\n    EXPECT_EQ(scene.apply(Action::Highlight, 5, 0), false);\n    EXPECT_FALSE(scene.apply(Action::Select, 4096, 1));\n    EXPECT_EQ(scene.selection(), 2U);\n    EXPECT_EQ(scene.highlight(), 2U);\n}\n",
+    "OR-03-held-2": "#include <gtest/gtest.h>\n#include <orion/Scene.h>\n\nTEST(Workbench, Case3ecae901cddb)\n{\n    orion::Scene scene;\n    using Action = orion::SceneAction;\n    ASSERT_TRUE(scene.add(8, 1));\n    ASSERT_TRUE(scene.add(4, 2));\n    ASSERT_TRUE(scene.apply(Action::Select, 8, 5));\n    ASSERT_TRUE(scene.apply(Action::Highlight, 8, 5));\n    EXPECT_EQ(scene.apply(Action::Select, 4, 5), true);\n    EXPECT_EQ(scene.apply(Action::Highlight, 4, 5), true);\n    EXPECT_FALSE(scene.apply(Action::Select, 4096, 1));\n    EXPECT_EQ(scene.selection(), 4U);\n    EXPECT_EQ(scene.highlight(), 4U);\n}\n",
+    "OR-03-held-3": "#include <gtest/gtest.h>\n#include <orion/Scene.h>\n\nTEST(Workbench, Case309340a4c75f)\n{\n    orion::Scene scene;\n    using Action = orion::SceneAction;\n    ASSERT_TRUE(scene.add(10, 1));\n    ASSERT_TRUE(scene.add(11, 2));\n    ASSERT_TRUE(scene.apply(Action::Select, 10, 5));\n    ASSERT_TRUE(scene.apply(Action::Highlight, 10, 5));\n    EXPECT_EQ(scene.apply(Action::Select, 11, 1), true);\n    EXPECT_EQ(scene.apply(Action::Highlight, 11, 1), false);\n    EXPECT_FALSE(scene.apply(Action::Select, 4096, 1));\n    EXPECT_EQ(scene.selection(), 11U);\n    EXPECT_EQ(scene.highlight(), 10U);\n}\n"
+  },
+  "held": {
+    "VG-04-held-1": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 215,
+          "output_tokens": 22
+        },
+        "elapsed_ms": 1207,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"R1\":\"missing\",\"R2\":\"pass\",\"R3\":\"stale\",\"R4\":\"fail\"}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12764,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 25,
+            "reasoning_output_tokens": 18
+          },
+          "provider": "cloud",
+          "elapsed_ms": 10050
+        },
+        "test": "from vanguard.workbench_evidence import with_evidence\n\ndef test_shared_bmcProof_1_2_0():\n    graph = {'revision': '1', 'edges': [{'source': 'R1', 'kind': 'bmcProof', 'target': 'shared'}, {'source': 'R2', 'kind': 'bmcProof', 'target': 'shared'}, {'source': 'R3', 'kind': 'bmcProof', 'target': 'shared'}, {'source': 'R4', 'kind': 'bmcProof', 'target': 'shared'}]}\n    runs = [{'source': 'R4', 'kind': 'bmcProof', 'target': 'shared', 'revision': '1', 'passed': False}, {'source': 'R3', 'kind': 'bmcProof', 'target': 'shared', 'revision': '2', 'passed': True}, {'source': 'R2', 'kind': 'bmcProof', 'target': 'shared', 'revision': '1', 'passed': True}]\n    result = with_evidence(graph, runs)\n    assert {e['source']: e['evidence'] for e in result['edges']} == {'R1': 'missing', 'R2': 'pass', 'R3': 'stale', 'R4': 'fail'}\n",
+        "review_ms": 10050,
+        "accepted": true
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 134,
+          "output_tokens": 22
+        },
+        "elapsed_ms": 3735,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"R1\":\"missing\",\"R2\":\"pass\",\"R3\":\"stale\",\"R4\":\"fail\"}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12762,
+            "cached_input_tokens": 10112,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 5848
+        },
+        "test": "from vanguard.workbench_evidence import with_evidence\n\ndef test_shared_bmcProof_1_2_0():\n    graph = {'revision': '1', 'edges': [{'source': 'R1', 'kind': 'bmcProof', 'target': 'shared'}, {'source': 'R2', 'kind': 'bmcProof', 'target': 'shared'}, {'source': 'R3', 'kind': 'bmcProof', 'target': 'shared'}, {'source': 'R4', 'kind': 'bmcProof', 'target': 'shared'}]}\n    runs = [{'source': 'R4', 'kind': 'bmcProof', 'target': 'shared', 'revision': '1', 'passed': False}, {'source': 'R3', 'kind': 'bmcProof', 'target': 'shared', 'revision': '2', 'passed': True}, {'source': 'R2', 'kind': 'bmcProof', 'target': 'shared', 'revision': '1', 'passed': True}]\n    result = with_evidence(graph, runs)\n    assert {e['source']: e['evidence'] for e in result['edges']} == {'R1': 'missing', 'R2': 'pass', 'R3': 'stale', 'R4': 'fail'}\n",
+        "review_ms": 5848,
+        "accepted": true
+      }
+    },
+    "VG-04-held-2": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 218,
+          "output_tokens": 22
+        },
+        "elapsed_ms": 1218,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"R1\":\"pass\",\"R2\":\"stale\",\"R3\":\"fail\",\"R4\":\"missing\"}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12766,
+            "cached_input_tokens": 12288,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 17,
+            "reasoning_output_tokens": 10
+          },
+          "provider": "cloud",
+          "elapsed_ms": 5102
+        },
+        "test": "from vanguard.workbench_evidence import with_evidence\n\ndef test_shared_tlaModel_10_9_1():\n    graph = {'revision': '10', 'edges': [{'source': 'R1', 'kind': 'tlaModel', 'target': 'shared'}, {'source': 'R2', 'kind': 'tlaModel', 'target': 'shared'}, {'source': 'R3', 'kind': 'tlaModel', 'target': 'shared'}, {'source': 'R4', 'kind': 'tlaModel', 'target': 'shared'}]}\n    runs = [{'source': 'R3', 'kind': 'tlaModel', 'target': 'shared', 'revision': '10', 'passed': False}, {'source': 'R2', 'kind': 'tlaModel', 'target': 'shared', 'revision': '9', 'passed': True}, {'source': 'R1', 'kind': 'tlaModel', 'target': 'shared', 'revision': '10', 'passed': True}]\n    result = with_evidence(graph, runs)\n    assert {e['source']: e['evidence'] for e in result['edges']} == {'R1': 'pass', 'R2': 'stale', 'R3': 'fail', 'R4': 'missing'}\n",
+        "review_ms": 5102,
+        "accepted": true
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 137,
+          "output_tokens": 22
+        },
+        "elapsed_ms": 3733,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"R1\":\"pass\",\"R2\":\"stale\",\"R3\":\"fail\",\"R4\":\"missing\"}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12764,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 16,
+            "reasoning_output_tokens": 9
+          },
+          "provider": "cloud",
+          "elapsed_ms": 3741
+        },
+        "test": "from vanguard.workbench_evidence import with_evidence\n\ndef test_shared_tlaModel_10_9_1():\n    graph = {'revision': '10', 'edges': [{'source': 'R1', 'kind': 'tlaModel', 'target': 'shared'}, {'source': 'R2', 'kind': 'tlaModel', 'target': 'shared'}, {'source': 'R3', 'kind': 'tlaModel', 'target': 'shared'}, {'source': 'R4', 'kind': 'tlaModel', 'target': 'shared'}]}\n    runs = [{'source': 'R3', 'kind': 'tlaModel', 'target': 'shared', 'revision': '10', 'passed': False}, {'source': 'R2', 'kind': 'tlaModel', 'target': 'shared', 'revision': '9', 'passed': True}, {'source': 'R1', 'kind': 'tlaModel', 'target': 'shared', 'revision': '10', 'passed': True}]\n    result = with_evidence(graph, runs)\n    assert {e['source']: e['evidence'] for e in result['edges']} == {'R1': 'pass', 'R2': 'stale', 'R3': 'fail', 'R4': 'missing'}\n",
+        "review_ms": 3741,
+        "accepted": true
+      }
+    },
+    "VG-04-held-3": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 214,
+          "output_tokens": 22
+        },
+        "elapsed_ms": 1202,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"R1\":\"fail\",\"R2\":\"stale\",\"R3\":\"pass\",\"R4\":\"missing\"}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12763,
+            "cached_input_tokens": 4992,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 24,
+            "reasoning_output_tokens": 17
+          },
+          "provider": "cloud",
+          "elapsed_ms": 4410
+        },
+        "test": "from vanguard.workbench_evidence import with_evidence\n\ndef test_shared_runtimeTest_8_3_0():\n    graph = {'revision': '8', 'edges': [{'source': 'R1', 'kind': 'runtimeTest', 'target': 'shared'}, {'source': 'R2', 'kind': 'runtimeTest', 'target': 'shared'}, {'source': 'R3', 'kind': 'runtimeTest', 'target': 'shared'}, {'source': 'R4', 'kind': 'runtimeTest', 'target': 'shared'}]}\n    runs = [{'source': 'R3', 'kind': 'runtimeTest', 'target': 'shared', 'revision': '8', 'passed': True}, {'source': 'R2', 'kind': 'runtimeTest', 'target': 'shared', 'revision': '3', 'passed': True}, {'source': 'R1', 'kind': 'runtimeTest', 'target': 'shared', 'revision': '8', 'passed': False}]\n    result = with_evidence(graph, runs)\n    assert {e['source']: e['evidence'] for e in result['edges']} == {'R1': 'fail', 'R2': 'stale', 'R3': 'pass', 'R4': 'missing'}\n",
+        "review_ms": 4411,
+        "accepted": true
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 133,
+          "output_tokens": 22
+        },
+        "elapsed_ms": 3725,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"R1\":\"fail\",\"R2\":\"stale\",\"R3\":\"pass\",\"R4\":\"missing\"}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12761,
+            "cached_input_tokens": 12288,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 17,
+            "reasoning_output_tokens": 10
+          },
+          "provider": "cloud",
+          "elapsed_ms": 4349
+        },
+        "test": "from vanguard.workbench_evidence import with_evidence\n\ndef test_shared_runtimeTest_8_3_0():\n    graph = {'revision': '8', 'edges': [{'source': 'R1', 'kind': 'runtimeTest', 'target': 'shared'}, {'source': 'R2', 'kind': 'runtimeTest', 'target': 'shared'}, {'source': 'R3', 'kind': 'runtimeTest', 'target': 'shared'}, {'source': 'R4', 'kind': 'runtimeTest', 'target': 'shared'}]}\n    runs = [{'source': 'R3', 'kind': 'runtimeTest', 'target': 'shared', 'revision': '8', 'passed': True}, {'source': 'R2', 'kind': 'runtimeTest', 'target': 'shared', 'revision': '3', 'passed': True}, {'source': 'R1', 'kind': 'runtimeTest', 'target': 'shared', 'revision': '8', 'passed': False}]\n    result = with_evidence(graph, runs)\n    assert {e['source']: e['evidence'] for e in result['edges']} == {'R1': 'fail', 'R2': 'stale', 'R3': 'pass', 'R4': 'missing'}\n",
+        "review_ms": 4349,
+        "accepted": true
+      }
+    },
+    "VO-03-held-1": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 255,
+          "output_tokens": 21
+        },
+        "elapsed_ms": 1167,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\"origin\":0,\"overlap\":4,\"edge\":4,\"bottom\":0,\"last\":0}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 174,
+          "output_tokens": 34
+        },
+        "elapsed_ms": 4898,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\"origin\": 129, \"overlap\": 8, \"edge\": 4, \"bottom\": 129, \"last\": 8}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      }
+    },
+    "VO-03-held-2": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 258,
+          "output_tokens": 21
+        },
+        "elapsed_ms": 1181,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\"origin\":3,\"overlap\":1,\"edge\":3,\"bottom\":0,\"last\":3}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 177,
+          "output_tokens": 32
+        },
+        "elapsed_ms": 4288,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\"origin\": 3, \"overlap\": 1, \"edge\": 1, \"bottom\": 129, \"last\": 1}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      }
+    },
+    "VO-03-held-3": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 275,
+          "output_tokens": 25
+        },
+        "elapsed_ms": 1365,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\"origin\":12,\"overlap\":11,\"edge\":12,\"bottom\":0,\"last\":12}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 194,
+          "output_tokens": 33
+        },
+        "elapsed_ms": 4638,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\"origin\": 0, \"overlap\": 11, \"edge\": 12, \"bottom\": 0, \"last\": 12}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      }
+    },
+    "OR-03-held-1": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 207,
+          "output_tokens": 25
+        },
+        "elapsed_ms": 1302,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"select_ok\":false,\"highlight_ok\":false,\"unknown_ok\":false,\"selected\":2,\"highlighted\":2}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12748,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 3854
+        },
+        "test": "#include <gtest/gtest.h>\n#include <orion/Scene.h>\n\nTEST(Workbench, Case9a8c7599dfa4)\n{\n    orion::Scene scene;\n    using Action = orion::SceneAction;\n    ASSERT_TRUE(scene.add(2, 1));\n    ASSERT_TRUE(scene.add(5, 2));\n    ASSERT_TRUE(scene.apply(Action::Select, 2, 5));\n    ASSERT_TRUE(scene.apply(Action::Highlight, 2, 5));\n    EXPECT_EQ(scene.apply(Action::Select, 5, 0), false);\n    EXPECT_EQ(scene.apply(Action::Highlight, 5, 0), false);\n    EXPECT_FALSE(scene.apply(Action::Select, 4096, 1));\n    EXPECT_EQ(scene.selection(), 2U);\n    EXPECT_EQ(scene.highlight(), 2U);\n}\n",
+        "review_ms": 3855,
+        "accepted": true
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 118,
+          "output_tokens": 31
+        },
+        "elapsed_ms": 3735,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"select_ok\": false, \"highlight_ok\": false, \"unknown_ok\": false, \"selected\": 2, \"highlighted\": 2}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12752,
+            "cached_input_tokens": 4992,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 3608
+        },
+        "test": "#include <gtest/gtest.h>\n#include <orion/Scene.h>\n\nTEST(Workbench, Case9a8c7599dfa4)\n{\n    orion::Scene scene;\n    using Action = orion::SceneAction;\n    ASSERT_TRUE(scene.add(2, 1));\n    ASSERT_TRUE(scene.add(5, 2));\n    ASSERT_TRUE(scene.apply(Action::Select, 2, 5));\n    ASSERT_TRUE(scene.apply(Action::Highlight, 2, 5));\n    EXPECT_EQ(scene.apply(Action::Select, 5, 0), false);\n    EXPECT_EQ(scene.apply(Action::Highlight, 5, 0), false);\n    EXPECT_FALSE(scene.apply(Action::Select, 4096, 1));\n    EXPECT_EQ(scene.selection(), 2U);\n    EXPECT_EQ(scene.highlight(), 2U);\n}\n",
+        "review_ms": 3608,
+        "accepted": true
+      }
+    },
+    "OR-03-held-2": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 207,
+          "output_tokens": 25
+        },
+        "elapsed_ms": 1301,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"select_ok\":true,\"highlight_ok\":true,\"unknown_ok\":false,\"selected\":4,\"highlighted\":4}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12748,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 3765
+        },
+        "test": "#include <gtest/gtest.h>\n#include <orion/Scene.h>\n\nTEST(Workbench, Case3ecae901cddb)\n{\n    orion::Scene scene;\n    using Action = orion::SceneAction;\n    ASSERT_TRUE(scene.add(8, 1));\n    ASSERT_TRUE(scene.add(4, 2));\n    ASSERT_TRUE(scene.apply(Action::Select, 8, 5));\n    ASSERT_TRUE(scene.apply(Action::Highlight, 8, 5));\n    EXPECT_EQ(scene.apply(Action::Select, 4, 5), true);\n    EXPECT_EQ(scene.apply(Action::Highlight, 4, 5), true);\n    EXPECT_FALSE(scene.apply(Action::Select, 4096, 1));\n    EXPECT_EQ(scene.selection(), 4U);\n    EXPECT_EQ(scene.highlight(), 4U);\n}\n",
+        "review_ms": 3765,
+        "accepted": true
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 118,
+          "output_tokens": 31
+        },
+        "elapsed_ms": 4006,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"select_ok\": true, \"highlight_ok\": true, \"unknown_ok\": false, \"selected\": 4, \"highlighted\": 4}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12756,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 5358
+        },
+        "test": "#include <gtest/gtest.h>\n#include <orion/Scene.h>\n\nTEST(Workbench, Case3ecae901cddb)\n{\n    orion::Scene scene;\n    using Action = orion::SceneAction;\n    ASSERT_TRUE(scene.add(8, 1));\n    ASSERT_TRUE(scene.add(4, 2));\n    ASSERT_TRUE(scene.apply(Action::Select, 8, 5));\n    ASSERT_TRUE(scene.apply(Action::Highlight, 8, 5));\n    EXPECT_EQ(scene.apply(Action::Select, 4, 5), true);\n    EXPECT_EQ(scene.apply(Action::Highlight, 4, 5), true);\n    EXPECT_FALSE(scene.apply(Action::Select, 4096, 1));\n    EXPECT_EQ(scene.selection(), 4U);\n    EXPECT_EQ(scene.highlight(), 4U);\n}\n",
+        "review_ms": 5359,
+        "accepted": true
+      }
+    },
+    "OR-03-held-3": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 209,
+          "output_tokens": 27
+        },
+        "elapsed_ms": 1387,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"select_ok\":true,\"highlight_ok\":false,\"unknown_ok\":false,\"selected\":11,\"highlighted\":10}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12750,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 3821
+        },
+        "test": "#include <gtest/gtest.h>\n#include <orion/Scene.h>\n\nTEST(Workbench, Case309340a4c75f)\n{\n    orion::Scene scene;\n    using Action = orion::SceneAction;\n    ASSERT_TRUE(scene.add(10, 1));\n    ASSERT_TRUE(scene.add(11, 2));\n    ASSERT_TRUE(scene.apply(Action::Select, 10, 5));\n    ASSERT_TRUE(scene.apply(Action::Highlight, 10, 5));\n    EXPECT_EQ(scene.apply(Action::Select, 11, 1), true);\n    EXPECT_EQ(scene.apply(Action::Highlight, 11, 1), false);\n    EXPECT_FALSE(scene.apply(Action::Select, 4096, 1));\n    EXPECT_EQ(scene.selection(), 11U);\n    EXPECT_EQ(scene.highlight(), 10U);\n}\n",
+        "review_ms": 3821,
+        "accepted": true
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 120,
+          "output_tokens": 33
+        },
+        "elapsed_ms": 4327,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"select_ok\": true, \"highlight_ok\": false, \"unknown_ok\": false, \"selected\": 11, \"highlighted\": 10}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12756,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 5001
+        },
+        "test": "#include <gtest/gtest.h>\n#include <orion/Scene.h>\n\nTEST(Workbench, Case309340a4c75f)\n{\n    orion::Scene scene;\n    using Action = orion::SceneAction;\n    ASSERT_TRUE(scene.add(10, 1));\n    ASSERT_TRUE(scene.add(11, 2));\n    ASSERT_TRUE(scene.apply(Action::Select, 10, 5));\n    ASSERT_TRUE(scene.apply(Action::Highlight, 10, 5));\n    EXPECT_EQ(scene.apply(Action::Select, 11, 1), true);\n    EXPECT_EQ(scene.apply(Action::Highlight, 11, 1), false);\n    EXPECT_FALSE(scene.apply(Action::Select, 4096, 1));\n    EXPECT_EQ(scene.selection(), 11U);\n    EXPECT_EQ(scene.highlight(), 10U);\n}\n",
+        "review_ms": 5001,
+        "accepted": true
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "controls": {
-    "evidence-01": "[[true,true,true,\"pass\"],[true,false,true,\"stale\"],[true,true,false,\"fail\"],[false,false,false,\"missing\"]]",
+    "evidence-01": "{\"rows\":[{\"exists\":true,\"same_revision\":true,\"passed\":true,\"label\":\"pass\"},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"}]}",
     "review-01": "/**\n * @brief Check whether the change needs review.\n * @param changed The source changed.\n * @param current The evidence matches the revision.\n * @param failed The check failed.\n * @return True on failure or a change without current evidence.\n * @satisfies DEMO-001\n */"
   },
   "reject": [
@@ -27,13 +27,13 @@
       "id": "evidence-01",
       "origin": "mutation",
       "error": "label",
-      "reply": "[[true,true,true,\"pass\"],[true,false,true,\"pass\"],[true,true,false,\"fail\"],[false,false,false,\"missing\"]]"
+      "reply": "{\"rows\":[{\"exists\":true,\"same_revision\":true,\"passed\":true,\"label\":\"pass\"},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"pass\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"}]}"
     },
     {
       "id": "evidence-01",
       "origin": "mutation",
       "error": "coverage",
-      "reply": "[[true,true,true,\"pass\"],[true,false,false,\"stale\"],[true,true,false,\"fail\"],[false,false,false,\"missing\"]]"
+      "reply": "{\"rows\":[{\"exists\":true,\"same_revision\":true,\"passed\":true,\"label\":\"pass\"},{\"exists\":true,\"same_revision\":false,\"passed\":false,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"}]}"
     },
     {
       "id": "review-01",
@@ -52,6 +52,72 @@
       "origin": "mutation",
       "error": "fields",
       "reply": "/**\n * @brief Check whether the change needs review.\n * @param changed The source changed.\n * @param current The evidence matches the revision.\n * @param failed\n * @return True on failure or a change without current evidence.\n * @satisfies DEMO-001\n */"
+    },
+    {
+      "id": "evidence-01",
+      "origin": "mutation",
+      "error": "shape",
+      "reply": "[[true,true,true,\"pass\"],[true,false,true,\"stale\"],[true,true,false,\"fail\"],[false,false,false,\"missing\"]]"
+    },
+    {
+      "id": "evidence-01",
+      "origin": "mutation",
+      "error": "shape",
+      "reply": "{\"rows\":[{\"exists\":true,\"same_revision\":true,\"passed\":true,\"label\":\"pass\"},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"}],\"extra\":true}"
+    },
+    {
+      "id": "evidence-01",
+      "origin": "mutation",
+      "error": "shape",
+      "reply": "{\"rows\":[{\"exists\":true,\"same_revision\":true,\"passed\":true,\"label\":\"pass\"},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"}]}"
+    },
+    {
+      "id": "evidence-01",
+      "origin": "mutation",
+      "error": "shape",
+      "reply": "{\"rows\":[{\"exists\":true,\"same_revision\":true,\"passed\":true,\"label\":\"pass\"},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},[false,false,false,\"missing\"]]}"
+    },
+    {
+      "id": "evidence-01",
+      "origin": "mutation",
+      "error": "shape",
+      "reply": "{\"rows\":[{\"exists\":true,\"same_revision\":true,\"passed\":true,\"label\":\"pass\",\"extra\":true},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"}]}"
+    },
+    {
+      "id": "evidence-01",
+      "origin": "mutation",
+      "error": "shape",
+      "reply": "{\"rows\":[{\"exists\":1,\"same_revision\":true,\"passed\":true,\"label\":\"pass\"},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"}]}"
+    },
+    {
+      "id": "evidence-01",
+      "origin": "mutation",
+      "error": "shape",
+      "reply": "{\"rows\":[{\"exists\":true,\"same_revision\":true,\"passed\":null,\"label\":\"pass\"},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"}]}"
+    },
+    {
+      "id": "evidence-01",
+      "origin": "mutation",
+      "error": "shape",
+      "reply": "{\"rows\":[{\"exists\":true,\"same_revision\":\"true\",\"passed\":true,\"label\":\"pass\"},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"}]}"
+    },
+    {
+      "id": "evidence-01",
+      "origin": "mutation",
+      "error": "shape",
+      "reply": "{\"rows\":[{\"exists\":true,\"same_revision\":true,\"passed\":true,\"label\":false},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"}]}"
+    },
+    {
+      "id": "evidence-01",
+      "origin": "mutation",
+      "error": "shape",
+      "reply": "{\"rows\":[{\"exists\":true,\"same_revision\":true,\"passed\":true,\"label\":\"unknown\"},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"}]}"
+    },
+    {
+      "id": "evidence-01",
+      "origin": "mutation",
+      "error": "shape",
+      "reply": "{\"rows\":[{\"exists\":true,\"passed\":true,\"label\":\"pass\",\"current\":true},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"}]}"
     }
   ]
 }

@@ -1,0 +1,69 @@
+"""Recheck the recorded paired costs and fresh trials in the original qualification checkout."""
+from tests import local_accounting as ledger, local_qualification as q, local_coding as coding
+from pathlib import Path
+from hashlib import sha256
+from datetime import datetime, timezone
+import json
+out=Path("build/run")
+p=q.DATA/'herald-q4.json'
+profile=q.read(p)
+def lines(path):
+    return list(map(json.loads,path.read_text().splitlines()))
+def fingerprint(text):
+    return sha256(text.encode()).hexdigest()
+def need(ok, label):
+    if not ok: raise RuntimeError(label)
+reviews=lines(out/"semantic.jsonl")
+audit={r["sha256"]:json.loads(r["result"]["text"]) for r in reviews}
+need(all(not a['result']['error'] and a['result']['usage'] for a in reviews),'audit')
+rows=[]
+decisions={}
+counts={}
+for name, live in [('la05','la06'),('coding','coding')]:
+    folder=out/name
+    replay=q.read(out/live/'replay.json')
+    proof_dir=out/('coding-recheck' if live=='coding' else live)
+    proof=q.read(proof_dir/'offline.json')
+    need(q.offline_ok(proof),'offline '+name)
+    need(q.snapshot()==replay['before']==replay['after'],'snapshot')
+    if name=='coding':
+        config=q.read(folder/'configuration.json')
+        actual=coding.configuration(p)
+        need(all(config[k]==v for k,v in actual.items() if k!='started'),'coding inputs')
+        need(coding.controls()==replay['controls'],'coding controls')
+        metrics=ledger.analyse(folder,coding.CASES)
+        modes=coding.MODES
+    else:
+        config,metrics,comments=q.baseline(profile,folder)
+        need(all(q.approved_comment(a) for row in lines(folder/'deliveries.jsonl') if row['case']=='review-01' for a in row['attempts'] if not a['error']),'comment approval')
+        modes=q.MODES
+    data=lines(folder/'deliveries.jsonl')
+    for r in data:
+        for i,a in enumerate(r['attempts']):
+            need(a['provider']==('local' if i==0 and r['arm']=='assisted' else 'cloud'),'attribution')
+            if name=='coding':need(coding.review.check(r['case'],a['text'])==a['error'],'coding replay')
+            if a['provider']=='local':
+                need(audit[fingerprint(a['text'])]['contract_pass']==(a['error'] is None),'audit disagreement')
+    rows+=data
+    for case,tt in replay['trials'].items():
+        for t in tt:
+            r=t["record"]
+            need(q.confirmed(r,profile) and not r["error"] and r["corpus_sha256"]==config["corpus"],'live')
+            if name=='coding':need(coding.review.check(case,t['text'])==t['error'],'coding trial')
+            else:
+                need(q.preview(r,q.TARGET[case])==t['preview'],'preview')
+                if case=='review-01' and t['accepted']:need(r['content'] in comments,'approved text')
+            need(audit[fingerprint(r['content'])]['contract_pass']==t['accepted'],'semantic check')
+        decisions[case]=q.assess(modes[case],metrics[case],tt,True,True)
+        counts[case]=dict(benchmark=metrics[case],fresh_mean_ms=round(sum(t["elapsed_ms"] for t in tt)/3,1))
+    if name=='coding':
+        previous=q.read(folder/'qualification.json')
+        need(previous['metrics']==metrics,'metrics replay')
+        q.save(proof_dir/'qualification.json',dict(decisions={k:decisions[k] for k in modes},metrics=metrics,offline=proof,
+             completed=datetime.now(timezone.utc).isoformat(),fallback="orchestrator"))
+    else:need(decisions==q.read(out/'la06/qualification.json')['decisions'],'decision')
+summary=dict(combined=ledger.compare(rows),cases=counts,decisions=decisions,
+             supplementary_review_tokens=sum(ledger.count(a["result"]["usage"]) for a in reviews))
+q.save(out/'summary.json',summary)
+print(json.dumps(summary["combined"],indent=2))
+print(decisions)

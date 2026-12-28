@@ -1,0 +1,106 @@
+{
+  "VG-04": {
+    "request": {
+      "version": 3,
+      "package": "VG-04",
+      "kind": "smtProof",
+      "revision": 9,
+      "previous": 7,
+      "passed": true
+    },
+    "result": {
+      "provider": "local",
+      "accepted": true,
+      "proposal": "from vanguard.workbench_evidence import with_evidence\n\ndef test_shared_smtProof_9_7_1():\n    graph = {'revision': '9', 'edges': [{'source': 'R1', 'kind': 'smtProof', 'target': 'shared'}, {'source': 'R2', 'kind': 'smtProof', 'target': 'shared'}, {'source': 'R3', 'kind': 'smtProof', 'target': 'shared'}, {'source': 'R4', 'kind': 'smtProof', 'target': 'shared'}]}\n    runs = [{'source': 'R4', 'kind': 'smtProof', 'target': 'shared', 'revision': '9', 'passed': True}, {'source': 'R3', 'kind': 'smtProof', 'target': 'shared', 'revision': '7', 'passed': True}, {'source': 'R2', 'kind': 'smtProof', 'target': 'shared', 'revision': '9', 'passed': False}]\n    result = with_evidence(graph, runs)\n    assert {e['source']: e['evidence'] for e in result['edges']} == {'R1': 'missing', 'R2': 'fail', 'R3': 'stale', 'R4': 'pass'}\n",
+      "attempts": [
+        {
+          "provider": "local",
+          "error": null,
+          "elapsed_ms": 1195,
+          "usage": {
+            "input_tokens": 215,
+            "output_tokens": 22
+          },
+          "review_ms": 4470,
+          "review_usage": {
+            "input_tokens": 12764,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 25,
+            "reasoning_output_tokens": 18
+          }
+        }
+      ],
+      "error": null,
+      "case": "VG-04",
+      "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+      "trace": {
+        "R1": "missing",
+        "R2": "fail",
+        "R3": "stale",
+        "R4": "pass"
+      }
+    }
+  },
+  "VO-03": {
+    "request": {
+      "version": 3,
+      "package": "VO-03",
+      "left": 1,
+      "top": -3,
+      "size": 9,
+      "offset": 3
+    },
+    "result": {
+      "provider": "orchestrator",
+      "accepted": false,
+      "proposal": null,
+      "attempts": [],
+      "error": "unqualified"
+    }
+  },
+  "OR-03": {
+    "request": {
+      "version": 3,
+      "package": "OR-03",
+      "first": 21,
+      "second": 22,
+      "allow_select": false,
+      "allow_highlight": true
+    },
+    "result": {
+      "provider": "local",
+      "accepted": true,
+      "proposal": "#include <gtest/gtest.h>\n#include <orion/Scene.h>\n\nTEST(Workbench, Case5eaf23c3b3bb)\n{\n    orion::Scene scene;\n    using Action = orion::SceneAction;\n    ASSERT_TRUE(scene.add(21, 1));\n    ASSERT_TRUE(scene.add(22, 2));\n    ASSERT_TRUE(scene.apply(Action::Select, 21, 5));\n    ASSERT_TRUE(scene.apply(Action::Highlight, 21, 5));\n    EXPECT_EQ(scene.apply(Action::Select, 22, 4), false);\n    EXPECT_EQ(scene.apply(Action::Highlight, 22, 4), true);\n    EXPECT_FALSE(scene.apply(Action::Select, 4096, 1));\n    EXPECT_EQ(scene.selection(), 21U);\n    EXPECT_EQ(scene.highlight(), 22U);\n}\n",
+      "attempts": [
+        {
+          "provider": "local",
+          "error": null,
+          "elapsed_ms": 1383,
+          "usage": {
+            "input_tokens": 209,
+            "output_tokens": 27
+          },
+          "review_ms": 5640,
+          "review_usage": {
+            "input_tokens": 12752,
+            "cached_input_tokens": 12288,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          }
+        }
+      ],
+      "error": null,
+      "case": "OR-03",
+      "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+      "trace": {
+        "select_ok": false,
+        "highlight_ok": true,
+        "unknown_ok": false,
+        "selected": 21,
+        "highlighted": 22
+      }
+    }
+  }
+}

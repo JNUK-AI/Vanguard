@@ -283,22 +283,29 @@ class DispatchTests(unittest.TestCase):
             self.assertEqual(tokens([row, {"usage": None}], "total_tokens"), "unknown")
 
     def test_schema_condition(self):
-        self.invoke("evidence-01", "fixture", "1000", "plain")
+        self.invoke("evidence-01", "fixture", "1000")
         plain = self.server.body
+        self.assertNotIn("chat_template_kwargs", plain)
         self.invoke("evidence-01", "fixture", "1000", "schema")
         body = self.server.body.copy()
         fmt = body.pop("response_format")
         self.assertEqual(body, plain)
         self.assertTrue(fmt["json_schema"]["strict"])
         self.assertEqual(fmt["type"], "json_schema")
-        self.assertEqual(fmt["json_schema"]["schema"]["items"]["prefixItems"][3]["enum"],
+        self.assertEqual(fmt["json_schema"]["schema"]["properties"]["rows"]["items"]["properties"]["label"]["enum"],
                          ["missing", "stale", "fail", "pass"])
         self.invoke("review-01", "fixture", "1000", "schema", error="invalid_condition")
 
     def test_schema_scores(self):
         from tests.local_experiments import score_table
-        rows = [[True, True, True, "fail"]] * 4
+        row = dict(exists=True, same_revision=True, passed=True, label="fail")
+        rows = {"rows": [row] * 4}
+        for bad in ([row] * 4, dict(rows=[row] * 3), dict(rows=[row] * 4, extra=True),
+                    dict(rows=[[True, True, True, "fail"]] * 4)):
+            self.assertEqual(score_table(json.dumps(bad)), (True, False))
+        for change in (dict(extra=True), dict(passed=1), dict(exists=None), dict(same_revision="true")):
+            self.assertEqual(score_table(json.dumps(dict(rows=[dict(row, **change)] * 4))), (True, False))
         self.assertEqual(score_table(json.dumps(rows)), (True, True))
-        rows[0][3] = "unknown"
+        row["label"] = "unknown"
         self.assertEqual(score_table(json.dumps(rows)), (True, False))
         self.assertEqual(score_table("["), (False, False))

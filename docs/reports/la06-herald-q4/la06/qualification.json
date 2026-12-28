@@ -1,0 +1,65 @@
+{
+  "profile": {
+    "endpoint": "http://127.0.0.1:9999/v1",
+    "server": "Herald",
+    "server_revision": null,
+    "settings_source": "Operator startup log and live model identifier. Running binary revision and slot count unknown.",
+    "host": "fedorapc, two gfx1200 GPUs, OpenCL",
+    "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+    "quantisation": "UD-Q4_K_M",
+    "context": 131074,
+    "slots": null,
+    "draft": null,
+    "mtp": false,
+    "kv_cache": "q4_0",
+    "prefix_cache": "4xf16",
+    "ple": "ram",
+    "split": "pp",
+    "thinking": "server default",
+    "temperature": 0,
+    "max_tokens": 512,
+    "timeout_ms": 30000,
+    "repetitions": 3,
+    "prompt_version": 1,
+    "proposed_review_limit_seconds_per_task": 60
+  },
+  "completed": "2026-12-28T09:23:56.075147+00:00",
+  "corpus": "9e3a2487e2d0312a704ad1acf92bb849c24ee9331ef78495b0ed60d6d10dd62a",
+  "benchmark_hashes": {
+    "local-review": "37ed73660a8a3ddfce70344139b620d517399a6b71a2113cf207b845373162a1",
+    "local-dispatch": "17d3bae64b336ecc0501a9303643f0473b98f2d0294792506b4710328af6933b",
+    "local_savings.py": "32e55c6cf3ff3cc97e136ff6ccb3f97d3bc4bc8208388c59a53a1936068eb50d",
+    "evidence-format.json": "5755a3330ac8fc10ff67ad089a5e59dc16464d65531f44c35060c3758cff500e"
+  },
+  "decisions": {
+    "evidence-01": {
+      "eligible": true,
+      "failed": [],
+      "first_pass": 3,
+      "cloud_saving_pct": 100.0,
+      "mode": "schema"
+    },
+    "review-01": {
+      "eligible": false,
+      "failed": [
+        "benchmark",
+        "live"
+      ],
+      "first_pass": 0,
+      "cloud_saving_pct": 0.015633549597436097,
+      "mode": "plain"
+    }
+  },
+  "fallback": "orchestrator",
+  "offline": {
+    "interfaces": [
+      "lo"
+    ],
+    "error": "transport_error",
+    "exit_code": 0,
+    "run_id": "fc252c17fd5e4cb8aa5b5a19cddf92bf",
+    "pre_source_digest": "d389a1bd958e9d61229678c7e32fc3657fb4f61f59e08daf88edf1ebf6d532a7",
+    "post_source_digest": "d389a1bd958e9d61229678c7e32fc3657fb4f61f59e08daf88edf1ebf6d532a7",
+    "status": "COMPLETE"
+  }
+}

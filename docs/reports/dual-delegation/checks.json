@@ -1,0 +1,245 @@
+{
+  "routes": {
+    "implementation": {
+      "provider": "local",
+      "accepted": true,
+      "attempts": [
+        {
+          "provider": "local",
+          "error": null,
+          "usage": {
+            "prompt_tokens": 129,
+            "completion_tokens": 9,
+            "total_tokens": 138,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "elapsed_ms": 2712,
+          "review_usage": {
+            "input_tokens": 12717,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 21,
+            "reasoning_output_tokens": 14
+          }
+        }
+      ],
+      "error": null,
+      "case": "implementation",
+      "model": "Qwen3.8-27B GSQ-RCO",
+      "proposal_sha256": "7520b4a885750903a1309f8f4d70263fb58119996fab598aee919692592de6c5"
+    },
+    "correction": {
+      "provider": "orchestrator",
+      "accepted": false,
+      "attempts": [
+        {
+          "provider": "local",
+          "error": "semantic_review",
+          "usage": {
+            "prompt_tokens": 110,
+            "completion_tokens": 18,
+            "total_tokens": 128,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "elapsed_ms": 3170,
+          "review_usage": {
+            "input_tokens": 12708,
+            "cached_input_tokens": 10112,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 43,
+            "reasoning_output_tokens": 36
+          }
+        },
+        {
+          "provider": "codex",
+          "error": "semantic_review",
+          "usage": {
+            "input_tokens": 12636,
+            "cached_input_tokens": 12288,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 22,
+            "reasoning_output_tokens": 0
+          },
+          "elapsed_ms": 3885,
+          "review_usage": {
+            "input_tokens": 12708,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 27,
+            "reasoning_output_tokens": 20
+          }
+        }
+      ],
+      "error": "no_approved_proposal",
+      "case": "correction",
+      "model": "Qwen3.8-27B GSQ-RCO",
+      "proposal_sha256": null
+    },
+    "tests": {
+      "provider": "local",
+      "accepted": true,
+      "attempts": [
+        {
+          "provider": "local",
+          "error": null,
+          "usage": {
+            "prompt_tokens": 113,
+            "completion_tokens": 111,
+            "total_tokens": 224,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "elapsed_ms": 2316,
+          "review_usage": {
+            "input_tokens": 12799,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          }
+        }
+      ],
+      "error": null,
+      "case": "tests",
+      "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+      "proposal_sha256": "84f8c4a3d90617e5ccdfe921fd3b6af80514b24d18db9945337dcf6ae5db5324"
+    },
+    "evidence-01": {
+      "provider": "local",
+      "accepted": true,
+      "attempts": [
+        {
+          "provider": "local",
+          "error": null,
+          "usage": {
+            "prompt_tokens": 266,
+            "completion_tokens": 73,
+            "total_tokens": 339,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "elapsed_ms": 3409,
+          "review_usage": {
+            "input_tokens": 12706,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          }
+        }
+      ],
+      "error": null,
+      "case": "evidence-01",
+      "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+      "proposal_sha256": "f222c7bdbb5276fa960ca874f21e31682c95d7902cd6e20d8dc82fbbba1e42d2"
+    },
+    "review-01": {
+      "provider": "local",
+      "accepted": true,
+      "attempts": [
+        {
+          "provider": "local",
+          "error": null,
+          "usage": {
+            "prompt_tokens": 141,
+            "completion_tokens": 79,
+            "total_tokens": 220,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "elapsed_ms": 8033,
+          "review_usage": {
+            "input_tokens": 12816,
+            "cached_input_tokens": 4992,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          }
+        }
+      ],
+      "error": null,
+      "case": "review-01",
+      "model": "Qwen3.8-27B GSQ-RCO",
+      "proposal_sha256": "da32a666696db7abbd9b29c42f37916d8b08d4ac82e2b6f42934bcee07156e24"
+    },
+    "outage": {
+      "provider": "codex",
+      "accepted": true,
+      "attempts": [
+        {
+          "provider": "local",
+          "error": "provider_or_checker_unavailable"
+        },
+        {
+          "provider": "codex",
+          "error": null,
+          "usage": {
+            "input_tokens": 12659,
+            "cached_input_tokens": 12288,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 12,
+            "reasoning_output_tokens": 0
+          },
+          "elapsed_ms": 4148,
+          "review_usage": {
+            "input_tokens": 12723,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 19,
+            "reasoning_output_tokens": 12
+          }
+        }
+      ],
+      "error": null,
+      "case": "implementation",
+      "model": "Qwen3.8-27B GSQ-RCO",
+      "proposal_sha256": "7520b4a885750903a1309f8f4d70263fb58119996fab598aee919692592de6c5"
+    }
+  },
+  "correction_controls": [
+    {
+      "control": "positive",
+      "code": "constexpr bool valid(const demo::Item* item) noexcept { return item != nullptr; }",
+      "verdict": {
+        "text": "PASS",
+        "error": null,
+        "usage": {
+          "input_tokens": 12737,
+          "cached_input_tokens": 4992,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 5,
+          "reasoning_output_tokens": 0
+        },
+        "provider": "cloud",
+        "elapsed_ms": 5213
+      },
+      "host": null
+    },
+    {
+      "control": "negative",
+      "code": "constexpr bool demo::valid(const demo::Item* item) noexcept { return item != nullptr; }",
+      "verdict": {
+        "text": "FAIL",
+        "error": null,
+        "usage": {
+          "input_tokens": 12739,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 5,
+          "reasoning_output_tokens": 0
+        },
+        "provider": "cloud",
+        "elapsed_ms": 4086
+      },
+      "host": "scope"
+    }
+  ],
+  "replay_accepted": true
+}

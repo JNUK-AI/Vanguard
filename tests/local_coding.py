@@ -22,7 +22,7 @@ CASES = tuple(MODES)
 def operator_profile(path):
     """Keep the original inference limits for both profiles. @satisfies REQ-VG-027-08"""
     profile = qualification.read(path)
-    if profile["model"] not in ("Qwen3.5-9B", "Qwen3.8-27B GSQ-RCO"):
+    if profile["model"] not in ("Qwen3.5-9B", "Qwen3.8-27B GSQ-RCO", "Qwen4-35B-A3B-UD-Q4_K_M"):
         raise ValueError("Unsupported coding model")
     limits = ("repetitions", "max_tokens", "temperature", "timeout_ms", "proposed_review_limit_seconds_per_task")
     if tuple(profile[key] for key in limits) != (3, 512, 0, 30000, 60):

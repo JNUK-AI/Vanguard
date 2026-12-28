@@ -1,0 +1,49 @@
+"""Run the LA-05/06 protocol for review-01 only, using the shared evidence dispatcher."""
+from pathlib import Path
+from datetime import datetime, timezone
+import json, subprocess, sys
+from tests import local_qualification as q, local_savings as s, local_accounting as ledger
+
+case = 'review-01'
+profile_path = q.DATA / 'mac-studio-27b.json'
+profile = q.read(profile_path)
+folder = Path(sys.argv[1]).resolve()
+bench, live = folder/'la05', folder/'la06'
+bench.mkdir(parents=True)
+live.mkdir()
+config = s.configuration(profile_path)
+config["prompts"] = {case: config["prompts"][case]}
+q.save(bench/'configuration.json',config)
+before = q.snapshot()
+with (bench/'deliveries.jsonl').open('x') as out:
+    for job in s.schedule(3, (case,)):
+        row = s.deliver(config,*job)
+        print(json.dumps(row),file=out,flush=True)
+        print(*job,[a["error"] for a in row["attempts"]],flush=True)
+        for attempt in row['attempts']:
+            for call in (attempt,attempt['review']):
+                if call and not ledger.count(call['usage']):
+                    raise RuntimeError('Missing usage')
+q.match(profile,config,s.configuration(profile_path)['corpus'])
+metrics=ledger.analyse(bench,(case,))
+q.save(bench/'metrics.json',metrics)
+comments=set()
+for line in (bench/'deliveries.jsonl').read_text().splitlines():
+    q.replay_ledger(config,json.loads(line),comments)
+controls=q.controls(config)
+trials=[]
+for _ in range(3):
+    trials.append(q.trial(profile,case,comments))
+    print(case,trials[-1]["error"],flush=True)
+after=q.snapshot()
+q.save(live/'replay.json',dict(before=before,after=after,controls=controls,trials={case:trials}))
+if before!=after or s.configuration(profile_path)["hashes"]!=config["hashes"]:
+    raise RuntimeError("Checkout or tools changed")
+subprocess.run(["unshare","--user","--map-current-user","--keep-caps","--net","sh","-ec",
+                'ip link set lo up; exec "$@"',"offline",sys.executable,"-m","tests.local_qualification",
+                "--offline","--profile",profile_path,live],check=True)
+proof=q.read(live/'offline.json')
+decision=q.decision(case,metrics[case],trials,before==after,q.offline_ok(proof))
+q.save(live/'qualification.json',dict(profile=profile,completed=datetime.now(timezone.utc).isoformat(),
+       corpus=config['corpus'],benchmark_hashes=config['hashes'],decisions={case:decision},offline=proof,fallback='orchestrator'))
+print(decision)

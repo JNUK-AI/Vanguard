@@ -32,6 +32,24 @@ Apply the comment schema to the response text. Check the named semantic conditio
 - **Doxygen** — Require one block with a brief description, named parameters in declaration order, a return description and the exact requirement identifier.
   Reject an empty description or a substitute tag. A reviewer checks the meaning of the prose before acceptance.
 
+The [strict response format](evidence-format.json) requires one object with a `rows` array.
+Each row contains exactly `exists`, `same_revision`, `passed` and `label`. Property order has no significance.
+The evaluation schema limits labels to the four evaluation values. Worked examples use their own labels.
+
+```json
+{
+  "rows": [
+    {"exists": false, "same_revision": false, "passed": false, "label": "missing"},
+    {"exists": true, "same_revision": false, "passed": true, "label": "stale"},
+    {"exists": true, "same_revision": true, "passed": false, "label": "fail"},
+    {"exists": true, "same_revision": true, "passed": true, "label": "pass"}
+  ]
+}
+```
+
+Rebuild the dispatcher and reviewer after a contract change. Repeat qualification before enabling delegation for the new corpus digest.
+Keep historical reports with their original digests. The reviewer rejects positional arrays.
+
 The regression file contains positive controls and three original `mqServe` replies from `Qwen3.5-4B`.
 The original replies came from earlier prompts. Use them to test rejection, not to estimate model accuracy.
 Each negative fixture records the first expected error. Separate mutations isolate label, coverage, binding and field errors.
@@ -102,6 +120,7 @@ python3 -m tests.local_summary build/local-agent/results/new-run
 The harness probes thinking support and schema enforcement. It records a reasoning presence flag without retaining reasoning text.
 It skips thinking comparisons without evidence of a switch.
 The E3 probe requests a malformed table. The runner compares plain and constrained replies against the same [format](evidence-format.json).
+Both E3 arms use the server default for thinking. Only the constrained arm sends `response_format`.
 It skips E3 on explicit rejection and stops on inconclusive probes. E3 covers the evidence table only.
 The reviewer checks labels and coverage independently. Keep Doxygen as text.
 
@@ -216,13 +235,38 @@ It accepts a case identifier or one complete evaluation object on standard input
 The object must match an existing case exactly. Extra fields disqualify the task.
 
 ```sh
+python3 -m scripts.local_agent.delegate --status
 python3 -m scripts.local_agent.delegate implementation
 python3 -m scripts.local_agent.delegate - < task.json
 VANGUARD_LOCAL_AGENT=off python3 -m scripts.local_agent.delegate tests
 ```
 
-The router checks the [qualification records](../../../docs/reports/la06-mac-studio-27b/README.md), profile, prompts and tool digests.
-Only the qualified dispatcher sends the public fixture to Mac Studio.
+The router checks the task, profile, paired ledger, fresh trials, offline decision and tool digests.
+Use `--status` to check the local approvals and enable switch offline. This command does not check server availability.
+
+| Selected endpoint | Cases | Approval |
+| --- | --- | --- |
+| Herald, Qwen4-35B-A3B | `evidence-01`, `tests` | [Herald qualification](../../../docs/reports/la06-herald-q4/README.md) |
+| Mac Studio, Qwen3.8-27B | `review-01` | [Doxygen requalification](../../../docs/reports/la06-mac-doxygen-27b/README.md) |
+| Mac Studio, Qwen3.8-27B | `implementation`, `correction` | [Coding qualification](../../../docs/reports/la06-mac-studio-27b/README.md) |
+| Mac Studio, Qwen3.8-27B | `VG-01`, `VO-01` | [Typed history fixtures](../v2/README.md) |
+
+Only the selected endpoint receives the fixed public task. The router never transfers a rejected proposal to the other local model.
+The Mac coding dispatcher stays in `build/local-coding`. Keep the measured host reviewer in `build/local-agent`.
+The [Herald profile](../../../docs/reports/la06-herald-q4/profile.json) uses the server default for thinking.
+The current sources include the two changes from its historical qualification patch.
+The router checks the exact coding harness revision that added the Herald model identifier.
+
+Build the shared evidence and comment dispatcher separately from the Herald coding dispatcher.
+
+```sh
+cmake -S scripts/local_agent -B build/dual/agent -DCMAKE_CXX_COMPILER=/usr/bin/clang++
+cmake --build build/dual/agent --target local-dispatch local-review
+cmake -S scripts/local_agent -B build/dual/coding -DLOCAL_CODING=ON -DCMAKE_CXX_COMPILER=/usr/bin/clang++
+cmake --build build/dual/coding --target local-dispatch
+python3 -m scripts.local_agent.delegate --status
+```
+
 Keep the original executables. A rebuild can change their digests.
 Repeat qualification and update the evidence digest after a material change.
 The endpoint reports the model identifier. Check the operator settings after a restart.
@@ -231,7 +275,7 @@ The host validates the proposal before a fresh read-only Codex session reviews i
 On failure, the router requests one fresh Codex answer using only the original public prompt.
 The same validation and independent review apply to that answer.
 The router returns JSON with provider, proposal, attempt diagnostics and usage.
-Exit status zero indicates an approved proposal. Status two returns the task to the active orchestrator.
+For task requests, exit status zero indicates an approved proposal. Status two returns the task to the active orchestrator.
 Keep the original task with Codex if evidence, tools or permissions are missing.
 Set `VANGUARD_LOCAL_AGENT=off` to disable both providers in the router.
 

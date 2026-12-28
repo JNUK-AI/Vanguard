@@ -83,10 +83,11 @@ class RoutingTests(unittest.TestCase):
         self.assertFalse(d.route("implementation")["accepted"])
 
     def test_evidence_review_format(self):
-        self.send.return_value = record('[[false,false,false,"missing"],[true,false,true,"stale"],'
-                                        '[true,true,false,"fail"],[true,true,true,"pass"]]')
+        fixtures = json.loads((d.DATA / "regressions.json").read_text())
+        self.send.return_value = dict(record(fixtures["controls"]["evidence-01"]), model=d.HERALD)
         with patch.object(d.savings, "gate", return_value=None):
-            self.assertTrue(d.route("evidence-01")["accepted"])
+            self.assertEqual(d.route("evidence-01")["provider"], "local")
+            self.codex.assert_called_once()
         prompt = self.codex.call_args.args[0]
         self.assertNotIn("Return JSON only", prompt)
         self.assertIn("PASS", prompt)
@@ -111,3 +112,73 @@ class EligibilityTests(unittest.TestCase):
             d.ready("implementation", dict(cfg, model="wrong"))
         with patch.object(d, "digest", return_value="stale"):
             self.assertFalse(d.ready("implementation", cfg))
+
+
+class CapabilityTests(unittest.TestCase):
+    def test_capabilities(self):
+        for case in ("evidence-01", "tests", "review-01", "implementation", "correction"):
+            with self.subTest(case=case):
+                profile = d.configuration(case)
+                herald = case in ("evidence-01", "tests")
+                self.assertEqual(profile["model"], d.HERALD if herald else d.MODEL)
+                host = "127.0.0.1" if herald else "m1-mac-studio"
+                self.assertEqual(profile["endpoint"], f"http://{host}:9999/v1")
+                self.assertIn(case, profile["prompts"])
+
+    def test_wrong_capability(self):
+        with patch.object(d, "configuration", return_value=d.configuration("implementation")), \
+                patch.object(d, "dispatch") as send, patch.object(d.savings, "cloud") as cloud:
+            self.assertFalse(d.route("tests")["accepted"])
+            send.assert_not_called()
+            cloud.assert_not_called()
+
+    def test_pinned_evidence(self):
+        for case, cap in d.CAPABILITIES.items():
+            with self.subTest(case=case):
+                self.assertTrue(d.measured(case, cap))
+                self.assertIsNone(d.measured(case, cap._replace(proof="stale")))
+
+    def test_herald_failure_falls_back_once_to_codex(self):
+        proposed = d.review.CONTROLS["tests"]
+        with patch.object(d, "ready", return_value=True), patch.object(d, "dispatch", side_effect=OSError()) as send, \
+                patch.object(d.savings, "cloud", side_effect=[answer(proposed), answer("PASS")]) as cloud:
+            result = d.route("tests")
+        self.assertEqual(result["provider"], "codex")
+        self.assertEqual(send.call_count, 1)
+        self.assertEqual(send.call_args.args[1]["model"], d.HERALD)
+        self.assertEqual(cloud.call_count, 2)
+        self.assertEqual(cloud.call_args_list[0].args[0], d.configuration("tests")["prompts"]["tests"])
+        self.assertEqual(len(result["attempts"]), 2)
+
+    def test_dispatch_envelope(self):
+        for case, route in d.CAPABILITIES.items():
+            cfg = d.configuration(case)
+            data = dict(record("proposal"), model=route.model, revision=cfg["revision"],
+                        corpus_sha256=cfg["corpus"], corpus_version=1, case=case)
+            with patch.object(d.subprocess, "run") as proc:
+                proc.return_value.returncode = 0
+                proc.return_value.stdout = json.dumps(data)
+                self.assertEqual(d.dispatch(case, cfg), data)
+                self.assertEqual(proc.call_args.args[0], [route.dispatcher, cfg["endpoint"], case,
+                                                         route.model, "30000", d.MODES[case]])
+                for mutation in (dict(case="other"), dict(revision="old"), dict(corpus_sha256="old")):
+                    proc.return_value.stdout = json.dumps(dict(data, **mutation))
+                    with self.assertRaises(ValueError):
+                        d.dispatch(case, cfg)
+
+    def test_status_checks_approvals_without_inference(self):
+        with patch.object(d, "dispatch") as send, patch.object(d.savings, "cloud") as cloud, \
+                patch.object(d, "checked_tools", return_value=True), patch.object(d, "package_policy", return_value=None):
+            result = d.status()
+            self.assertTrue(all(result["routes"][case]["approved"] for case in d.CAPABILITIES))
+            self.assertFalse(result["routes"]["VG-01"]["approved"])
+            with patch.dict(os.environ, VANGUARD_LOCAL_AGENT="off"):
+                self.assertFalse(d.status()["enabled"])
+            send.assert_not_called()
+            cloud.assert_not_called()
+
+    def test_correction_context(self):
+        prompt = d.audit_prompt("correction", d.configuration("correction"), dict(text=d.review.FIXED))
+        self.assertIn("global function", prompt)
+        self.assertIn("demo::Item is already declared", prompt)
+        self.assertIn(d.review.FIXED, prompt)

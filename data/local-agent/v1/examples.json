@@ -8,7 +8,7 @@
         "columns": ["exists", "same_revision", "passed"],
         "labels": ["absent", "expired", "invalid", "valid"]
       },
-      "reply": "[[false,true,false,\"absent\"],[true,false,true,\"expired\"],[true,true,false,\"invalid\"],[true,true,true,\"valid\"]]"
+      "reply": "{\"rows\":[{\"exists\":false,\"same_revision\":true,\"passed\":false,\"label\":\"absent\"},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"expired\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"invalid\"},{\"exists\":true,\"same_revision\":true,\"passed\":true,\"label\":\"valid\"}]}"
     },
     {
       "id": "sample-window",

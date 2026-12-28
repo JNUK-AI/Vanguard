@@ -59,21 +59,24 @@ def probe(config, options, conflict=False):
 def score_table(content):
     """Score JSON syntax and strict table shape independently of label correctness."""
     try:
-        rows = json.loads(content, parse_constant=lambda token: int(token))
+        table = json.loads(content, parse_constant=lambda token: int(token))
     except (ValueError, TypeError, RecursionError):
         return False, False
+    if not isinstance(table, dict) or set(table) != {"rows"}:
+        return True, False
+    rows = table["rows"]
+    flags = ("exists", "same_revision", "passed")
     valid = isinstance(rows, list) and len(rows) == 4 and all(
-        isinstance(row, list) and len(row) == 4 and all(type(x) is bool for x in row[:3])
-        and row[3] in ("missing", "stale", "fail", "pass") for row in rows)
+        isinstance(row, dict) and set(row) == {*flags, "label"} and all(type(row[key]) is bool for key in flags)
+        and row["label"] in ("missing", "stale", "fail", "pass") for row in rows)
     return True, valid
 
 
 def schema_support(config):
     """Require a conflicting control and a complete schema-conforming result."""
-    options = {"chat_template_kwargs": {"enable_thinking": False}}
-    plain = probe(config, options, conflict=True)
+    plain = probe(config, {}, conflict=True)
     fmt = json.loads((DATA / "evidence-format.json").read_text())
-    strict = probe(config, {**options, "response_format": fmt}, conflict=True)
+    strict = probe(config, {"response_format": fmt}, conflict=True)
     if strict["status"] == 400 and "unsupported" in str(strict["error"]).lower():
         status = "unsupported"
     elif (plain["status"] == strict["status"] == 200 and plain["finish"] == strict["finish"] == "stop"
@@ -93,7 +96,9 @@ def capabilities(config):
 
 def attempt(config, case, mode):
     """Run the same C++ dispatcher and independent reviewer for every condition."""
-    args = [BIN / "local-dispatch", config["endpoint"], case, config["model"], "30000", mode]
+    args = [BIN / "local-dispatch", config["endpoint"], case, config["model"], "30000"]
+    if mode != "default":
+        args.append(mode)
     start = time.monotonic()
     try:
         proc = subprocess.run(args, capture_output=True, timeout=35)
@@ -113,7 +118,7 @@ def attempt(config, case, mode):
 
 def trial(config, case, arm):
     """Permit at most one diagnostic-only retry for an eligible rejection."""
-    first = attempt(config, case, arm if arm in ("think", "example", "schema") else "plain")
+    first = attempt(config, case, arm if arm in ("think", "example", "schema", "default") else "plain")
     attempts = [first]
     if arm == "retry" and first["error"] in FEEDBACK:
         attempts.append(attempt(config, case, "fix-" + first["error"]))
@@ -131,7 +136,9 @@ def pair(config, experiment, repetition, arm):
             jobs = [pool.submit(trial, config, case, arm) for case in cases]
             results = [job.result() for job in jobs]
     else:
-        results = [trial(config, case, arm) for case in cases]
+        # Match the schema request without provider-specific thinking controls.
+        mode = "default" if experiment == "E3" and arm == "plain" else arm
+        results = [trial(config, case, mode) for case in cases]
     return dict(experiment=experiment, repetition=repetition, arm=arm,
                 wall_ms=round(1000 * (time.monotonic() - start)), results=results)
 

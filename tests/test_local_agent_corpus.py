@@ -27,21 +27,30 @@ def classify(flags):
     return "pass" if passed else "fail"
 
 
+def valid_row(row, inputs):
+    """Check the exact flag names, Boolean types and label domain."""
+    if type(row) is not dict or set(row) != {*inputs["columns"], "label"}:
+        return False
+    return all(type(row[key]) is bool for key in inputs["columns"]) and row["label"] in inputs["labels"]
+
+
 def table_error(reply, inputs):
     """Check the original minimal branch table task."""
     try:
-        rows = json.loads(reply)
+        table = json.loads(reply)
     except ValueError:
         return "syntax"
+    if type(table) is not dict or set(table) != {"rows"}:
+        return "shape"
+    rows = table["rows"]
     if type(rows) is not list or len(rows) != 4:
         return "shape"
-    for row in rows:
-        if type(row) is not list or len(row) != 4 or any(type(x) is not bool for x in row[:3]):
-            return "shape"
+    if not all(valid_row(row, inputs) for row in rows):
+        return "shape"
     labels = dict(zip(("missing", "stale", "fail", "pass"), inputs["labels"], strict=True))
-    if any(labels[classify(row[:3])] != row[3] for row in rows):
+    if any(labels[classify([row[key] for key in inputs["columns"]])] != row["label"] for row in rows):
         return "label"
-    if len({row[3] for row in rows}) != 4 or [True, False, True, labels["stale"]] not in rows:
+    if len({row["label"] for row in rows}) != 4 or not any(row["label"] == labels["stale"] and row["passed"] for row in rows):
         return "coverage"
     return None
 
@@ -82,6 +91,20 @@ class LocalAgentCorpus(unittest.TestCase):
         self.assertEqual(set(contract["tasks"]), {"table", "comment"})
         for task in contract["tasks"].values():
             self.assertTrue(task["instruction"] and task["output"] and task["checks"])
+
+    def test_named_schema(self):
+        """Keep the provider schema aligned with the contract and evaluation labels."""
+        schema = json.loads((ROOT / "evidence-format.json").read_text())["json_schema"]["schema"]
+        self.assertEqual(schema["required"], ["rows"])
+        self.assertFalse(schema["additionalProperties"])
+        rows = schema["properties"]["rows"]
+        self.assertEqual((rows["minItems"], rows["maxItems"]), (4, 4))
+        item = rows["items"]
+        self.assertFalse(item["additionalProperties"])
+        self.assertCountEqual(item["required"], ["exists", "same_revision", "passed", "label"])
+        labels = item["properties"]["label"].pop("enum")
+        self.assertEqual(labels, load("evaluation")["cases"][0]["inputs"]["labels"])
+        self.assertEqual(schema, load("contract")["tasks"]["table"]["output"])
 
     def test_inputs(self):
         """Pin the semantic inputs and forbid extra request fields."""

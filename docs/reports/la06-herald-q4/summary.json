@@ -1,0 +1,346 @@
+{
+  "combined": {
+    "cloud": {
+      "tasks": 15,
+      "accepted": 15,
+      "first_pass": 15,
+      "attempts": 15,
+      "cloud_calls": 18,
+      "local_calls": 0,
+      "semantic_reviews": 3,
+      "review_tokens": 38488,
+      "review_ms": 15060,
+      "elapsed_ms": 102058,
+      "cloud_tokens": 229245,
+      "local_tokens": 0,
+      "cached_cloud_input": 34944,
+      "cloud_output": 913,
+      "cloud_per_accept": 15283.0,
+      "local_per_accept": 0.0,
+      "review_ms_per_accept": 1004.0,
+      "elapsed_ms_per_accept": 6803.866666666667,
+      "review_tokens_per_accept": 2565.866666666667
+    },
+    "assisted": {
+      "tasks": 15,
+      "accepted": 15,
+      "first_pass": 6,
+      "attempts": 24,
+      "cloud_calls": 12,
+      "local_calls": 15,
+      "semantic_reviews": 3,
+      "review_tokens": 38481,
+      "review_ms": 16390,
+      "elapsed_ms": 100118,
+      "cloud_tokens": 152721,
+      "local_tokens": 3288,
+      "cached_cloud_input": 32384,
+      "cloud_output": 354,
+      "cloud_per_accept": 10181.4,
+      "local_per_accept": 219.2,
+      "review_ms_per_accept": 1092.6666666666667,
+      "elapsed_ms_per_accept": 6674.533333333334,
+      "review_tokens_per_accept": 2565.4
+    },
+    "cloud_saving_pct": 33.38088071713669
+  },
+  "cases": {
+    "evidence-01": {
+      "benchmark": {
+        "cloud": {
+          "tasks": 3,
+          "accepted": 3,
+          "first_pass": 3,
+          "attempts": 3,
+          "cloud_calls": 3,
+          "local_calls": 0,
+          "semantic_reviews": 0,
+          "review_tokens": 0,
+          "review_ms": 9,
+          "elapsed_ms": 24863,
+          "cloud_tokens": 38274,
+          "local_tokens": 0,
+          "cached_cloud_input": 0,
+          "cloud_output": 234,
+          "cloud_per_accept": 12758.0,
+          "local_per_accept": 0.0,
+          "review_ms_per_accept": 3.0,
+          "elapsed_ms_per_accept": 8287.666666666666,
+          "review_tokens_per_accept": 0.0
+        },
+        "assisted": {
+          "tasks": 3,
+          "accepted": 3,
+          "first_pass": 3,
+          "attempts": 3,
+          "cloud_calls": 0,
+          "local_calls": 3,
+          "semantic_reviews": 0,
+          "review_tokens": 0,
+          "review_ms": 8,
+          "elapsed_ms": 10446,
+          "cloud_tokens": 0,
+          "local_tokens": 1017,
+          "cached_cloud_input": 0,
+          "cloud_output": 0,
+          "cloud_per_accept": 0.0,
+          "local_per_accept": 339.0,
+          "review_ms_per_accept": 2.6666666666666665,
+          "elapsed_ms_per_accept": 3482.0,
+          "review_tokens_per_accept": 0.0
+        },
+        "cloud_saving_pct": 100.0,
+        "quality_screen": true,
+        "review_budget": true
+      },
+      "fresh_mean_ms": 3350.0
+    },
+    "review-01": {
+      "benchmark": {
+        "cloud": {
+          "tasks": 3,
+          "accepted": 3,
+          "first_pass": 3,
+          "attempts": 3,
+          "cloud_calls": 6,
+          "local_calls": 0,
+          "semantic_reviews": 3,
+          "review_tokens": 38488,
+          "review_ms": 14074,
+          "elapsed_ms": 29967,
+          "cloud_tokens": 76758,
+          "local_tokens": 0,
+          "cached_cloud_input": 14976,
+          "cloud_output": 253,
+          "cloud_per_accept": 25586.0,
+          "local_per_accept": 0.0,
+          "review_ms_per_accept": 4691.333333333333,
+          "elapsed_ms_per_accept": 9989.0,
+          "review_tokens_per_accept": 12829.333333333334
+        },
+        "assisted": {
+          "tasks": 3,
+          "accepted": 3,
+          "first_pass": 0,
+          "attempts": 6,
+          "cloud_calls": 6,
+          "local_calls": 3,
+          "semantic_reviews": 3,
+          "review_tokens": 38481,
+          "review_ms": 15405,
+          "elapsed_ms": 42732,
+          "cloud_tokens": 76746,
+          "local_tokens": 696,
+          "cached_cloud_input": 22272,
+          "cloud_output": 252,
+          "cloud_per_accept": 25582.0,
+          "local_per_accept": 232.0,
+          "review_ms_per_accept": 5135.0,
+          "elapsed_ms_per_accept": 14244.0,
+          "review_tokens_per_accept": 12827.0
+        },
+        "cloud_saving_pct": 0.015633549597436097,
+        "quality_screen": false,
+        "review_budget": true
+      },
+      "fresh_mean_ms": 1763.7
+    },
+    "implementation": {
+      "benchmark": {
+        "cloud": {
+          "tasks": 3,
+          "accepted": 3,
+          "first_pass": 3,
+          "attempts": 3,
+          "cloud_calls": 3,
+          "local_calls": 0,
+          "semantic_reviews": 0,
+          "review_tokens": 0,
+          "review_ms": 515,
+          "elapsed_ms": 12974,
+          "cloud_tokens": 38009,
+          "local_tokens": 0,
+          "cached_cloud_input": 14976,
+          "cloud_output": 36,
+          "cloud_per_accept": 12669.666666666666,
+          "local_per_accept": 0.0,
+          "review_ms_per_accept": 171.66666666666666,
+          "elapsed_ms_per_accept": 4324.666666666667,
+          "review_tokens_per_accept": 0.0
+        },
+        "assisted": {
+          "tasks": 3,
+          "accepted": 3,
+          "first_pass": 0,
+          "attempts": 6,
+          "cloud_calls": 3,
+          "local_calls": 3,
+          "semantic_reviews": 0,
+          "review_tokens": 0,
+          "review_ms": 488,
+          "elapsed_ms": 19691,
+          "cloud_tokens": 38007,
+          "local_tokens": 480,
+          "cached_cloud_input": 0,
+          "cloud_output": 36,
+          "cloud_per_accept": 12669.0,
+          "local_per_accept": 160.0,
+          "review_ms_per_accept": 162.66666666666666,
+          "elapsed_ms_per_accept": 6563.666666666667,
+          "review_tokens_per_accept": 0.0
+        },
+        "cloud_saving_pct": 0.005261911652498569,
+        "quality_screen": false,
+        "review_budget": true
+      },
+      "fresh_mean_ms": 641.7
+    },
+    "tests": {
+      "benchmark": {
+        "cloud": {
+          "tasks": 3,
+          "accepted": 3,
+          "first_pass": 3,
+          "attempts": 3,
+          "cloud_calls": 3,
+          "local_calls": 0,
+          "semantic_reviews": 0,
+          "review_tokens": 0,
+          "review_ms": 409,
+          "elapsed_ms": 19561,
+          "cloud_tokens": 38232,
+          "local_tokens": 0,
+          "cached_cloud_input": 4992,
+          "cloud_output": 324,
+          "cloud_per_accept": 12744.0,
+          "local_per_accept": 0.0,
+          "review_ms_per_accept": 136.33333333333334,
+          "elapsed_ms_per_accept": 6520.333333333333,
+          "review_tokens_per_accept": 0.0
+        },
+        "assisted": {
+          "tasks": 3,
+          "accepted": 3,
+          "first_pass": 3,
+          "attempts": 3,
+          "cloud_calls": 0,
+          "local_calls": 3,
+          "semantic_reviews": 0,
+          "review_tokens": 0,
+          "review_ms": 440,
+          "elapsed_ms": 7305,
+          "cloud_tokens": 0,
+          "local_tokens": 672,
+          "cached_cloud_input": 0,
+          "cloud_output": 0,
+          "cloud_per_accept": 0.0,
+          "local_per_accept": 224.0,
+          "review_ms_per_accept": 146.66666666666666,
+          "elapsed_ms_per_accept": 2435.0,
+          "review_tokens_per_accept": 0.0
+        },
+        "cloud_saving_pct": 100.0,
+        "quality_screen": true,
+        "review_budget": true
+      },
+      "fresh_mean_ms": 2261.7
+    },
+    "correction": {
+      "benchmark": {
+        "cloud": {
+          "tasks": 3,
+          "accepted": 3,
+          "first_pass": 3,
+          "attempts": 3,
+          "cloud_calls": 3,
+          "local_calls": 0,
+          "semantic_reviews": 0,
+          "review_tokens": 0,
+          "review_ms": 53,
+          "elapsed_ms": 14693,
+          "cloud_tokens": 37972,
+          "local_tokens": 0,
+          "cached_cloud_input": 0,
+          "cloud_output": 66,
+          "cloud_per_accept": 12657.333333333334,
+          "local_per_accept": 0.0,
+          "review_ms_per_accept": 17.666666666666668,
+          "elapsed_ms_per_accept": 4897.666666666667,
+          "review_tokens_per_accept": 0.0
+        },
+        "assisted": {
+          "tasks": 3,
+          "accepted": 3,
+          "first_pass": 0,
+          "attempts": 6,
+          "cloud_calls": 3,
+          "local_calls": 3,
+          "semantic_reviews": 0,
+          "review_tokens": 0,
+          "review_ms": 49,
+          "elapsed_ms": 19944,
+          "cloud_tokens": 37968,
+          "local_tokens": 423,
+          "cached_cloud_input": 10112,
+          "cloud_output": 66,
+          "cloud_per_accept": 12656.0,
+          "local_per_accept": 141.0,
+          "review_ms_per_accept": 16.333333333333332,
+          "elapsed_ms_per_accept": 6648.0,
+          "review_tokens_per_accept": 0.0
+        },
+        "cloud_saving_pct": 0.010534077741498522,
+        "quality_screen": false,
+        "review_budget": true
+      },
+      "fresh_mean_ms": 612.0
+    }
+  },
+  "decisions": {
+    "evidence-01": {
+      "eligible": true,
+      "failed": [],
+      "first_pass": 3,
+      "cloud_saving_pct": 100.0,
+      "mode": "schema"
+    },
+    "review-01": {
+      "eligible": false,
+      "failed": [
+        "benchmark",
+        "live"
+      ],
+      "first_pass": 0,
+      "cloud_saving_pct": 0.015633549597436097,
+      "mode": "plain"
+    },
+    "implementation": {
+      "eligible": false,
+      "failed": [
+        "benchmark",
+        "live"
+      ],
+      "first_pass": 0,
+      "cloud_saving_pct": 0.005261911652498569,
+      "mode": "plain"
+    },
+    "tests": {
+      "eligible": true,
+      "failed": [],
+      "first_pass": 3,
+      "cloud_saving_pct": 100.0,
+      "mode": "plain"
+    },
+    "correction": {
+      "eligible": false,
+      "failed": [
+        "benchmark",
+        "live"
+      ],
+      "first_pass": 0,
+      "cloud_saving_pct": 0.010534077741498522,
+      "mode": "plain"
+    }
+  },
+  "supplementary_review_tokens": 77183
+}

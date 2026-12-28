@@ -55,7 +55,7 @@ std::string conditionText(std::string_view mode, const Value& task)
     }
     constexpr std::pair<std::string_view, std::string_view> errors[] = {
         { "fix-syntax", "Malformed JSON." },
-        { "fix-shape", "Expected four arrays of three unquoted JSON booleans and a label string." },
+        { "fix-shape", "Expected an object containing four rows, each with Boolean exists, same_revision, passed and a string label." },
         { "fix-label", "Labels did not respect existence, revision and outcome priority." },
         { "fix-coverage", "Missing branch or missing outdated passing test." },
         { "fix-block", "Expected exactly one Doxygen block." },
@@ -277,7 +277,7 @@ void execute(Run& run, int argc, char** argv)
     Value message(Value::Object { { "role", Value("user") }, { "content", Value(text) } });
     Value::Object body { { "model", Value(run.model) }, { "messages", Value(Value::Array { message }) },
         { "max_tokens", field(budget, "output_tokens") }, { "stream", Value(false) }, { "temperature", Value(std::int64_t { 0 }) } };
-    if (!mode.empty())
+    if (!mode.empty() && mode != "schema" && run.model != "Qwen4-35B-A3B-UD-Q4_K_M")
         body.emplace_back("chat_template_kwargs", Value(Value::Object { { "enable_thinking", Value(mode == "think") } }));
     if (mode == "schema")
         body.emplace_back("response_format", json::parse(evidenceFormat).value());

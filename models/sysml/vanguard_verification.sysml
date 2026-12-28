@@ -4733,4 +4733,147 @@ package VanguardVerification {
             testTargets = "integration_pipeline";
         }
     }
+
+    verification def VerifyDevelopmentContracts {
+        doc /* Exercise DevelopmentContracts with valid and adverse development cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-039";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/development.py, tests/development_qualification.py, scripts/local_agent/delegate.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_development.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyDevelopmentScope {
+        doc /* Exercise DevelopmentScope with valid and adverse development cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-039-01";
+            parentRequirementId = "REQ-VG-039";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/development.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_development.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyDevelopmentOracle {
+        doc /* Exercise DevelopmentOracle with valid and adverse development cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-039-02";
+            parentRequirementId = "REQ-VG-039";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/development.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_development.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyDevelopmentInference {
+        doc /* Exercise DevelopmentInference with valid and adverse development cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-039-03";
+            parentRequirementId = "REQ-VG-039";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/development.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_development.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyDevelopmentPolicy {
+        doc /* Exercise DevelopmentPolicy with valid and adverse development cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-039-04";
+            parentRequirementId = "REQ-VG-039";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/development.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_development.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyDevelopmentQualification {
+        doc /* Exercise DevelopmentQualification with valid and adverse development cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-039-05";
+            parentRequirementId = "REQ-VG-039";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/development_qualification.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_development.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyDevelopmentReplay {
+        doc /* Exercise DevelopmentReplay with valid and adverse development cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-039-06";
+            parentRequirementId = "REQ-VG-039";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/development_qualification.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_development.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyDevelopmentRouting {
+        doc /* Exercise DevelopmentRouting with valid and adverse development cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-039-07";
+            parentRequirementId = "REQ-VG-039";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/delegate.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_development.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
 }

@@ -1,0 +1,20 @@
+{
+  "version": 3,
+  "tasks": {
+    "VG-04": {
+      "instruction": "Create expected labels for a Vanguard workbench regression test. Each entry gives a requirement and a recorded run revision and result. An absent run means missing. If the revision differs from the snapshot use stale regardless of the result. Otherwise use pass for true and fail for false. Return exactly one raw JSON object mapping each requirement to its label. No Markdown.",
+      "paired": [["runtimeTest", 3, 2, true], ["smtProof", 6, 4, false]],
+      "held": [["bmcProof", 1, 2, false], ["tlaModel", 10, 9, true], ["runtimeTest", 8, 3, false]]
+    },
+    "VO-03": {
+      "instruction": "Create expected pick IDs for VictoriOS diagram regression tests. Boxes are listed in paint order as [id,left,top,right,bottom]. Include left and top but exclude right and bottom. In overlaps the LAST painted box wins. Ignore ID 0 and empty boxes. Return 0 for a miss. Return exactly one raw JSON object mapping each point name to its integer pick ID. No Markdown.",
+      "paired": [[0, 0, 10, 5], [2, 3, 6, 2]],
+      "held": [[-4, -2, 8, 4], [7, 1, 3, 1], [0, 10, 12, 11]]
+    },
+    "OR-03": {
+      "instruction": "Create expected results for an Orion scene replay test. Start with selection and highlight both equal to first. Selecting second succeeds only if allow_select. Highlighting second succeeds only if allow_highlight. A final selection of an unknown ID always fails. Rejected actions keep previous state. Return exactly one raw JSON object with boolean select_ok, highlight_ok, unknown_ok and integer final selection and highlight under keys selected and highlighted. No Markdown.",
+      "paired": [[1, 2, true, false], [3, 7, false, true]],
+      "held": [[2, 5, false, false], [8, 4, true, true], [10, 11, true, false]]
+    }
+  }
+}

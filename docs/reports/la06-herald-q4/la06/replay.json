@@ -1,0 +1,428 @@
+{
+  "before": "63384a0925bcb2d9bd5e1350de49e57235c1dd37635f202de9c0840bc41cfa2b",
+  "after": "63384a0925bcb2d9bd5e1350de49e57235c1dd37635f202de9c0840bc41cfa2b",
+  "controls": [
+    {
+      "case": "evidence-01",
+      "expected": "accept",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": true,
+        "error": null,
+        "diff": "diff --git a/Evidence.json b/Evidence.json\nnew file mode 100644\nindex 0000000..7547173\n--- /dev/null\n+++ b/Evidence.json\n@@ -0,0 +1 @@\n+{\"rows\":[{\"exists\":true,\"same_revision\":true,\"passed\":true,\"label\":\"pass\"},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"}]}\n"
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "syntax",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "syntax",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "shape",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "shape",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "label",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "label",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "coverage",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "coverage",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "shape",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "shape",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "shape",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "shape",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "shape",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "shape",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "shape",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "shape",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "shape",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "shape",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "shape",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "shape",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "shape",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "shape",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "shape",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "shape",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "shape",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "shape",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "shape",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "shape",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "shape",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "shape",
+        "diff": null
+      }
+    },
+    {
+      "case": "evidence-01",
+      "expected": "scope",
+      "verdict": {
+        "case": "evidence-01",
+        "accepted": false,
+        "error": "scope",
+        "diff": null
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "accept",
+      "verdict": {
+        "case": "review-01",
+        "accepted": true,
+        "error": null,
+        "diff": "diff --git a/Review.hpp b/Review.hpp\nnew file mode 100644\nindex 0000000..56f75aa\n--- /dev/null\n+++ b/Review.hpp\n@@ -0,0 +1,9 @@\n+/**\n+ * @brief Check whether the change needs review.\n+ * @param changed The source changed.\n+ * @param current The evidence matches the revision.\n+ * @param failed The check failed.\n+ * @return True on failure or a change without current evidence.\n+ * @satisfies DEMO-001\n+ */\n+bool needsReview(bool changed, bool current, bool failed);\n"
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "block",
+      "verdict": {
+        "case": "review-01",
+        "accepted": false,
+        "error": "block",
+        "diff": null
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "binding",
+      "verdict": {
+        "case": "review-01",
+        "accepted": false,
+        "error": "binding",
+        "diff": null
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "binding",
+      "verdict": {
+        "case": "review-01",
+        "accepted": false,
+        "error": "binding",
+        "diff": null
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "fields",
+      "verdict": {
+        "case": "review-01",
+        "accepted": false,
+        "error": "fields",
+        "diff": null
+      }
+    },
+    {
+      "case": "review-01",
+      "expected": "scope",
+      "verdict": {
+        "case": "review-01",
+        "accepted": false,
+        "error": "scope",
+        "diff": null
+      }
+    }
+  ],
+  "trials": {
+    "evidence-01": [
+      {
+        "accepted": true,
+        "error": null,
+        "review_ms": 48,
+        "elapsed_ms": 3370,
+        "record": {
+          "case": "evidence-01",
+          "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+          "revision": "f8d08cf8b1f71f1b23666fb89948a7e0936f6994",
+          "corpus_sha256": "9e3a2487e2d0312a704ad1acf92bb849c24ee9331ef78495b0ed60d6d10dd62a",
+          "corpus_version": 1,
+          "elapsed_ms": 3370,
+          "usage": {
+            "prompt_tokens": 266,
+            "completion_tokens": 73,
+            "total_tokens": 339,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "{\"rows\":[{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":true,\"same_revision\":true,\"passed\":true,\"label\":\"pass\"}]}",
+          "error": null
+        },
+        "preview": {
+          "case": "evidence-01",
+          "accepted": true,
+          "error": null,
+          "diff": "diff --git a/Evidence.json b/Evidence.json\nnew file mode 100644\nindex 0000000..c04bf55\n--- /dev/null\n+++ b/Evidence.json\n@@ -0,0 +1 @@\n+{\"rows\":[{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":true,\"same_revision\":true,\"passed\":true,\"label\":\"pass\"}]}\n"
+        }
+      },
+      {
+        "accepted": true,
+        "error": null,
+        "review_ms": 55,
+        "elapsed_ms": 3387,
+        "record": {
+          "case": "evidence-01",
+          "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+          "revision": "f8d08cf8b1f71f1b23666fb89948a7e0936f6994",
+          "corpus_sha256": "9e3a2487e2d0312a704ad1acf92bb849c24ee9331ef78495b0ed60d6d10dd62a",
+          "corpus_version": 1,
+          "elapsed_ms": 3387,
+          "usage": {
+            "prompt_tokens": 266,
+            "completion_tokens": 73,
+            "total_tokens": 339,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "{\"rows\":[{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":true,\"same_revision\":true,\"passed\":true,\"label\":\"pass\"}]}",
+          "error": null
+        },
+        "preview": {
+          "case": "evidence-01",
+          "accepted": true,
+          "error": null,
+          "diff": "diff --git a/Evidence.json b/Evidence.json\nnew file mode 100644\nindex 0000000..c04bf55\n--- /dev/null\n+++ b/Evidence.json\n@@ -0,0 +1 @@\n+{\"rows\":[{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":true,\"same_revision\":true,\"passed\":true,\"label\":\"pass\"}]}\n"
+        }
+      },
+      {
+        "accepted": true,
+        "error": null,
+        "review_ms": 56,
+        "elapsed_ms": 3293,
+        "record": {
+          "case": "evidence-01",
+          "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+          "revision": "f8d08cf8b1f71f1b23666fb89948a7e0936f6994",
+          "corpus_sha256": "9e3a2487e2d0312a704ad1acf92bb849c24ee9331ef78495b0ed60d6d10dd62a",
+          "corpus_version": 1,
+          "elapsed_ms": 3293,
+          "usage": {
+            "prompt_tokens": 266,
+            "completion_tokens": 73,
+            "total_tokens": 339,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "{\"rows\":[{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":true,\"same_revision\":true,\"passed\":true,\"label\":\"pass\"}]}",
+          "error": null
+        },
+        "preview": {
+          "case": "evidence-01",
+          "accepted": true,
+          "error": null,
+          "diff": "diff --git a/Evidence.json b/Evidence.json\nnew file mode 100644\nindex 0000000..c04bf55\n--- /dev/null\n+++ b/Evidence.json\n@@ -0,0 +1 @@\n+{\"rows\":[{\"exists\":false,\"same_revision\":false,\"passed\":false,\"label\":\"missing\"},{\"exists\":true,\"same_revision\":false,\"passed\":true,\"label\":\"stale\"},{\"exists\":true,\"same_revision\":true,\"passed\":false,\"label\":\"fail\"},{\"exists\":true,\"same_revision\":true,\"passed\":true,\"label\":\"pass\"}]}\n"
+        }
+      }
+    ],
+    "review-01": [
+      {
+        "accepted": false,
+        "error": "block",
+        "review_ms": 3,
+        "elapsed_ms": 1771,
+        "record": {
+          "case": "review-01",
+          "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+          "revision": "f8d08cf8b1f71f1b23666fb89948a7e0936f6994",
+          "corpus_sha256": "9e3a2487e2d0312a704ad1acf92bb849c24ee9331ef78495b0ed60d6d10dd62a",
+          "corpus_version": 1,
+          "elapsed_ms": 1771,
+          "usage": {
+            "prompt_tokens": 152,
+            "completion_tokens": 80,
+            "total_tokens": 232,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "/**\n* @brief Return true if failed or if changed and not current.\n* @param changed Indicates whether the value has changed.\n* @param current Indicates whether the value is current.\n* @param failed Indicates whether the check has failed.\n* @return True if failed or if changed and not current.\n* @satisfies DEMO-001\n*/",
+          "error": null
+        },
+        "preview": {
+          "case": "review-01",
+          "accepted": false,
+          "error": "block",
+          "diff": null
+        }
+      },
+      {
+        "accepted": false,
+        "error": "block",
+        "review_ms": 3,
+        "elapsed_ms": 1759,
+        "record": {
+          "case": "review-01",
+          "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+          "revision": "f8d08cf8b1f71f1b23666fb89948a7e0936f6994",
+          "corpus_sha256": "9e3a2487e2d0312a704ad1acf92bb849c24ee9331ef78495b0ed60d6d10dd62a",
+          "corpus_version": 1,
+          "elapsed_ms": 1759,
+          "usage": {
+            "prompt_tokens": 152,
+            "completion_tokens": 80,
+            "total_tokens": 232,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "/**\n* @brief Return true if failed or if changed and not current.\n* @param changed Indicates whether the value has changed.\n* @param current Indicates whether the value is current.\n* @param failed Indicates whether the check has failed.\n* @return True if failed or if changed and not current.\n* @satisfies DEMO-001\n*/",
+          "error": null
+        },
+        "preview": {
+          "case": "review-01",
+          "accepted": false,
+          "error": "block",
+          "diff": null
+        }
+      },
+      {
+        "accepted": false,
+        "error": "block",
+        "review_ms": 3,
+        "elapsed_ms": 1761,
+        "record": {
+          "case": "review-01",
+          "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+          "revision": "f8d08cf8b1f71f1b23666fb89948a7e0936f6994",
+          "corpus_sha256": "9e3a2487e2d0312a704ad1acf92bb849c24ee9331ef78495b0ed60d6d10dd62a",
+          "corpus_version": 1,
+          "elapsed_ms": 1761,
+          "usage": {
+            "prompt_tokens": 152,
+            "completion_tokens": 80,
+            "total_tokens": 232,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "/**\n* @brief Return true if failed or if changed and not current.\n* @param changed Indicates whether the value has changed.\n* @param current Indicates whether the value is current.\n* @param failed Indicates whether the check has failed.\n* @return True if failed or if changed and not current.\n* @satisfies DEMO-001\n*/",
+          "error": null
+        },
+        "preview": {
+          "case": "review-01",
+          "accepted": false,
+          "error": "block",
+          "diff": null
+        }
+      }
+    ]
+  }
+}

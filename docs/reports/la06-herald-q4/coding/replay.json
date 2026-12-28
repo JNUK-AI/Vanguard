@@ -1,0 +1,317 @@
+{
+  "before": "63384a0925bcb2d9bd5e1350de49e57235c1dd37635f202de9c0840bc41cfa2b",
+  "after": "63384a0925bcb2d9bd5e1350de49e57235c1dd37635f202de9c0840bc41cfa2b",
+  "controls": {
+    "implementation": {
+      "accepted": "return offset + length <= 32;",
+      "rejected": "return offset + length < 32;",
+      "reason": "implementation"
+    },
+    "tests": {
+      "accepted": "static_assert(ready(false, false, false) == false);\nstatic_assert(ready(false, false, true) == false);\nstatic_assert(ready(false, true, false) == false);\nstatic_assert(ready(false, true, true) == false);\nstatic_assert(ready(true, false, false) == false);\nstatic_assert(ready(true, false, true) == false);\nstatic_assert(ready(true, true, false) == true);\nstatic_assert(ready(true, true, true) == false);",
+      "rejected": "static_assert(ready(false, false, false) == false);",
+      "reason": "surviving_mutant"
+    },
+    "correction": {
+      "accepted": "constexpr bool valid(const demo::Item* item) noexcept { return item != nullptr; }",
+      "rejected": "using namespace demo;\nconstexpr bool valid(const Item* item) noexcept { return item != NULL; }",
+      "reason": "scope"
+    }
+  },
+  "trials": {
+    "implementation": [
+      {
+        "provider": "local",
+        "text": "```cpp\nreturn offset <= 32 && length <= 32 - offset;\n```",
+        "error": "scope",
+        "elapsed_ms": 645,
+        "record": {
+          "case": "implementation",
+          "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+          "revision": "f8d08cf8b1f71f1b23666fb89948a7e0936f6994",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 645,
+          "usage": {
+            "prompt_tokens": 140,
+            "completion_tokens": 20,
+            "total_tokens": 160,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "```cpp\nreturn offset <= 32 && length <= 32 - offset;\n```",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 140,
+          "output_tokens": 20
+        },
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      },
+      {
+        "provider": "local",
+        "text": "```cpp\nreturn offset <= 32 && length <= 32 - offset;\n```",
+        "error": "scope",
+        "elapsed_ms": 641,
+        "record": {
+          "case": "implementation",
+          "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+          "revision": "f8d08cf8b1f71f1b23666fb89948a7e0936f6994",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 641,
+          "usage": {
+            "prompt_tokens": 140,
+            "completion_tokens": 20,
+            "total_tokens": 160,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "```cpp\nreturn offset <= 32 && length <= 32 - offset;\n```",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 140,
+          "output_tokens": 20
+        },
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      },
+      {
+        "provider": "local",
+        "text": "```cpp\nreturn offset <= 32 && length <= 32 - offset;\n```",
+        "error": "scope",
+        "elapsed_ms": 639,
+        "record": {
+          "case": "implementation",
+          "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+          "revision": "f8d08cf8b1f71f1b23666fb89948a7e0936f6994",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 639,
+          "usage": {
+            "prompt_tokens": 140,
+            "completion_tokens": 20,
+            "total_tokens": 160,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "```cpp\nreturn offset <= 32 && length <= 32 - offset;\n```",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 140,
+          "output_tokens": 20
+        },
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      }
+    ],
+    "tests": [
+      {
+        "provider": "local",
+        "text": "static_assert(ready(true, true, false) == true);\nstatic_assert(ready(true, true, true) == false);\nstatic_assert(ready(true, false, false) == false);\nstatic_assert(ready(true, false, true) == false);\nstatic_assert(ready(false, true, false) == false);\nstatic_assert(ready(false, true, true) == false);\nstatic_assert(ready(false, false, false) == false);\nstatic_assert(ready(false, false, true) == false);",
+        "error": null,
+        "elapsed_ms": 2260,
+        "record": {
+          "case": "tests",
+          "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+          "revision": "f8d08cf8b1f71f1b23666fb89948a7e0936f6994",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 2260,
+          "usage": {
+            "prompt_tokens": 113,
+            "completion_tokens": 111,
+            "total_tokens": 224,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "static_assert(ready(true, true, false) == true);\nstatic_assert(ready(true, true, true) == false);\nstatic_assert(ready(true, false, false) == false);\nstatic_assert(ready(true, false, true) == false);\nstatic_assert(ready(false, true, false) == false);\nstatic_assert(ready(false, true, true) == false);\nstatic_assert(ready(false, false, false) == false);\nstatic_assert(ready(false, false, true) == false);",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 113,
+          "output_tokens": 111
+        },
+        "review": null,
+        "review_ms": 144,
+        "accepted": true
+      },
+      {
+        "provider": "local",
+        "text": "static_assert(ready(true, true, false) == true);\nstatic_assert(ready(true, true, true) == false);\nstatic_assert(ready(true, false, false) == false);\nstatic_assert(ready(true, false, true) == false);\nstatic_assert(ready(false, true, false) == false);\nstatic_assert(ready(false, true, true) == false);\nstatic_assert(ready(false, false, false) == false);\nstatic_assert(ready(false, false, true) == false);",
+        "error": null,
+        "elapsed_ms": 2260,
+        "record": {
+          "case": "tests",
+          "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+          "revision": "f8d08cf8b1f71f1b23666fb89948a7e0936f6994",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 2260,
+          "usage": {
+            "prompt_tokens": 113,
+            "completion_tokens": 111,
+            "total_tokens": 224,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "static_assert(ready(true, true, false) == true);\nstatic_assert(ready(true, true, true) == false);\nstatic_assert(ready(true, false, false) == false);\nstatic_assert(ready(true, false, true) == false);\nstatic_assert(ready(false, true, false) == false);\nstatic_assert(ready(false, true, true) == false);\nstatic_assert(ready(false, false, false) == false);\nstatic_assert(ready(false, false, true) == false);",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 113,
+          "output_tokens": 111
+        },
+        "review": null,
+        "review_ms": 151,
+        "accepted": true
+      },
+      {
+        "provider": "local",
+        "text": "static_assert(ready(true, true, false) == true);\nstatic_assert(ready(true, true, true) == false);\nstatic_assert(ready(true, false, false) == false);\nstatic_assert(ready(true, false, true) == false);\nstatic_assert(ready(false, true, false) == false);\nstatic_assert(ready(false, true, true) == false);\nstatic_assert(ready(false, false, false) == false);\nstatic_assert(ready(false, false, true) == false);",
+        "error": null,
+        "elapsed_ms": 2265,
+        "record": {
+          "case": "tests",
+          "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+          "revision": "f8d08cf8b1f71f1b23666fb89948a7e0936f6994",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 2265,
+          "usage": {
+            "prompt_tokens": 113,
+            "completion_tokens": 111,
+            "total_tokens": 224,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "static_assert(ready(true, true, false) == true);\nstatic_assert(ready(true, true, true) == false);\nstatic_assert(ready(true, false, false) == false);\nstatic_assert(ready(true, false, true) == false);\nstatic_assert(ready(false, true, false) == false);\nstatic_assert(ready(false, true, true) == false);\nstatic_assert(ready(false, false, false) == false);\nstatic_assert(ready(false, false, true) == false);",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 113,
+          "output_tokens": 111
+        },
+        "review": null,
+        "review_ms": 127,
+        "accepted": true
+      }
+    ],
+    "correction": [
+      {
+        "provider": "local",
+        "text": "constexpr bool demo::valid(const demo::Item* item) noexcept { return item != nullptr; }",
+        "error": "scope",
+        "elapsed_ms": 615,
+        "record": {
+          "case": "correction",
+          "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+          "revision": "f8d08cf8b1f71f1b23666fb89948a7e0936f6994",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 615,
+          "usage": {
+            "prompt_tokens": 121,
+            "completion_tokens": 20,
+            "total_tokens": 141,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "constexpr bool demo::valid(const demo::Item* item) noexcept { return item != nullptr; }",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 121,
+          "output_tokens": 20
+        },
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      },
+      {
+        "provider": "local",
+        "text": "constexpr bool demo::valid(const demo::Item* item) noexcept { return item != nullptr; }",
+        "error": "scope",
+        "elapsed_ms": 610,
+        "record": {
+          "case": "correction",
+          "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+          "revision": "f8d08cf8b1f71f1b23666fb89948a7e0936f6994",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 610,
+          "usage": {
+            "prompt_tokens": 121,
+            "completion_tokens": 20,
+            "total_tokens": 141,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "constexpr bool demo::valid(const demo::Item* item) noexcept { return item != nullptr; }",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 121,
+          "output_tokens": 20
+        },
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      },
+      {
+        "provider": "local",
+        "text": "constexpr bool demo::valid(const demo::Item* item) noexcept { return item != nullptr; }",
+        "error": "scope",
+        "elapsed_ms": 611,
+        "record": {
+          "case": "correction",
+          "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+          "revision": "f8d08cf8b1f71f1b23666fb89948a7e0936f6994",
+          "corpus_sha256": "01ddfe083b8ff3af3b1cb2e4eb84bcc7a487426c2438b8b88d27c9d857f2dad6",
+          "corpus_version": 1,
+          "elapsed_ms": 611,
+          "usage": {
+            "prompt_tokens": 121,
+            "completion_tokens": 20,
+            "total_tokens": 141,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "finish_reason": "stop",
+          "content": "constexpr bool demo::valid(const demo::Item* item) noexcept { return item != nullptr; }",
+          "error": null
+        },
+        "usage": {
+          "input_tokens": 121,
+          "output_tokens": 20
+        },
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      }
+    ]
+  }
+}

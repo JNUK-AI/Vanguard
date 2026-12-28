@@ -1,0 +1,22 @@
+--- a/scripts/local_agent/Dispatcher.cpp
++++ b/scripts/local_agent/Dispatcher.cpp
+@@ -277,7 +277,7 @@
+     Value message(Value::Object { { "role", Value("user") }, { "content", Value(text) } });
+     Value::Object body { { "model", Value(run.model) }, { "messages", Value(Value::Array { message }) },
+         { "max_tokens", field(budget, "output_tokens") }, { "stream", Value(false) }, { "temperature", Value(std::int64_t { 0 }) } };
+-    if (!mode.empty() && mode != "schema")
++    if (!mode.empty() && mode != "schema" && run.model != "Qwen4-35B-A3B-UD-Q4_K_M")
+         body.emplace_back("chat_template_kwargs", Value(Value::Object { { "enable_thinking", Value(mode == "think") } }));
+     if (mode == "schema")
+         body.emplace_back("response_format", json::parse(evidenceFormat).value());
+--- a/tests/local_coding.py
++++ b/tests/local_coding.py
+@@ -22,7 +22,7 @@
+ def operator_profile(path):
+     """Keep the original inference limits for both profiles. @satisfies REQ-VG-027-08"""
+     profile = qualification.read(path)
+-    if profile["model"] not in ("Qwen3.5-9B", "Qwen3.8-27B GSQ-RCO"):
++    if profile["model"] not in ("Qwen3.5-9B", "Qwen3.8-27B GSQ-RCO", "Qwen4-35B-A3B-UD-Q4_K_M"):
+         raise ValueError("Unsupported coding model")
+     limits = ("repetitions", "max_tokens", "temperature", "timeout_ms", "proposed_review_limit_seconds_per_task")
+     if tuple(profile[key] for key in limits) != (3, 512, 0, 30000, 60):

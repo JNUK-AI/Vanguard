@@ -54,6 +54,7 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-036` | `REQ-VG-036-01`..`REQ-VG-036-02` | `scripts/history/bridge.cpp` | `runtime` |
 | `REQ-VG-037` | `REQ-VG-037-01`..`REQ-VG-037-02` | `scripts/migration/decision.ws` | `runtime` |
 | `REQ-VG-038` | `REQ-VG-038-01`..`REQ-VG-038-04` | `scripts/migration/projects.py` | `runtime` |
+| `REQ-VG-039` | `REQ-VG-039-01`..`REQ-VG-039-07` | `scripts/local_agent/development.py`, `scripts/local_agent/delegate.py`, `tests/development_qualification.py` | `runtime` |
 
 ## Mandatory Verification Commands
 
@@ -137,6 +138,9 @@ Skip routing inside a review or fallback session and during normal build and ass
 | `tests` | Generate eight compile-time assertions for the three-flag `ready` predicate. |
 | `correction` | Correct the two namespace and null pointer findings in the supplied `demo::Item` fixture. |
 
+The router selects Herald for `evidence-01` and `tests`. It selects the Mac Studio for the other three cases.
+Check approvals offline with `python3 -m scripts.local_agent.delegate --status`. Never send a failed task to another local endpoint.
+
 Check the precise inputs in `data/local-agent/v1/evaluation.json` and `data/local-agent/v1/coding/evaluation.json`.
 Never substitute an example for a different task. Keep changed inputs and source files with Codex.
 
@@ -152,3 +156,12 @@ Use integer counters from zero to nine. The prevented count cannot exceed the to
 
 See `data/local-agent/v2/README.md` for precise output and review rules.
 Never include paths or source. Missing approval keeps the task with Codex.
+
+### Parameterised development tests
+
+For version 3, check `python3 -m scripts.local_agent.delegate --status` from Vanguard.
+Automatically send matching approved requests to `python3 -m scripts.local_agent.delegate -` on standard input.
+Use the exact fields in `data/local-agent/v3/README.md` for `VG-04` evidence, `VO-03` picking and `OR-03` scene tests.
+
+Send only public fixture values. Keep source, real identifiers and paths out of requests.
+Inspect the returned test and run project gates before integration. Leave all other work with Codex.

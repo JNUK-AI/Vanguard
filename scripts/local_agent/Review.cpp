@@ -1,6 +1,7 @@
 /// @file LA-03 offline validation of one LA-02 run.
 #include "Corpus.hpp"
 #include "Preview.hpp"
+#include <algorithm>
 #include <array>
 #include <iostream>
 #include <json/Serializer.hpp>
@@ -47,42 +48,55 @@ Value readRecord()
     return std::move(*item);
 }
 
-/// Determine the required label for each combination of Boolean inputs.
-std::size_t classification(const Value::Array& cells)
+/// Determine the required label in priority order.
+std::size_t classification(const Value& row)
 {
-    if (!cells[0].asBool())
+    if (!get(row, "exists").asBool())
         return 0;
-    if (!cells[1].asBool())
+    if (!get(row, "same_revision").asBool())
         return 1;
-    return cells[2].asBool() ? 3 : 2;
+    return get(row, "passed").asBool() ? 3 : 2;
+}
+
+/// Require exactly three Boolean flags and one permitted string label.
+bool validRow(const Value& row, const Value::Array& labels)
+{
+    if (!row.isObject() || row.asObject().size() != 4)
+        return false;
+    for (auto key : { "exists", "same_revision", "passed" }) {
+        auto flag = row.find(key);
+        if (!flag || !flag->isBool())
+            return false;
+    }
+    auto label = row.find("label");
+    return label && label->isString() && std::ranges::find(labels, *label) != labels.end();
 }
 
 /// Check shape before semantics so each fixture has a stable rejection reason.
 /// @satisfies REQ-VG-024-01
 void table(const std::string& content, const Value& inputs)
 {
-    const auto rows = json::parse(content);
-    if (!rows)
+    const auto result = json::parse(content);
+    if (!result)
         throw std::runtime_error("syntax");
-    if (!rows->isArray() || rows->asArray().size() != 4)
+    if (!result->isObject() || result->asObject().size() != 1)
         throw std::runtime_error("shape");
+    const auto* rows = result->find("rows");
+    if (!rows || !rows->isArray() || rows->asArray().size() != 4)
+        throw std::runtime_error("shape");
+    const auto& labels = get(inputs, "labels").asArray();
     for (const auto& row : rows->asArray()) {
-        if (!row.isArray() || row.asArray().size() != 4)
-            throw std::runtime_error("shape");
-        const auto& cells = row.asArray();
-        if (!cells[0].isBool() || !cells[1].isBool() || !cells[2].isBool() || !cells[3].isString())
+        if (!validRow(row, labels))
             throw std::runtime_error("shape");
     }
     std::set<std::size_t> seen;
     bool stalePass = false;
-    const auto& labels = get(inputs, "labels").asArray();
     for (const auto& row : rows->asArray()) {
-        const auto& cells = row.asArray();
-        auto label = classification(cells);
-        if (cells[3] != labels.at(label))
+        auto label = classification(row);
+        if (get(row, "label") != labels.at(label))
             throw std::runtime_error("label");
         seen.insert(label);
-        stalePass |= label == 1 && cells[2].asBool();
+        stalePass |= label == 1 && get(row, "passed").asBool();
     }
     if (seen.size() != 4 || !stalePass)
         throw std::runtime_error("coverage");
