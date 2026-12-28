@@ -45,6 +45,7 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-027` | `REQ-VG-027-01`..`REQ-VG-027-08` | `tests/local_qualification.py`, `tests/local_coding.py`, `tests/local_coding_review.py` | `runtime` |
 | `REQ-VG-028` | `REQ-VG-028-01`..`REQ-VG-028-03` | `scripts/local_agent/delegate.py` | `runtime` |
 | `REQ-VG-029` | `REQ-VG-029-01`..`REQ-VG-029-08` | `scripts/local_agent/packages.py`, `scripts/local_agent/JsonProbe.cpp`, `tests/local_packages.py`, `scripts/local_agent/delegate.py`, `tests/replay_packages.py` | `runtime` |
+| `REQ-VG-030` | `REQ-VG-030-01`..`REQ-VG-030-04` | `scripts/assurance_baseline.py` | `runtime` |
 
 ## Mandatory Verification Commands
 

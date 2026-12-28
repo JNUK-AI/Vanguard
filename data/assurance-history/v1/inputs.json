@@ -1,0 +1,25 @@
+{
+  "valid": [
+    "{\"observation_id\":\"OBS-1\",\"escapes_total\":3,\"escapes_prevented\":2}",
+    "{\"observation_id\":\"OBS-2\",\"escapes_total\":2,\"escapes_prevented\":1,\"escapes_closed\":4,\"escapes_reopened\":1,\"negative_fixtures_total\":5,\"negative_fixtures_killed\":4,\"confirmed_defects\":3,\"false_positives\":1,\"mutants_killed\":7,\"mutants_survived\":2,\"prevention_samples\":2,\"time_to_prevention_s\":3.5,\"cost_samples\":2,\"wall_time_s\":0.25,\"peak_rss_kb\":16384,\"consumers_eligible\":4,\"consumers_detecting\":3,\"debt_open\":2,\"obligations_expected\":10,\"obligations_completed\":9}"
+  ],
+  "single": [
+    "{\"observation_id\":\"OBS-1\",\"escapes_total\":3,\"escapes_prevented\":2}"
+  ],
+  "empty": [],
+  "missing": null,
+  "duplicate": [
+    "{\"observation_id\":\"OBS-1\",\"escapes_total\":3,\"escapes_prevented\":2}",
+    "{\"observation_id\":\"OBS-1\",\"escapes_total\":3,\"escapes_prevented\":2}"
+  ],
+  "conflict": [
+    "{\"observation_id\":\"OBS-1\",\"escapes_total\":3,\"escapes_prevented\":2}",
+    "{\"observation_id\":\"OBS-1\",\"escapes_total\":4,\"escapes_prevented\":2}"
+  ],
+  "malformed": [
+    "{\"observation_id\":\"OBS-1\",\"escapes_total\":3,\"escapes_prevented\":2"
+  ],
+  "missing_id": [
+    "{\"escapes_total\":1}"
+  ]
+}

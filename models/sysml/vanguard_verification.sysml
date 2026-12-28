@@ -4004,4 +4004,93 @@ package VanguardVerification {
             testTargets = "unit_core";
         }
     }
+
+    verification def VerifyHistoryBaseline {
+        doc /* Exercise HistoryBaseline with history replay and adverse inputs. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-030";
+            subsystem = "AssuranceHistory";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "scripts/assurance_baseline.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_assurance_baseline.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyHistoryCases {
+        doc /* Exercise HistoryCases with history replay and adverse inputs. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-030-01";
+            parentRequirementId = "REQ-VG-030";
+            subsystem = "AssuranceHistory";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "scripts/assurance_baseline.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_assurance_baseline.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyHistoryProcess {
+        doc /* Exercise HistoryProcess with history replay and adverse inputs. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-030-02";
+            parentRequirementId = "REQ-VG-030";
+            subsystem = "AssuranceHistory";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "scripts/assurance_baseline.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_assurance_baseline.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyHistoryEffects {
+        doc /* Exercise HistoryEffects with history replay and adverse inputs. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-030-03";
+            parentRequirementId = "REQ-VG-030";
+            subsystem = "AssuranceHistory";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "scripts/assurance_baseline.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_assurance_baseline.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyHistoryMetrics {
+        doc /* Exercise HistoryMetrics with history replay and adverse inputs. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-030-04";
+            parentRequirementId = "REQ-VG-030";
+            subsystem = "AssuranceHistory";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "scripts/assurance_baseline.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_assurance_baseline.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
 }

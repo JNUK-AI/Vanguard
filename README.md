@@ -270,6 +270,9 @@ Build the pinned Fedora 44 image from `containers/full/Containerfile`; Podman re
 
 Vanguard tracks defect escapes under `verification/escapes/`, rule ownership under `verification/rules/registry.json`, and isolated corpus fixtures under `tests/rule_corpus/`.
 `assurance-history` stores immutable observations under `build/verification/history/` and reports eleven operational measures with explicit unavailable zero-denominator ratios.
+
+See the [`VG-01` baseline](data/assurance-history/v1/README.md) for offline replay, exact command output and the eleven metric values.
+
 `consumer-check` runs opt-in disposable overlay comparisons without mutating consumer repositories or gitlinks.
 `change_impact.py` keeps diff selection strictly advisory with full-gate fallback on unresolved edges.
 `assurance-debt` preserves `verification/TCB.md` and `[[testing.waivers]]` while blocking expired mandatory exceptions without auto-renewal.

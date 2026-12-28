@@ -1,0 +1,673 @@
+{
+  "conflict": {
+    "created": {},
+    "directory_exists": true,
+    "process": {
+      "exit": 1,
+      "stderr": "[FAIL] Conflicting duplicate observation_id 'OBS-1'.\n",
+      "stdout": ""
+    },
+    "report": {
+      "metrics": {},
+      "observation_count": 0
+    }
+  },
+  "duplicate": {
+    "created": {
+      "04da60b2d5c9a99ca8e0b9d6.json": "{\n  \"escapes_prevented\": 2,\n  \"escapes_total\": 3,\n  \"observation_id\": \"OBS-1\"\n}\n"
+    },
+    "directory_exists": true,
+    "process": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "[PASS] Assurance history summarised (1 observation(s), 11 metric(s)).\n"
+    },
+    "report": {
+      "composite_score_enabled": false,
+      "metrics": {
+        "assurance_debt": {
+          "available": true,
+          "name": "assurance_debt",
+          "status": "measured",
+          "unit": "count",
+          "value": 0
+        },
+        "automated_prevention": {
+          "available": true,
+          "denominator": 3,
+          "name": "automated_prevention",
+          "numerator": 2,
+          "status": "measured",
+          "unit": "ratio",
+          "value": 0.666667
+        },
+        "completeness": {
+          "available": false,
+          "denominator": 0,
+          "name": "completeness",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "cross_project_yield": {
+          "available": false,
+          "denominator": 0,
+          "name": "cross_project_yield",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "escapes": {
+          "available": true,
+          "name": "escapes",
+          "status": "measured",
+          "unit": "count",
+          "value": 3
+        },
+        "execution_cost": {
+          "available": false,
+          "name": "execution_cost",
+          "peak_rss": {
+            "available": false,
+            "denominator": 0,
+            "name": "execution_peak_rss",
+            "numerator": 0,
+            "status": "unavailable",
+            "unit": "kB",
+            "value": null
+          },
+          "status": "unavailable",
+          "wall_time": {
+            "available": false,
+            "denominator": 0,
+            "name": "execution_wall_time",
+            "numerator": 0,
+            "status": "unavailable",
+            "unit": "s",
+            "value": null
+          }
+        },
+        "false_positive_proportion": {
+          "available": false,
+          "denominator": 0,
+          "name": "false_positive_proportion",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "mutation_score": {
+          "available": false,
+          "denominator": 0,
+          "name": "mutation_score",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "recurrence": {
+          "available": false,
+          "denominator": 0,
+          "name": "recurrence",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "rule_effectiveness": {
+          "available": false,
+          "denominator": 0,
+          "name": "rule_effectiveness",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "time_to_prevention": {
+          "available": false,
+          "denominator": 0,
+          "name": "time_to_prevention",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "s",
+          "value": null
+        }
+      },
+      "observation_count": 1,
+      "schema_version": 1
+    }
+  },
+  "empty": {
+    "created": {},
+    "directory_exists": true,
+    "process": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "[PASS] Assurance history summarised (0 observation(s), 11 metric(s)).\n"
+    },
+    "report": {
+      "composite_score_enabled": false,
+      "metrics": {
+        "assurance_debt": {
+          "available": true,
+          "name": "assurance_debt",
+          "status": "measured",
+          "unit": "count",
+          "value": 0
+        },
+        "automated_prevention": {
+          "available": false,
+          "denominator": 0,
+          "name": "automated_prevention",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "completeness": {
+          "available": false,
+          "denominator": 0,
+          "name": "completeness",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "cross_project_yield": {
+          "available": false,
+          "denominator": 0,
+          "name": "cross_project_yield",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "escapes": {
+          "available": true,
+          "name": "escapes",
+          "status": "measured",
+          "unit": "count",
+          "value": 0
+        },
+        "execution_cost": {
+          "available": false,
+          "name": "execution_cost",
+          "peak_rss": {
+            "available": false,
+            "denominator": 0,
+            "name": "execution_peak_rss",
+            "numerator": 0,
+            "status": "unavailable",
+            "unit": "kB",
+            "value": null
+          },
+          "status": "unavailable",
+          "wall_time": {
+            "available": false,
+            "denominator": 0,
+            "name": "execution_wall_time",
+            "numerator": 0,
+            "status": "unavailable",
+            "unit": "s",
+            "value": null
+          }
+        },
+        "false_positive_proportion": {
+          "available": false,
+          "denominator": 0,
+          "name": "false_positive_proportion",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "mutation_score": {
+          "available": false,
+          "denominator": 0,
+          "name": "mutation_score",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "recurrence": {
+          "available": false,
+          "denominator": 0,
+          "name": "recurrence",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "rule_effectiveness": {
+          "available": false,
+          "denominator": 0,
+          "name": "rule_effectiveness",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "time_to_prevention": {
+          "available": false,
+          "denominator": 0,
+          "name": "time_to_prevention",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "s",
+          "value": null
+        }
+      },
+      "observation_count": 0,
+      "schema_version": 1
+    }
+  },
+  "malformed": {
+    "created": {},
+    "directory_exists": true,
+    "process": {
+      "exit": 1,
+      "stderr": "[FAIL] 0.json: unreadable history observation (Expecting ',' delimiter: line 1 column 66 (char 65))\n",
+      "stdout": ""
+    },
+    "report": {
+      "metrics": {},
+      "observation_count": 0
+    }
+  },
+  "missing": {
+    "created": {},
+    "directory_exists": false,
+    "process": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "[PASS] Assurance history summarised (0 observation(s), 11 metric(s)).\n"
+    },
+    "report": {
+      "composite_score_enabled": false,
+      "metrics": {
+        "assurance_debt": {
+          "available": true,
+          "name": "assurance_debt",
+          "status": "measured",
+          "unit": "count",
+          "value": 0
+        },
+        "automated_prevention": {
+          "available": false,
+          "denominator": 0,
+          "name": "automated_prevention",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "completeness": {
+          "available": false,
+          "denominator": 0,
+          "name": "completeness",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "cross_project_yield": {
+          "available": false,
+          "denominator": 0,
+          "name": "cross_project_yield",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "escapes": {
+          "available": true,
+          "name": "escapes",
+          "status": "measured",
+          "unit": "count",
+          "value": 0
+        },
+        "execution_cost": {
+          "available": false,
+          "name": "execution_cost",
+          "peak_rss": {
+            "available": false,
+            "denominator": 0,
+            "name": "execution_peak_rss",
+            "numerator": 0,
+            "status": "unavailable",
+            "unit": "kB",
+            "value": null
+          },
+          "status": "unavailable",
+          "wall_time": {
+            "available": false,
+            "denominator": 0,
+            "name": "execution_wall_time",
+            "numerator": 0,
+            "status": "unavailable",
+            "unit": "s",
+            "value": null
+          }
+        },
+        "false_positive_proportion": {
+          "available": false,
+          "denominator": 0,
+          "name": "false_positive_proportion",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "mutation_score": {
+          "available": false,
+          "denominator": 0,
+          "name": "mutation_score",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "recurrence": {
+          "available": false,
+          "denominator": 0,
+          "name": "recurrence",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "rule_effectiveness": {
+          "available": false,
+          "denominator": 0,
+          "name": "rule_effectiveness",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "time_to_prevention": {
+          "available": false,
+          "denominator": 0,
+          "name": "time_to_prevention",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "s",
+          "value": null
+        }
+      },
+      "observation_count": 0,
+      "schema_version": 1
+    }
+  },
+  "missing_id": {
+    "created": {},
+    "directory_exists": true,
+    "process": {
+      "exit": 1,
+      "stderr": "[FAIL] Observation record missing non-empty 'observation_id'.\n",
+      "stdout": ""
+    },
+    "report": {
+      "metrics": {},
+      "observation_count": 0
+    }
+  },
+  "single": {
+    "created": {
+      "04da60b2d5c9a99ca8e0b9d6.json": "{\n  \"escapes_prevented\": 2,\n  \"escapes_total\": 3,\n  \"observation_id\": \"OBS-1\"\n}\n"
+    },
+    "directory_exists": true,
+    "process": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "[PASS] Assurance history summarised (1 observation(s), 11 metric(s)).\n"
+    },
+    "report": {
+      "composite_score_enabled": false,
+      "metrics": {
+        "assurance_debt": {
+          "available": true,
+          "name": "assurance_debt",
+          "status": "measured",
+          "unit": "count",
+          "value": 0
+        },
+        "automated_prevention": {
+          "available": true,
+          "denominator": 3,
+          "name": "automated_prevention",
+          "numerator": 2,
+          "status": "measured",
+          "unit": "ratio",
+          "value": 0.666667
+        },
+        "completeness": {
+          "available": false,
+          "denominator": 0,
+          "name": "completeness",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "cross_project_yield": {
+          "available": false,
+          "denominator": 0,
+          "name": "cross_project_yield",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "escapes": {
+          "available": true,
+          "name": "escapes",
+          "status": "measured",
+          "unit": "count",
+          "value": 3
+        },
+        "execution_cost": {
+          "available": false,
+          "name": "execution_cost",
+          "peak_rss": {
+            "available": false,
+            "denominator": 0,
+            "name": "execution_peak_rss",
+            "numerator": 0,
+            "status": "unavailable",
+            "unit": "kB",
+            "value": null
+          },
+          "status": "unavailable",
+          "wall_time": {
+            "available": false,
+            "denominator": 0,
+            "name": "execution_wall_time",
+            "numerator": 0,
+            "status": "unavailable",
+            "unit": "s",
+            "value": null
+          }
+        },
+        "false_positive_proportion": {
+          "available": false,
+          "denominator": 0,
+          "name": "false_positive_proportion",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "mutation_score": {
+          "available": false,
+          "denominator": 0,
+          "name": "mutation_score",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "recurrence": {
+          "available": false,
+          "denominator": 0,
+          "name": "recurrence",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "rule_effectiveness": {
+          "available": false,
+          "denominator": 0,
+          "name": "rule_effectiveness",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "ratio",
+          "value": null
+        },
+        "time_to_prevention": {
+          "available": false,
+          "denominator": 0,
+          "name": "time_to_prevention",
+          "numerator": 0,
+          "status": "unavailable",
+          "unit": "s",
+          "value": null
+        }
+      },
+      "observation_count": 1,
+      "schema_version": 1
+    }
+  },
+  "valid": {
+    "created": {
+      "04da60b2d5c9a99ca8e0b9d6.json": "{\n  \"escapes_prevented\": 2,\n  \"escapes_total\": 3,\n  \"observation_id\": \"OBS-1\"\n}\n",
+      "0bc814be70d63c38f03692e9.json": "{\n  \"confirmed_defects\": 3,\n  \"consumers_detecting\": 3,\n  \"consumers_eligible\": 4,\n  \"cost_samples\": 2,\n  \"debt_open\": 2,\n  \"escapes_closed\": 4,\n  \"escapes_prevented\": 1,\n  \"escapes_reopened\": 1,\n  \"escapes_total\": 2,\n  \"false_positives\": 1,\n  \"mutants_killed\": 7,\n  \"mutants_survived\": 2,\n  \"negative_fixtures_killed\": 4,\n  \"negative_fixtures_total\": 5,\n  \"obligations_completed\": 9,\n  \"obligations_expected\": 10,\n  \"observation_id\": \"OBS-2\",\n  \"peak_rss_kb\": 16384,\n  \"prevention_samples\": 2,\n  \"time_to_prevention_s\": 3.5,\n  \"wall_time_s\": 0.25\n}\n"
+    },
+    "directory_exists": true,
+    "process": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "[PASS] Assurance history summarised (2 observation(s), 11 metric(s)).\n"
+    },
+    "report": {
+      "composite_score_enabled": false,
+      "metrics": {
+        "assurance_debt": {
+          "available": true,
+          "name": "assurance_debt",
+          "status": "measured",
+          "unit": "count",
+          "value": 2
+        },
+        "automated_prevention": {
+          "available": true,
+          "denominator": 5,
+          "name": "automated_prevention",
+          "numerator": 3,
+          "status": "measured",
+          "unit": "ratio",
+          "value": 0.6
+        },
+        "completeness": {
+          "available": true,
+          "denominator": 10,
+          "name": "completeness",
+          "numerator": 9,
+          "status": "measured",
+          "unit": "ratio",
+          "value": 0.9
+        },
+        "cross_project_yield": {
+          "available": true,
+          "denominator": 4,
+          "name": "cross_project_yield",
+          "numerator": 3,
+          "status": "measured",
+          "unit": "ratio",
+          "value": 0.75
+        },
+        "escapes": {
+          "available": true,
+          "name": "escapes",
+          "status": "measured",
+          "unit": "count",
+          "value": 5
+        },
+        "execution_cost": {
+          "available": true,
+          "name": "execution_cost",
+          "peak_rss": {
+            "available": true,
+            "denominator": 2,
+            "name": "execution_peak_rss",
+            "numerator": 16384.0,
+            "status": "measured",
+            "unit": "kB",
+            "value": 8192.0
+          },
+          "status": "measured",
+          "wall_time": {
+            "available": true,
+            "denominator": 2,
+            "name": "execution_wall_time",
+            "numerator": 0.25,
+            "status": "measured",
+            "unit": "s",
+            "value": 0.125
+          }
+        },
+        "false_positive_proportion": {
+          "available": true,
+          "denominator": 4,
+          "name": "false_positive_proportion",
+          "numerator": 1,
+          "status": "measured",
+          "unit": "ratio",
+          "value": 0.25
+        },
+        "mutation_score": {
+          "available": true,
+          "denominator": 9,
+          "name": "mutation_score",
+          "numerator": 7,
+          "status": "measured",
+          "unit": "ratio",
+          "value": 0.777778
+        },
+        "recurrence": {
+          "available": true,
+          "denominator": 4,
+          "name": "recurrence",
+          "numerator": 1,
+          "status": "measured",
+          "unit": "ratio",
+          "value": 0.25
+        },
+        "rule_effectiveness": {
+          "available": true,
+          "denominator": 5,
+          "name": "rule_effectiveness",
+          "numerator": 4,
+          "status": "measured",
+          "unit": "ratio",
+          "value": 0.8
+        },
+        "time_to_prevention": {
+          "available": true,
+          "denominator": 2,
+          "name": "time_to_prevention",
+          "numerator": 3.5,
+          "status": "measured",
+          "unit": "s",
+          "value": 1.75
+        }
+      },
+      "observation_count": 2,
+      "schema_version": 1
+    }
+  }
+}

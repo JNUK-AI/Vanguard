@@ -2465,4 +2465,59 @@ package VanguardRequirements {
             uri = "data/local-agent/v2/README.md";
         }
     }
+
+    requirement def <'REQ-VG-030'> HistoryBaseline {
+        doc /* Vanguard shall preserve a reproducible Python assurance history baseline for the Warspite pilot. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 1";
+            clause = "VG-01";
+            normType = "shall";
+            uri = "data/assurance-history/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-030-01'> HistoryCases :> HistoryBaseline {
+        doc /* The baseline shall distinguish valid, empty, duplicate, conflicting, malformed and missing history inputs. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 1";
+            clause = "VG-01";
+            normType = "shall";
+            uri = "data/assurance-history/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-030-02'> HistoryProcess :> HistoryBaseline {
+        doc /* The baseline shall preserve exact standard output, standard error and exit status for each command invocation. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 1";
+            clause = "VG-01";
+            normType = "shall";
+            uri = "data/assurance-history/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-030-03'> HistoryEffects :> HistoryBaseline {
+        doc /* The baseline shall record history directory changes in disposable copies while protecting the original inputs. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 1";
+            clause = "VG-01";
+            normType = "shall";
+            uri = "data/assurance-history/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-030-04'> HistoryMetrics :> HistoryBaseline {
+        doc /* The baseline shall capture all eleven operational measures and report failures independently of command output. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 1";
+            clause = "VG-01";
+            normType = "shall";
+            uri = "data/assurance-history/v1/README.md";
+        }
+    }
 }
