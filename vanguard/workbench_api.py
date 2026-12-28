@@ -18,6 +18,8 @@ from .workbench_editor import (
     push_undo_frame,
     resolve_writable_sysml_path,
 )
+from .workbench_export import portable_graph
+from .workbench_evidence import with_evidence
 from .workbench_trace import _compute_workspace_fingerprint, clear_snapshot_cache, get_cached_snapshot
 from .workbench_validate import preview_candidate_edits, validate_candidate_edits
 
@@ -161,6 +163,24 @@ def _format_export_payload(snapshot: dict[str, Any], fmt: str) -> tuple[int, byt
     return _json_response(400, {"ok": False, "error": f"Unsupported export format: '{fmt}'"})
 
 
+def _explorer(state: dict[str, Any]) -> tuple[int, bytes, str]:
+    """Serve declared links and independently recorded observations for this snapshot.
+
+    @satisfies REQ-VG-034-04
+    """
+    build = state["build_dir"]
+    snap = get_cached_snapshot(state["config"], build)
+    try:
+        graph = portable_graph(snap["model"], snap["revision"])
+        path = build / "workbench-evidence.json" if build else None
+        runs = json.loads(path.read_text(encoding="utf-8")) if path and path.is_file() else []
+        if not isinstance(runs, list) or not all(isinstance(row, dict) for row in runs):
+            raise ValueError("Expected an evidence array")
+        return _json_response(200, with_evidence(graph, runs))
+    except (ValueError, TypeError, OSError) as exc:
+        return _json_response(400, {"ok": False, "error": str(exc)})
+
+
 def dispatch_get_request(state: dict[str, Any], raw_path: str) -> tuple[int, bytes, str]:
     """Dispatch read-only GET /api/* routes for snapshots, revisions, models, sources, and exports.
 
@@ -171,6 +191,8 @@ def dispatch_get_request(state: dict[str, Any], raw_path: str) -> tuple[int, byt
     params = parse_qs(parsed.query)
     undo_depth = len(state["history"]["undo"])
     redo_depth = len(state["history"]["redo"])
+    if route == "/api/explorer":
+        return _explorer(state)
     if route == "/api/revision":
         rev = _compute_workspace_fingerprint(state["config"], state["build_dir"])
         return _json_response(200, {"ok": True, "revision": rev, "read_only": state["read_only"], "undo_depth": undo_depth, "redo_depth": redo_depth})

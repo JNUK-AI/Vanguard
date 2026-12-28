@@ -16,8 +16,9 @@ from tests.test_workbench_model import _write_demo_workspace
 from tests.test_workbench_server import _http_req, _start_bg, _stop_bg
 
 ASSETS_DIR = ROOT / "vanguard" / "workbench_assets"
-EXPECTED_ASSETS = ("index.html", "styles.css", "app.js", "graph.js", "matrix.js", "editor.js")
+EXPECTED_ASSETS = ("index.html", "styles.css", "app.js", "graph.js", "matrix.js", "editor.js", "explorer.mjs", "rules.mjs", "projects.json")
 ALLOWED_API_ROUTES = frozenset({
+    "/api/explorer",
     "/api/snapshot",
     "/api/revision",
     "/api/model",
@@ -60,7 +61,7 @@ class WorkbenchUiAssetsTests(unittest.TestCase):
     """Static verification of offline isolation, safety, accessibility, contrast, and API parity."""
 
     def test_all_assets_exist_within_size_budget_and_offline_policy(self) -> None:
-        total_bytes = 0
+        total_bytes = (ASSETS_DIR / "scene.wasm").stat().st_size
         for name in EXPECTED_ASSETS:
             path = ASSETS_DIR / name
             self.assertTrue(path.is_file(), f"Missing asset: {name}")
@@ -134,6 +135,10 @@ class WorkbenchUiAssetsTests(unittest.TestCase):
                     ("/graph.js", "text/javascript"),
                     ("/matrix.js", "text/javascript"),
                     ("/editor.js", "text/javascript"),
+                    ("/projects.json", "application/json"),
+                    ("/scene.wasm", "application/wasm"),
+                    ("/rules.mjs", "text/javascript"),
+                    ("/explorer.mjs", "text/javascript"),
                 ):
                     ast_status, ast_hdrs, ast_body = _http_req(port, "GET", asset)
                     self.assertEqual(ast_status, 200, asset)

@@ -46,6 +46,14 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-028` | `REQ-VG-028-01`..`REQ-VG-028-03` | `scripts/local_agent/delegate.py` | `runtime` |
 | `REQ-VG-029` | `REQ-VG-029-01`..`REQ-VG-029-08` | `scripts/local_agent/packages.py`, `scripts/local_agent/JsonProbe.cpp`, `tests/local_packages.py`, `scripts/local_agent/delegate.py`, `tests/replay_packages.py` | `runtime` |
 | `REQ-VG-030` | `REQ-VG-030-01`..`REQ-VG-030-04` | `scripts/assurance_baseline.py` | `runtime` |
+| `REQ-VG-031` | `REQ-VG-031-01`..`REQ-VG-031-04` | `scripts/history/` | `runtime` |
+| `REQ-VG-032` | `REQ-VG-032-01`..`REQ-VG-032-04` | `vanguard/workbench_export.py` | `runtime` |
+| `REQ-VG-033` | `REQ-VG-033-01`..`REQ-VG-033-03` | `vanguard/workbench_evidence.py` | `runtime` |
+| `REQ-VG-034` | `REQ-VG-034-01`..`REQ-VG-034-05` | `vanguard/workbench_api.py, vanguard/workbench_assets/graph.js, vanguard/workbench_assets/explorer.mjs, vanguard/workbench_assets/app.js` | `runtime` |
+| `REQ-VG-035` | `REQ-VG-035-01`..`REQ-VG-035-04` | `scripts/migration/reference.py` | `runtime` |
+| `REQ-VG-036` | `REQ-VG-036-01`..`REQ-VG-036-02` | `scripts/history/bridge.cpp` | `runtime` |
+| `REQ-VG-037` | `REQ-VG-037-01`..`REQ-VG-037-02` | `scripts/migration/decision.ws` | `runtime` |
+| `REQ-VG-038` | `REQ-VG-038-01`..`REQ-VG-038-04` | `scripts/migration/projects.py` | `runtime` |
 
 ## Mandatory Verification Commands
 

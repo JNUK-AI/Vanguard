@@ -139,7 +139,7 @@ stdout_regex = "test-matrix"
 id = "integration_pipeline"
 category = "integration"
 driver = "python_unittest"
-targets = ["tests.test_assurance_baseline", "tests.test_local_dispatch", "tests.test_integration_gates", "tests.test_integration_granularity", "tests.test_cpp_consumer", "tests.test_release_assurance", "tests.test_assurance_debt", "tests.test_incident_policy", "tests.test_incident_reconcile", "tests.test_incident_eval", "tests.test_workbench_editor", "tests.test_workbench_server", "tests.test_workbench_ui", "tests.test_workbench_integration"]
+targets = ["tests.test_assurance_baseline", "tests.test_projects", "tests.test_migration", "tests.test_explorer", "tests.test_workbench_evidence", "tests.test_workbench_export", "tests.test_warspite_history", "tests.test_local_dispatch", "tests.test_integration_gates", "tests.test_integration_granularity", "tests.test_cpp_consumer", "tests.test_release_assurance", "tests.test_assurance_debt", "tests.test_incident_policy", "tests.test_incident_reconcile", "tests.test_incident_eval", "tests.test_workbench_editor", "tests.test_workbench_server", "tests.test_workbench_ui", "tests.test_workbench_integration"]
 min_tests = 15
 
 [[testing.gates]]
@@ -189,6 +189,9 @@ targets = [
     "tests.test_incident_eval",
     "tests.test_system_workflow",
     "tests.test_workbench_model",
+    "tests.test_workbench_export",
+    "tests.test_explorer",
+    "tests.test_workbench_evidence",
     "tests.test_workbench_editor",
     "tests.test_workbench_server",
     "tests.test_workbench_ui",

@@ -1,0 +1,153 @@
+{
+  "scores": [
+    [
+      {
+        "task_id": "p",
+        "attempt": 1,
+        "outcome": "PASS_ALL",
+        "compile_ok": true,
+        "public_ok": true,
+        "lexer_tokens": 20
+      },
+      {
+        "task_id": "r",
+        "attempt": 2,
+        "outcome": "PASS_ALL",
+        "compile_ok": true,
+        "public_ok": true,
+        "lexer_tokens": 19,
+        "completion_tokens": 45
+      },
+      {
+        "task_id": "r",
+        "attempt": 1,
+        "outcome": "SILENT_WRONG_ANSWER",
+        "compile_ok": true,
+        "public_ok": true,
+        "lexer_tokens": 9
+      },
+      {
+        "task_id": "t",
+        "attempt": 1,
+        "outcome": "SILENT_WRONG_ANSWER",
+        "compile_ok": true,
+        "public_ok": true,
+        "lexer_tokens": 4
+      }
+    ],
+    [
+      {
+        "task_id": "q",
+        "attempt": 1,
+        "outcome": "COMPILE_ERROR",
+        "compile_ok": false,
+        "public_ok": false,
+        "lexer_tokens": 5
+      }
+    ],
+    []
+  ],
+  "ratios": [
+    {
+      "syscall_getticks": 320,
+      "vdso_clock_gettime": 32,
+      "ipc_posix_getuid": 400,
+      "syscall_gettid": 60,
+      "ipc_vfs_stat": 770,
+      "calib_alu_loop": 18,
+      "ipc_parallel_4proc_getuid": 250,
+      "ipc_parallel_4proc_vfs_stat": 410
+    },
+    {
+      "syscall_getticks": 80,
+      "vdso_clock_gettime": 0,
+      "ipc_vfs_stat": 390,
+      "syscall_gettid": 10
+    },
+    {}
+  ],
+  "rims": [
+    {
+      "id": "ridge",
+      "points": [
+        [
+          -1.25,
+          0.5
+        ],
+        [
+          2.25,
+          3.5
+        ],
+        [
+          2.25,
+          0.5
+        ]
+      ]
+    },
+    {
+      "id": "diagonal",
+      "points": [
+        [
+          2,
+          2
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          -2,
+          2
+        ]
+      ]
+    }
+  ],
+  "decision": [
+    {
+      "exists": true,
+      "same_revision": true,
+      "passed": true
+    },
+    {
+      "exists": false,
+      "same_revision": false,
+      "passed": false
+    },
+    {
+      "exists": true,
+      "same_revision": false,
+      "passed": true
+    },
+    {
+      "exists": true,
+      "same_revision": true,
+      "passed": false
+    }
+  ],
+  "totals": {
+    "clang-cxx": {
+      "evaluated": 872,
+      "passed": 333,
+      "crashes": 0,
+      "regressions": 0
+    },
+    "gcc-cpp23": {
+      "evaluated": 1962,
+      "passed": 964,
+      "crashes": 0,
+      "regressions": 0
+    },
+    "libcxx-stdlib[ccc]": {
+      "evaluated": 6811,
+      "passed": 1049,
+      "crashes": 40,
+      "regressions": 0
+    },
+    "libcxx-stdlib[host-header-audit]": {
+      "evaluated": 6811,
+      "passed": 2452,
+      "crashes": 7,
+      "regressions": 0
+    }
+  }
+}

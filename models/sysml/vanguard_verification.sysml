@@ -4093,4 +4093,644 @@ package VanguardVerification {
             testTargets = "integration_pipeline";
         }
     }
+
+    verification def VerifyHistoryPilot {
+        doc /* Compare HistoryPilot with the frozen assurance history cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-031";
+            subsystem = "AssuranceHistory";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "scripts/history/report.ws, scripts/history/run.mjs";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_warspite_history.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyHistoryIdentity {
+        doc /* Compare HistoryIdentity with the frozen assurance history cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-031-01";
+            parentRequirementId = "REQ-VG-031";
+            subsystem = "AssuranceHistory";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "scripts/history/report.ws";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_warspite_history.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyHistoryMeasures {
+        doc /* Compare HistoryMeasures with the frozen assurance history cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-031-02";
+            parentRequirementId = "REQ-VG-031";
+            subsystem = "AssuranceHistory";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "scripts/history/report.ws";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_warspite_history.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyHistoryDiagnostics {
+        doc /* Compare HistoryDiagnostics with the frozen assurance history cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-031-03";
+            parentRequirementId = "REQ-VG-031";
+            subsystem = "AssuranceHistory";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "scripts/history/report.ws";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_warspite_history.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyHistoryAccess {
+        doc /* Compare HistoryAccess with the frozen assurance history cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-031-04";
+            parentRequirementId = "REQ-VG-031";
+            subsystem = "AssuranceHistory";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "scripts/history/run.mjs";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_warspite_history.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyPortableGraph {
+        doc /* Check PortableGraph against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-032";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 3";
+            component = "vanguard/workbench_export.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_export.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyPortableNodes {
+        doc /* Check PortableNodes against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-032-01";
+            parentRequirementId = "REQ-VG-032";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 3";
+            component = "vanguard/workbench_export.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_export.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyPortableEdges {
+        doc /* Check PortableEdges against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-032-02";
+            parentRequirementId = "REQ-VG-032";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 3";
+            component = "vanguard/workbench_export.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_export.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyPortableOrder {
+        doc /* Check PortableOrder against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-032-03";
+            parentRequirementId = "REQ-VG-032";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 3";
+            component = "vanguard/workbench_export.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_export.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyPortableGaps {
+        doc /* Check PortableGaps against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-032-04";
+            parentRequirementId = "REQ-VG-032";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 3";
+            component = "vanguard/workbench_export.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_export.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyEvidenceReport {
+        doc /* Check EvidenceReport against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-033";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 5";
+            component = "vanguard/workbench_evidence.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_evidence.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyEvidenceIdentity {
+        doc /* Check EvidenceIdentity against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-033-01";
+            parentRequirementId = "REQ-VG-033";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 5";
+            component = "vanguard/workbench_evidence.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_evidence.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyEvidenceCurrency {
+        doc /* Check EvidenceCurrency against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-033-02";
+            parentRequirementId = "REQ-VG-033";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 5";
+            component = "vanguard/workbench_evidence.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_evidence.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyEvidenceMissing {
+        doc /* Check EvidenceMissing against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-033-03";
+            parentRequirementId = "REQ-VG-033";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 5";
+            component = "vanguard/workbench_evidence.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_workbench_evidence.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyTraceExplorer {
+        doc /* Check TraceExplorer against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-034";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 5";
+            component = "vanguard/workbench_api.py, vanguard/workbench_assets/graph.js, vanguard/workbench_assets/explorer.mjs, vanguard/workbench_assets/app.js";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_explorer.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyTraceSearch {
+        doc /* Check TraceSearch against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-034-01";
+            parentRequirementId = "REQ-VG-034";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 5";
+            component = "vanguard/workbench_assets/explorer.mjs";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_explorer.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyTraceNeighbour {
+        doc /* Check TraceNeighbour against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-034-02";
+            parentRequirementId = "REQ-VG-034";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 5";
+            component = "vanguard/workbench_assets/explorer.mjs";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_explorer.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyTraceInference {
+        doc /* Check TraceInference against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-034-03";
+            parentRequirementId = "REQ-VG-034";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 5";
+            component = "vanguard/workbench_assets/graph.js";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_explorer.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyTraceResults {
+        doc /* Check TraceResults against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-034-04";
+            parentRequirementId = "REQ-VG-034";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 5";
+            component = "vanguard/workbench_api.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_explorer.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyPaneSizing {
+        doc /* Check PaneSizing against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-034-05";
+            parentRequirementId = "REQ-VG-034";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 5";
+            component = "vanguard/workbench_assets/app.js";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/accept_explorer.mjs";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyReferenceReplay {
+        doc /* Check ReferenceReplay against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-035";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 6";
+            component = "scripts/migration/reference.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_migration.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyReferenceScores {
+        doc /* Check ReferenceScores against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-035-01";
+            parentRequirementId = "REQ-VG-035";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 6";
+            component = "scripts/migration/reference.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_migration.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyReferenceSamples {
+        doc /* Check ReferenceSamples against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-035-02";
+            parentRequirementId = "REQ-VG-035";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 6";
+            component = "scripts/migration/reference.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_migration.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyReferenceGeo {
+        doc /* Check ReferenceGeo against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-035-03";
+            parentRequirementId = "REQ-VG-035";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 6";
+            component = "scripts/migration/reference.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_migration.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyReferenceTotals {
+        doc /* Check ReferenceTotals against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-035-04";
+            parentRequirementId = "REQ-VG-035";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 6";
+            component = "scripts/migration/reference.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_migration.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyNativeHistory {
+        doc /* Check NativeHistory against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-036";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 6";
+            component = "scripts/history/bridge.cpp";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_warspite_history.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyNativeAccess {
+        doc /* Check NativeAccess against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-036-01";
+            parentRequirementId = "REQ-VG-036";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 6";
+            component = "scripts/history/bridge.cpp";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_warspite_history.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyNativeErrors {
+        doc /* Check NativeErrors against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-036-02";
+            parentRequirementId = "REQ-VG-036";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 6";
+            component = "scripts/history/bridge.cpp";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_warspite_history.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyEvidenceDecision {
+        doc /* Check EvidenceDecision against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-037";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 6";
+            component = "scripts/migration/decision.ws";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_migration.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyEvidenceAbsent {
+        doc /* Check EvidenceAbsent against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-037-01";
+            parentRequirementId = "REQ-VG-037";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 6";
+            component = "scripts/migration/decision.ws";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_migration.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyEvidenceFailed {
+        doc /* Check EvidenceFailed against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-037-02";
+            parentRequirementId = "REQ-VG-037";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 6";
+            component = "scripts/migration/decision.ws";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_migration.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyProjectMap {
+        doc /* Check ProjectMap against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-038";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 6";
+            component = "scripts/migration/projects.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_projects.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyProjectModels {
+        doc /* Check ProjectModels against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-038-01";
+            parentRequirementId = "REQ-VG-038";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 6";
+            component = "scripts/migration/projects.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_projects.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyProjectLinks {
+        doc /* Check ProjectLinks against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-038-02";
+            parentRequirementId = "REQ-VG-038";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 6";
+            component = "scripts/migration/projects.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_projects.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyProjectGaps {
+        doc /* Check ProjectGaps against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-038-03";
+            parentRequirementId = "REQ-VG-038";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 6";
+            component = "scripts/migration/projects.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_projects.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
+
+    verification def VerifyProjectChecks {
+        doc /* Check ProjectChecks against the workbench fixtures. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-038-04";
+            parentRequirementId = "REQ-VG-038";
+            subsystem = "Workbench";
+            status = "runtime";
+            targetPhase = "Phase 6";
+            component = "scripts/migration/projects.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_projects.py";
+            testCategories = "integration";
+            testTargets = "integration_pipeline";
+        }
+    }
 }

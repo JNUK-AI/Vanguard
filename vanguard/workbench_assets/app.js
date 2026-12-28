@@ -313,3 +313,78 @@ async function bootstrap() {
 }
 
 bootstrap().catch((err) => showToast(`Failed to load workbench: ${err.message}`));
+
+// REQ-VG-034-05. Keep preferences in this browser, including in read-only mode.
+class PaneDivider extends HTMLElement {
+  connectedCallback() {
+    const id = this.getAttribute("aria-controls");
+    const pane = document.getElementById(id);
+    const vertical = this.getAttribute("aria-orientation") === "vertical";
+    const reverse = id === "inspector-drawer";
+    const axis = vertical ? "width" : "height";
+    const coordinate = vertical ? "clientX" : "clientY";
+    const direction = reverse ? -1 : 1;
+    const size = () => Math.round(pane.getBoundingClientRect()[axis]);
+    const key = "vanguard.workbench.pane." + id;
+    const min = vertical ? (reverse ? 280 : 140) : 160;
+    const maximum = () => {
+      if (!vertical) return Math.max(min, Math.round(innerHeight * 0.9));
+      const available = pane.parentElement.clientWidth;
+      return Math.max(min, reverse ? available - 500 : Math.floor(available * 0.6));
+    };
+    let preference;
+    try { preference = Number(localStorage.getItem(key)); } catch { /* Storage is optional. */ }
+    const clamp = n => Math.max(min, Math.min(maximum(), Math.round(n)));
+    const apply = () => {
+      if (pane.hidden || !pane.parentElement.clientWidth) return;
+      pane.style[axis] = preference > 0 && this.offsetWidth ? clamp(preference) + "px" : "";
+      this.setAttribute("aria-valuemin", min);
+      this.setAttribute("aria-valuemax", maximum());
+      this.setAttribute("aria-valuenow", size());
+      this.setAttribute("aria-valuetext", size() + " pixels");
+    };
+    const save = () => {
+      try {
+        if (preference) localStorage.setItem(key, String(preference));
+        else localStorage.removeItem(key);
+      } catch { /* Retain the session layout when storage is disabled. */ }
+    };
+    this.tabIndex = 0;
+    this.setAttribute("role", "separator");
+    this.title = this.getAttribute("aria-label") + " · Drag or use arrow keys · Double-click or press Enter to reset";
+    this.ondblclick = () => { preference = 0; apply(); save(); };
+    this.onkeydown = event => {
+      const arrows = vertical ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
+      if (event.key === "Enter") this.ondblclick();
+      else if (arrows.includes(event.key)) {
+        const step = (event.shiftKey ? 50 : 10) * direction;
+        preference = clamp(size() + (event.key === arrows[0] ? -step : step));
+        apply();
+        save();
+      } else return;
+      event.preventDefault();
+    };
+    this.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      this.setPointerCapture(event.pointerId);
+      const start = event[coordinate], initial = size();
+      this.onpointermove = move => {
+        if (move.pointerId !== event.pointerId) return;
+        preference = clamp(initial + direction * (move[coordinate] - start));
+        apply();
+      };
+      this.onlostpointercapture = () => { this.onpointermove = null; save(); };
+    };
+    this.observer = new ResizeObserver(apply);
+    this.observer.observe(pane.parentElement);
+    this.observer.observe(this);
+    window.addEventListener("resize", this.resizePane = apply);
+    apply();
+  }
+
+  disconnectedCallback() {
+    this.observer.disconnect();
+    window.removeEventListener("resize", this.resizePane);
+  }
+}
+customElements.define("pane-divider", PaneDivider);

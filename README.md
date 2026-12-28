@@ -272,6 +272,7 @@ Vanguard tracks defect escapes under `verification/escapes/`, rule ownership und
 `assurance-history` stores immutable observations under `build/verification/history/` and reports eleven operational measures with explicit unavailable zero-denominator ratios.
 
 See the [`VG-01` baseline](data/assurance-history/v1/README.md) for offline replay, exact command output and the eleven metric values.
+Run the [Warspite pilot and paired comparison](data/assurance-history/v1/README.md#vg-02-paired-report) to check the read-only implementation.
 
 `consumer-check` runs opt-in disposable overlay comparisons without mutating consumer repositories or gitlinks.
 `change_impact.py` keeps diff selection strictly advisory with full-gate fallback on unresolved edges.
@@ -428,3 +429,13 @@ Replay the three queries from each `smt2` record with `z3 -smt2 -in`.
 ## Naming
 
 Vanguard honours `HMS` Vanguard, the last Royal Navy battleship (1946), and reflects verification leading at the front of every project.
+
+### Requirements explorer
+
+Run `python3 vanguard.py workbench ../Centurion --read-only`, then choose **Diagrams → Explorer**.
+Search for `REQ-CPP23-15-01-L01` to follow a preprocessing requirement into source, tests and proof declarations.
+See the [graph contract, evidence states and browser checks](data/workbench/v1/README.md).
+
+Choose **Diagrams → Projects** to inspect the archived project relationships.
+Select **Vanguard verifies Warspite** to see the recorded checks and their revisions.
+The [migration record](data/migration/v1/README.md) explains the bootstrap, comparisons and rollback.

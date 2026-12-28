@@ -1,0 +1,26 @@
+[
+  [
+    false,
+    false,
+    false,
+    "missing"
+  ],
+  [
+    true,
+    false,
+    true,
+    "stale"
+  ],
+  [
+    true,
+    true,
+    false,
+    "fail"
+  ],
+  [
+    true,
+    true,
+    true,
+    "pass"
+  ]
+]

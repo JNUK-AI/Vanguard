@@ -62,3 +62,50 @@ The [Phase 1 delegation contract](../../local-agent/v2/README.md) supplied the b
 The Mac Studio ran Qwen3.8-27B with total 3 and prevented 2. Independent host checks and Codex review accepted the first proposal.
 The remaining inputs exercise aggregation, missing data and error handling.
 The Python implementation supplied all reference results.
+
+## VG-02 paired report
+
+[Warspite](../../../scripts/history/report.ws) computes observation identity, counts, ratios, units, availability and the nested execution cost.
+The [launcher](../../../scripts/history/run.mjs) supplies text formatting, a stable field ordering and the read grant.
+The host decodes input through the VictoriOS JSON library. The existing Python command remains available. The default pilot uses the VictoriOS WSBC runtime.
+
+Build from the Vanguard root on Linux with Node.js 22, CMake and a C++23 compiler.
+Use the sibling Warspite checkout with WS-02 and the VictoriOS JSON and WSBC libraries.
+Set `WARSPITE_DIR`, `VICTORIOS_JSON_DIR` and `VICTORIOS_WSBC_DIR` to override the default source directories.
+
+```sh
+sh scripts/history/build.sh
+export WARSPITE_HISTORY_GRANT='{"source":".","build":"","config":"","history":"build/verification/history"}'
+node scripts/history/run.mjs . --history-dir build/verification/history
+node scripts/history/run.mjs --json . --history-dir build/verification/history
+REQUIRE_HISTORY_PILOT=1 python3 -B -m unittest -v tests.test_assurance_baseline tests.test_warspite_history
+```
+
+The trusted caller sets all four fields independently of the arguments.
+The command rejects missing or mismatched authority.
+The optional JSON mode returns the report on standard output and keeps the diagnostic stream and status.
+The required test mode fails when either source tree is absent.
+A standalone Vanguard checkout can still run the Python baseline tests.
+
+### Comparison
+
+The [paired test](../../../tests/test_warspite_history.py) runs both Warspite modes before Python on the same directory.
+It compares both streams and exit status exactly. It compares the decoded metric tree with the [reference](expected.json).
+The Python baseline tests also recompute that tree independently.
+No path or timestamp substitution occurs. JSON object order and equivalent numeric spellings do not affect the tree comparison.
+
+| Input | Status for both | Observations | Report and streams | Files added by Python | Files added by Warspite |
+| --- | ---: | ---: | --- | ---: | ---: |
+| valid | 0 | 2 | Match | 2 | 0 |
+| single | 0 | 1 | Match | 1 | 0 |
+| empty | 0 | 0 | Match | 0 | 0 |
+| missing | 0 | 0 | Match | 0 | 0 |
+| duplicate | 0 | 1 | Match | 1 | 0 |
+| conflict | 1 | 0 | Match | 0 | 0 |
+| malformed | 1 | 0 | Match | 0 | 0 |
+| missing_id | 1 | 0 | Match | 0 | 0 |
+
+The pilot expects flat observations with string identifiers and counters in the exact numeric range of the host.
+The host sorts outer fields for comparison and retains numeric type tags.
+Nested identity, arbitrary precision and diagnostics outside the comparison set need further checks before retirement.
+The pilot enforces the WS-02 resource limits and never writes canonical copies.

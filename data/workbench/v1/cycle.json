@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "revision": "synthetic",
+  "nodes": [
+    {
+      "id": "a",
+      "kind": "requirement"
+    },
+    {
+      "id": "b",
+      "kind": "requirement"
+    },
+    {
+      "id": "c",
+      "kind": "requirement"
+    }
+  ],
+  "edges": [
+    {
+      "source": "a",
+      "target": "b",
+      "kind": "child"
+    },
+    {
+      "source": "b",
+      "target": "c",
+      "kind": "child"
+    },
+    {
+      "source": "c",
+      "target": "a",
+      "kind": "child"
+    }
+  ]
+}

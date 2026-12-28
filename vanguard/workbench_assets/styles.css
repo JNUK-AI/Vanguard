@@ -289,8 +289,10 @@ input, select, textarea {
 .diff-line-del { background: var(--diff-del); display: block; }
 
 .inspector-drawer {
-  width: 400px;
-  max-width: 92vw;
+  width: max(400px, 34vw);
+  flex: none;
+  max-width: calc(100% - 500px);
+  overflow-wrap: anywhere;
   background: var(--panel);
   border-left: 1px solid var(--border);
   padding: 14px;
@@ -308,7 +310,7 @@ input, select, textarea {
   font-family: var(--font-mono);
   font-size: 11px;
   overflow: auto;
-  max-height: 460px;
+  height: max(240px, 65vh);
 }
 
 .source-line { display: flex; gap: 10px; padding: 1px 8px; white-space: pre; }
@@ -331,5 +333,48 @@ input, select, textarea {
 @media (max-width: 960px) {
   .split-matrix { grid-template-columns: 1fr; }
   .workspace-shell { flex-direction: column; }
-  .inspector-drawer { width: 100%; border-left: none; border-top: 1px solid var(--border); }
+  .inspector-drawer { width: 100% !important; max-width: 100%; border-left: none; border-top: 1px solid var(--border); }
+}
+
+/* Local scene explorer */
+.explorer-bar,.explorer-link { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:8px 0; }
+.explorer-bar span { margin-left:auto; color:var(--muted); font-size:13px; }
+.explorer-bar [aria-pressed="true"] { background:var(--accent-bg); border-color:var(--accent); color:var(--accent); }
+.explorer-panes { display:flex; height:max(260px,52vh); border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+.explorer-side { flex:none; width:clamp(160px,28%,440px); overflow:auto; background:var(--panel); }
+.explorer-list .btn { display:block; width:100%; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:0; border-radius:0; font-family:var(--font-mono); padding:9px 12px; }
+.explorer-map { flex:1; min-width:0; position:relative; background:radial-gradient(#304158 1px,transparent 1px) 0 0/20px 20px,#0d1826; }
+.explorer-map canvas { position:absolute; width:100%; height:100%; cursor:grab; touch-action:none; }
+.explorer-map canvas:active { cursor:grabbing; }
+.explorer-detail { padding:10px 4px; overflow-wrap:anywhere; }
+.explorer-detail button { white-space:normal; text-align:left; overflow-wrap:anywhere; }
+.explorer-detail summary { cursor:pointer; margin:12px 0; color:var(--accent); }
+@media (max-width:720px) {
+  .explorer-panes { flex-direction:column; }
+  .explorer-side { width:100% !important; height:min(110px,40%); }
+  .explorer-panes pane-divider { display:none; }
+}
+
+/* Draggable pane boundaries. Keep the grip visible against either theme. */
+.source-stack { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; }
+.inspector-header { gap:8px; }
+.inspector-header button { flex:none; }
+pane-divider {
+  display:grid;
+  place-items:center;
+  flex:none;
+  height:12px;
+  cursor:row-resize;
+  touch-action:none;
+  user-select:none;
+  outline-offset:-2px;
+}
+pane-divider::before { content:""; width:42px; height:4px; border-radius:3px; background:var(--muted); }
+pane-divider[aria-orientation="vertical"] { width:12px; height:auto; cursor:col-resize; }
+pane-divider[aria-orientation="vertical"]::before { width:4px; height:42px; }
+pane-divider:is(:hover,:active,:focus-visible) { background:var(--accent-bg); }
+pane-divider:is(:hover,:active,:focus-visible)::before { background:var(--accent); }
+pane-divider:has(+ .inspector-drawer[hidden]) { display:none; }
+@media (max-width:960px) {
+  .workspace-shell > pane-divider { display:none; }
 }

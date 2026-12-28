@@ -2520,4 +2520,400 @@ package VanguardRequirements {
             uri = "data/assurance-history/v1/README.md";
         }
     }
+
+    requirement def <'REQ-VG-031'> HistoryPilot {
+        doc /* The Warspite pilot shall reproduce the assurance history baseline. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 1";
+            clause = "VG-02";
+            normType = "shall";
+            uri = "data/assurance-history/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-031-01'> HistoryIdentity :> HistoryPilot {
+        doc /* The report shall collapse identical observations by trimmed identifier. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 1";
+            clause = "VG-02";
+            normType = "shall";
+            uri = "data/assurance-history/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-031-02'> HistoryMeasures :> HistoryPilot {
+        doc /* The report shall compute all eleven baseline measures with their availability states. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 1";
+            clause = "VG-02";
+            normType = "shall";
+            uri = "data/assurance-history/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-031-03'> HistoryDiagnostics :> HistoryPilot {
+        doc /* The report shall preserve the baseline diagnostics and exit status for each fixture. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 1";
+            clause = "VG-02";
+            normType = "shall";
+            uri = "data/assurance-history/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-031-04'> HistoryAccess :> HistoryPilot {
+        doc /* The launcher shall restrict the pilot to explicit read grants. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 1";
+            clause = "VG-02";
+            normType = "shall";
+            uri = "data/assurance-history/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-032'> PortableGraph {
+        doc /* The workbench shall export a versioned graph for offline exploration. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 3";
+            clause = "VG-03";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-032-01'> PortableNodes :> PortableGraph {
+        doc /* The export shall preserve each unique requirement identifier and source location. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 3";
+            clause = "VG-03";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-032-02'> PortableEdges :> PortableGraph {
+        doc /* The export shall type each parent, component, test and proof link. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 3";
+            clause = "VG-03";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-032-03'> PortableOrder :> PortableGraph {
+        doc /* The export shall order stable identifiers independently of input order. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 3";
+            clause = "VG-03";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-032-04'> PortableGaps :> PortableGraph {
+        doc /* The export shall retain unresolved endpoints for diagnosis. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 3";
+            clause = "VG-03";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-033'> EvidenceReport {
+        doc /* The workbench shall distinguish evidence declarations from recorded results. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 5";
+            clause = "VG-04";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-033-01'> EvidenceIdentity :> EvidenceReport {
+        doc /* The workbench shall associate results with a requirement, evidence kind and declared path. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 5";
+            clause = "VG-04";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-033-02'> EvidenceCurrency :> EvidenceReport {
+        doc /* The workbench shall classify evidence by revision before considering the result. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 5";
+            clause = "VG-04";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-033-03'> EvidenceMissing :> EvidenceReport {
+        doc /* The workbench shall keep declarations without runs unconfirmed. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 5";
+            clause = "VG-04";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-034'> TraceExplorer {
+        doc /* The workbench shall present an offline navigable graph for the current workspace. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 5";
+            clause = "VG-05";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-034-01'> TraceSearch :> TraceExplorer {
+        doc /* The explorer shall find each exported identifier without truncation. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 5";
+            clause = "VG-05";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-034-02'> TraceNeighbour :> TraceExplorer {
+        doc /* The explorer shall retain all incident links during focus changes. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 5";
+            clause = "VG-05";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-034-03'> TraceInference :> TraceExplorer {
+        doc /* The explorer shall distinguish transitive impact from declared links. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 5";
+            clause = "VG-05";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-034-04'> TraceResults :> TraceExplorer {
+        doc /* The explorer shall display run revision and evidence state for each result. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 5";
+            clause = "VG-05";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-034-05'> PaneSizing :> TraceExplorer {
+        doc /* The workbench shall support pointer and keyboard resizing of the explorer and source panes. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 5";
+            clause = "VG-05";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-035'> ReferenceReplay {
+        doc /* The reference runner shall calculate independent expected results for the migrated workflows. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 6";
+            clause = "VG-06";
+            normType = "shall";
+            uri = "PLAN.md";
+        }
+    }
+
+    requirement def <'REQ-VG-035-01'> ReferenceScores :> ReferenceReplay {
+        doc /* The reference runner shall calculate scores from saved attempts. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 6";
+            clause = "VG-06";
+            normType = "shall";
+            uri = "PLAN.md";
+        }
+    }
+
+    requirement def <'REQ-VG-035-02'> ReferenceSamples :> ReferenceReplay {
+        doc /* The reference runner shall compare cycle ratios against the prior report. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 6";
+            clause = "VG-06";
+            normType = "shall";
+            uri = "PLAN.md";
+        }
+    }
+
+    requirement def <'REQ-VG-035-03'> ReferenceGeo :> ReferenceReplay {
+        doc /* The reference runner shall preserve feature identifiers across each grid edge split. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 6";
+            clause = "VG-06";
+            normType = "shall";
+            uri = "PLAN.md";
+        }
+    }
+
+    requirement def <'REQ-VG-035-04'> ReferenceTotals :> ReferenceReplay {
+        doc /* The reference runner shall compare conformance counts with archived totals. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 6";
+            clause = "VG-06";
+            normType = "shall";
+            uri = "PLAN.md";
+        }
+    }
+
+    requirement def <'REQ-VG-036'> NativeHistory {
+        doc /* The launcher shall execute the assurance report through the standalone runtime. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 6";
+            clause = "VG-07";
+            normType = "shall";
+            uri = "PLAN.md";
+        }
+    }
+
+    requirement def <'REQ-VG-036-01'> NativeAccess :> NativeHistory {
+        doc /* The launcher shall grant only the named host operations. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 6";
+            clause = "VG-07";
+            normType = "shall";
+            uri = "PLAN.md";
+        }
+    }
+
+    requirement def <'REQ-VG-036-02'> NativeErrors :> NativeHistory {
+        doc /* The launcher shall preserve errors across the native transport. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 6";
+            clause = "VG-07";
+            normType = "shall";
+            uri = "PLAN.md";
+        }
+    }
+
+    requirement def <'REQ-VG-037'> EvidenceDecision {
+        doc /* The verification decision shall depend on current recorded evidence. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 6";
+            clause = "VG-08";
+            normType = "shall";
+            uri = "PLAN.md";
+        }
+    }
+
+    requirement def <'REQ-VG-037-01'> EvidenceAbsent :> EvidenceDecision {
+        doc /* The decision shall reject absent evidence. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 6";
+            clause = "VG-08";
+            normType = "shall";
+            uri = "PLAN.md";
+        }
+    }
+
+    requirement def <'REQ-VG-037-02'> EvidenceFailed :> EvidenceDecision {
+        doc /* The decision shall reject unsuccessful results. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 6";
+            clause = "VG-08";
+            normType = "shall";
+            uri = "PLAN.md";
+        }
+    }
+
+    requirement def <'REQ-VG-038'> ProjectMap {
+        doc /* The project map shall distinguish target dependencies from captured runs. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 6";
+            clause = "VG-09";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-038-01'> ProjectModels :> ProjectMap {
+        doc /* The exporter shall bind each project to a named model package. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 6";
+            clause = "VG-09";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-038-02'> ProjectLinks :> ProjectMap {
+        doc /* The exporter shall preserve each directed relationship in the architecture diagram. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 6";
+            clause = "VG-09";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-038-03'> ProjectGaps :> ProjectMap {
+        doc /* The exporter shall expose missing run evidence for each unsupported relationship. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 6";
+            clause = "VG-09";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-038-04'> ProjectChecks :> ProjectMap {
+        doc /* The exporter shall bind each displayed check to its recorded revision. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 6";
+            clause = "VG-09";
+            normType = "shall";
+            uri = "data/workbench/v1/README.md";
+        }
+    }
 }

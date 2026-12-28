@@ -3,11 +3,11 @@ import { apiGet, clearChildren, el, getWorkbenchState, inspectRequirement, openI
 export async function openSourceInspector(relPath, highlightLine = 0) {
   try {
     const data = await apiGet(`/api/source?path=${encodeURIComponent(relPath)}`);
-    const container = el("div", { class: "list-stack" });
+    const container = el("div", { class: "source-stack" });
     const badge = el("span", { class: "badge badge-warn" }, "READ-ONLY SOURCE");
     container.appendChild(badge);
     container.appendChild(el("div", { class: "muted-label" }, `${data.file} (${data.line_count} lines, ${data.bindings.length} bindings)`));
-    const viewer = el("div", { class: "source-viewer" });
+    const viewer = el("div", { id: "source-viewer", class: "source-viewer" });
     const hitLines = new Set((data.bindings || []).map((b) => b.line));
     if (highlightLine > 0) hitLines.add(highlightLine);
     const lines = data.content.split("\n");
@@ -18,7 +18,8 @@ export async function openSourceInspector(relPath, highlightLine = 0) {
       row.appendChild(el("span", {}, lines[i]));
       viewer.appendChild(row);
     }
-    container.appendChild(viewer);
+    container.append(viewer, el("pane-divider", {"aria-controls":"source-viewer",
+      "aria-label":"Resize source height", "aria-orientation":"horizontal"}));
     openInspector(data.file, container);
   } catch (err) {
     showToast(`Source inspection failed: ${err.message}`);

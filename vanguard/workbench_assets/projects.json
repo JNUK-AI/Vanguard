@@ -1,0 +1,474 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "kind": "project",
+      "id": "Vanguard",
+      "description": "VanguardArchitecture \u00b7 Vanguard/models/sysml/vanguard_architecture.sysml \u00b7 SHA256 0fbc860df738ee672a95bac84f93210907b1249a4cf601461ccbe1f49bb52ae3"
+    },
+    {
+      "kind": "project",
+      "id": "Warspite",
+      "description": "WarspiteArchitecture \u00b7 Warspite/models/sysml/warspite_architecture.sysml \u00b7 SHA256 aa33799aad2b684874959a70231b4b0bd1891de1fd19bc1f6b04cda45fbc4eef"
+    },
+    {
+      "kind": "project",
+      "id": "Centurion",
+      "description": "CenturionAtomicLeafTraceability \u00b7 Centurion/models/sysml/verification/atomic_leaf_traceability.sysml \u00b7 SHA256 5aa7196317247ad723c121d2585bb0fa85c180ac362ec221586a599fba440090"
+    },
+    {
+      "kind": "project",
+      "id": "Orion",
+      "description": "OrionDesign \u00b7 Orion/model/Orion.sysml \u00b7 SHA256 3f2c5406e9b840454ba26dd5f9922154b6c1f2c23527f15e1a793e78cf7627ef"
+    },
+    {
+      "kind": "project",
+      "id": "VictoriOS Libraries",
+      "description": "DiagramBlocks \u00b7 victorios/userspace/libs/diagram/models/sysml/DiagramModel.sysml \u00b7 SHA256 37d7a70e5b4aa383a087582f27a09307d6ec1ad6d1aff1a7940442c501c690fd"
+    },
+    {
+      "id": "Vanguard verifies Warspite",
+      "kind": "relationship",
+      "description": "Captured matrix results. Release approval is separate."
+    },
+    {
+      "id": "draft_unit",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "unit \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "draft_smoke",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "smoke \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "draft_integration",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "integration \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "draft_system",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "system \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "accessibility_svg_diagrams",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "accessibility \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "benchmark_coverage",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "coverage \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "benchmark_system",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "system \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "benchmark_runtime_smoke",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "performance \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "draft_coverage",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "coverage \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "draft_fuzz",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "fuzz \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "draft_performance",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "performance \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "draft_security",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "security \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "draft_resilience",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "resilience \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "draft_usability",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "usability \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "draft_accessibility",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "accessibility \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "compiler_system",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "system \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "compiler_ctest",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "integration \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "compiler_coverage",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "coverage \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "compiler_sanitisers",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "fuzz \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "history_contract",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "integration \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "wsbc_compatibility",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "integration \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "scene_contract",
+      "kind": "check",
+      "evidence": "pass",
+      "description": "integration \u00b7 PASS \u00b7 Warspite source 40914424d9dcd2a498bc85fb8137cb8d2c81b3b155679ddad374f7169572a13a \u00b7 Vanguard 4aaa70e59005e1c3584669ef3e1dd5796cb43840 \u00b7 run 66c35f3209a74e3c85444e2dda88a04d \u00b7 matrix PASS"
+    },
+    {
+      "id": "Warspite implements Vanguard",
+      "kind": "relationship",
+      "description": "Gap \u00b7 No bound run in this capture."
+    },
+    {
+      "id": "Warspite scripts Orion",
+      "kind": "relationship",
+      "description": "Gap \u00b7 No bound run in this capture."
+    },
+    {
+      "id": "Orion visualises Vanguard",
+      "kind": "relationship",
+      "description": "Gap \u00b7 No bound run in this capture."
+    },
+    {
+      "id": "Centurion compiles Warspite",
+      "kind": "relationship",
+      "description": "Gap \u00b7 No bound run in this capture."
+    },
+    {
+      "id": "Centurion compiles Orion",
+      "kind": "relationship",
+      "description": "Gap \u00b7 No bound run in this capture."
+    },
+    {
+      "id": "Centurion compiles VictoriOS Libraries",
+      "kind": "relationship",
+      "description": "Gap \u00b7 No bound run in this capture."
+    },
+    {
+      "id": "VictoriOS Libraries provides reusable facilities Warspite",
+      "kind": "relationship",
+      "description": "Gap \u00b7 No bound run in this capture."
+    },
+    {
+      "id": "VictoriOS Libraries provides reusable facilities Orion",
+      "kind": "relationship",
+      "description": "Gap \u00b7 No bound run in this capture."
+    },
+    {
+      "id": "Vanguard verifies Centurion",
+      "kind": "relationship",
+      "description": "Gap \u00b7 No bound run in this capture."
+    },
+    {
+      "id": "Vanguard verifies VictoriOS Libraries",
+      "kind": "relationship",
+      "description": "Gap \u00b7 No bound run in this capture."
+    }
+  ],
+  "edges": [
+    {
+      "source": "Vanguard",
+      "target": "Vanguard verifies Warspite",
+      "kind": "verifies"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "Warspite",
+      "kind": "target",
+      "evidence": ""
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "draft_unit",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "draft_smoke",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "draft_integration",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "draft_system",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "accessibility_svg_diagrams",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "benchmark_coverage",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "benchmark_system",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "benchmark_runtime_smoke",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "draft_coverage",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "draft_fuzz",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "draft_performance",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "draft_security",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "draft_resilience",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "draft_usability",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "draft_accessibility",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "compiler_system",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "compiler_ctest",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "compiler_coverage",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "compiler_sanitisers",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "history_contract",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "wsbc_compatibility",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Vanguard verifies Warspite",
+      "target": "scene_contract",
+      "kind": "check",
+      "evidence": "pass"
+    },
+    {
+      "source": "Warspite",
+      "target": "Warspite implements Vanguard",
+      "kind": "implements"
+    },
+    {
+      "source": "Warspite implements Vanguard",
+      "target": "Vanguard",
+      "kind": "target",
+      "evidence": "missing"
+    },
+    {
+      "source": "Warspite",
+      "target": "Warspite scripts Orion",
+      "kind": "scripts"
+    },
+    {
+      "source": "Warspite scripts Orion",
+      "target": "Orion",
+      "kind": "target",
+      "evidence": "missing"
+    },
+    {
+      "source": "Orion",
+      "target": "Orion visualises Vanguard",
+      "kind": "visualises"
+    },
+    {
+      "source": "Orion visualises Vanguard",
+      "target": "Vanguard",
+      "kind": "target",
+      "evidence": "missing"
+    },
+    {
+      "source": "Centurion",
+      "target": "Centurion compiles Warspite",
+      "kind": "compiles"
+    },
+    {
+      "source": "Centurion compiles Warspite",
+      "target": "Warspite",
+      "kind": "target",
+      "evidence": "missing"
+    },
+    {
+      "source": "Centurion",
+      "target": "Centurion compiles Orion",
+      "kind": "compiles"
+    },
+    {
+      "source": "Centurion compiles Orion",
+      "target": "Orion",
+      "kind": "target",
+      "evidence": "missing"
+    },
+    {
+      "source": "Centurion",
+      "target": "Centurion compiles VictoriOS Libraries",
+      "kind": "compiles"
+    },
+    {
+      "source": "Centurion compiles VictoriOS Libraries",
+      "target": "VictoriOS Libraries",
+      "kind": "target",
+      "evidence": "missing"
+    },
+    {
+      "source": "VictoriOS Libraries",
+      "target": "VictoriOS Libraries provides reusable facilities Warspite",
+      "kind": "provides reusable facilities"
+    },
+    {
+      "source": "VictoriOS Libraries provides reusable facilities Warspite",
+      "target": "Warspite",
+      "kind": "target",
+      "evidence": "missing"
+    },
+    {
+      "source": "VictoriOS Libraries",
+      "target": "VictoriOS Libraries provides reusable facilities Orion",
+      "kind": "provides reusable facilities"
+    },
+    {
+      "source": "VictoriOS Libraries provides reusable facilities Orion",
+      "target": "Orion",
+      "kind": "target",
+      "evidence": "missing"
+    },
+    {
+      "source": "Vanguard",
+      "target": "Vanguard verifies Centurion",
+      "kind": "verifies"
+    },
+    {
+      "source": "Vanguard verifies Centurion",
+      "target": "Centurion",
+      "kind": "target",
+      "evidence": "missing"
+    },
+    {
+      "source": "Vanguard",
+      "target": "Vanguard verifies VictoriOS Libraries",
+      "kind": "verifies"
+    },
+    {
+      "source": "Vanguard verifies VictoriOS Libraries",
+      "target": "VictoriOS Libraries",
+      "kind": "target",
+      "evidence": "missing"
+    }
+  ],
+  "unresolved": [],
+  "revision": "099bef0adf0d3769"
+}

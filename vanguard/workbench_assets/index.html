@@ -78,6 +78,8 @@
             <button type="button" class="btn btn-sm" data-graph-mode="dag">Module DAG</button>
             <button type="button" class="btn btn-sm" data-graph-mode="requirements">Requirements Tree</button>
             <button type="button" class="btn btn-sm" data-graph-mode="traceability">Traceability</button>
+            <button type="button" class="btn btn-sm" data-graph-mode="explorer">Explorer</button>
+            <button type="button" class="btn btn-sm" data-graph-mode="projects">Projects</button>
           </div>
           <div class="toolbar-group">
             <label class="sr-only" for="graph-filter">Filter graph nodes</label>
@@ -89,6 +91,7 @@
             <button id="btn-export-svg" type="button" class="btn btn-sm">Export SVG</button>
           </div>
         </div>
+        <section id="explorer" aria-label="Requirements explorer" hidden></section>
         <div class="graph-stage" id="graph-stage">
           <svg id="graph-svg" role="img" aria-label="Interactive SysML v2 engineering diagram"></svg>
         </div>
@@ -170,6 +173,7 @@
       </section>
     </main>
 
+    <pane-divider aria-label="Resize inspector width" aria-controls="inspector-drawer" aria-orientation="vertical"></pane-divider>
     <aside id="inspector-drawer" class="inspector-drawer" aria-label="Element Inspector" hidden>
       <div class="inspector-header">
         <h2 id="inspector-title">Inspector</h2>
