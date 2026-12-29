@@ -124,9 +124,9 @@
     }
   ],
   "totals": {
-    "passed": 4798,
-    "failed": 11658,
-    "crashes": 47,
+    "passed": 5052,
+    "failed": 11404,
+    "crashes": 0,
     "regressions": 0
   },
   "decision": [

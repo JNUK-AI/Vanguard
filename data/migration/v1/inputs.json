@@ -127,26 +127,26 @@
   "totals": {
     "clang-cxx": {
       "evaluated": 872,
-      "passed": 333,
+      "passed": 331,
       "crashes": 0,
       "regressions": 0
     },
     "gcc-cpp23": {
       "evaluated": 1962,
-      "passed": 964,
+      "passed": 972,
       "crashes": 0,
       "regressions": 0
     },
     "libcxx-stdlib[ccc]": {
       "evaluated": 6811,
-      "passed": 1049,
-      "crashes": 40,
+      "passed": 1252,
+      "crashes": 0,
       "regressions": 0
     },
     "libcxx-stdlib[host-header-audit]": {
       "evaluated": 6811,
-      "passed": 2452,
-      "crashes": 7,
+      "passed": 2497,
+      "crashes": 0,
       "regressions": 0
     }
   }
