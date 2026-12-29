@@ -72,7 +72,7 @@ sysml_file = "models/sysml/vanguard_architecture.sysml"
 python_package = "vanguard"
 
 [hooks.pre_commit]
-gates = ["format", "ste100", "code-standards", "dag"]
+gates = ["format", "ste100", "code-standards", "dag", "escape-check", "rule-audit", "rule-test"]
 
 [hooks.commit_msg]
 gates = ["commit-report"]
@@ -125,7 +125,8 @@ require_explicit_waivers = true
 id = "unit_core"
 category = "unit"
 driver = "python_unittest"
-targets = ["tests.test_local_agent_corpus", "tests.test_local_savings", "tests.test_local_qualification", "tests.test_local_coding", "tests.test_local_delegate", "tests.test_local_packages", "tests.test_development", "tests.test_vanguard", "tests.test_config_schema", "tests.test_commit_report", "tests.test_code_standards", "tests.test_code_standards_misra", "tests.test_code_standards_libclang", "tests.test_cpp_performance", "tests.test_assurance_gates", "tests.test_svg_accessibility", "tests.test_coverage_validation", "tests.test_negative_verification", "tests.test_portability_reproducibility", "tests.test_release_assurance", "tests.test_environment_identity", "tests.test_environment_runner", "tests.test_environment_compare", "tests.test_escape_registry", "tests.test_rule_registry", "tests.test_rule_corpus", "tests.test_assurance_history", "tests.test_consumer_portfolio", "tests.test_change_impact", "tests.test_assurance_debt", "tests.test_agent_skills", "tests.test_incident_routing", "tests.test_incident_policy", "tests.test_incident_reconcile", "tests.test_incident_eval", "tests.test_workbench_model", "tests.test_workbench_editor", "tests.test_workbench_server", "tests.test_workbench_ui", "tests.test_workbench_integration"]
+timeout_s = 120.0
+targets = ["tests.test_local_agent_corpus", "tests.test_local_savings", "tests.test_local_qualification", "tests.test_local_coding", "tests.test_local_delegate", "tests.test_local_packages", "tests.test_development", "tests.test_vanguard", "tests.test_config_schema", "tests.test_commit_report", "tests.test_code_standards", "tests.test_code_standards_misra", "tests.test_code_standards_libclang", "tests.test_cpp_performance", "tests.test_assurance_gates", "tests.test_svg_accessibility", "tests.test_coverage_validation", "tests.test_negative_verification", "tests.test_portability_reproducibility", "tests.test_release_assurance", "tests.test_environment_identity", "tests.test_environment_runner", "tests.test_environment_compare", "tests.test_escape_registry", "tests.test_rule_registry", "tests.test_rule_corpus", "tests.test_assurance_history", "tests.test_consumer_portfolio", "tests.test_change_impact", "tests.test_assurance_debt", "tests.test_agent_skills", "tests.test_incident_routing", "tests.test_incident_policy", "tests.test_incident_reconcile", "tests.test_incident_eval", "tests.test_incident_eval_privacy", "tests.test_workbench_model", "tests.test_workbench_editor", "tests.test_workbench_server", "tests.test_workbench_ui", "tests.test_workbench_integration"]
 min_tests = 28
 
 [[testing.gates]]
@@ -187,6 +188,7 @@ targets = [
     "tests.test_incident_policy",
     "tests.test_incident_reconcile",
     "tests.test_incident_eval",
+    "tests.test_incident_eval_privacy",
     "tests.test_system_workflow",
     "tests.test_workbench_model",
     "tests.test_workbench_export",
@@ -202,7 +204,7 @@ min_line_pct = 80.0
 min_function_pct = 80.0
 min_branch_pct = 65.0
 min_file_line_pct = 45.0
-timeout_s = 120.0
+timeout_s = 180.0
 
 [[testing.gates]]
 id = "fuzz_parsers"
@@ -231,7 +233,7 @@ allowed_dynamic_files = ["vanguard/hooks.py"]
 id = "resilience_faults"
 category = "resilience"
 driver = "python_unittest"
-targets = ["tests.test_self_verification", "tests.test_proof_hygiene", "tests.test_negative_verification", "tests.test_incident_policy", "tests.test_incident_reconcile", "tests.test_incident_eval", "tests.test_workbench_editor", "tests.test_workbench_server"]
+targets = ["tests.test_self_verification", "tests.test_proof_hygiene", "tests.test_negative_verification", "tests.test_incident_policy", "tests.test_incident_reconcile", "tests.test_incident_eval", "tests.test_incident_eval_privacy", "tests.test_workbench_editor", "tests.test_workbench_server"]
 min_tests = 13
 
 [[testing.gates]]

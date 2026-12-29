@@ -24,6 +24,15 @@ from .test_matrix_runtime import (
 
 _CTEST_TOTAL_RE = re.compile(r"\b(\d+)\s+tests?\s+failed\s+out\s+of\s+(\d+)\b|\b100%\s+tests\s+passed,\s+0\s+tests\s+failed\s+out\s+of\s+(\d+)\b")
 _GTEST_PASSED_RE = re.compile(r"\[\s*PASSED\s*\]\s*(\d+)\s+tests?\.")
+_SCRUBBED_GIT_ENV_KEYS: frozenset[str] = frozenset({
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_PREFIX",
+})
 
 
 _PY_UNITTEST_HELPER = r'''
@@ -351,7 +360,8 @@ def _run_python_unittest_driver(
     if not targets:
         raise RuntimeError(f"Gate '{gid}' (python_unittest) has empty 'targets'")
     cmd = [sys.executable, "-c", _PY_UNITTEST_HELPER, str(config.source_root), json.dumps(targets)]
-    proc, elapsed, peak_rss = _run_bounded(cmd, cwd=config.source_root, timeout_s=timeout_s)
+    env = {k: v for k, v in os.environ.items() if k not in _SCRUBBED_GIT_ENV_KEYS}
+    proc, elapsed, peak_rss = _run_bounded(cmd, cwd=config.source_root, timeout_s=timeout_s, env=env)
     payload = _parse_collector_json(proc.stdout, _COLLECTOR_SENTINEL, gid)
     failures, errors = int(payload.get("failures", 0)), int(payload.get("errors", 0))
     unexpected = int(payload.get("unexpected_successes", 0))
@@ -456,16 +466,9 @@ def _run_python_coverage_driver(
     targets = [str(t) for t in gate.get("targets", [])]
     if not scope_dirs or not targets:
         raise RuntimeError(f"Gate '{gid}' (python_coverage) requires 'scope_dirs' and 'targets'")
-    cmd = [
-        sys.executable,
-        str(VANGUARD_ROOT / "vanguard" / "python_coverage.py"),
-        str(config.source_root),
-        json.dumps(scope_dirs),
-        json.dumps(targets),
-    ]
-    env = os.environ.copy()
-    existing_pp = env.get("PYTHONPATH", "")
-    env["PYTHONPATH"] = str(VANGUARD_ROOT) if not existing_pp else f"{VANGUARD_ROOT}{os.pathsep}{existing_pp}"
+    cmd = [sys.executable, str(VANGUARD_ROOT / "vanguard" / "python_coverage.py"), str(config.source_root), json.dumps(scope_dirs), json.dumps(targets)]
+    env = {k: v for k, v in os.environ.items() if k not in _SCRUBBED_GIT_ENV_KEYS}
+    env["PYTHONPATH"] = str(VANGUARD_ROOT) if not env.get("PYTHONPATH") else f"{VANGUARD_ROOT}{os.pathsep}{env['PYTHONPATH']}"
     proc, elapsed, peak_rss = _run_bounded(cmd, cwd=config.source_root, timeout_s=timeout_s, env=env)
     if proc.returncode != 0:
         raise RuntimeError(f"Gate '{gid}' (python_coverage) tests failed:\n{(proc.stderr or proc.stdout)[-800:]}")
@@ -492,6 +495,7 @@ def _run_python_coverage_driver(
         "seconds": elapsed,
         "max_rss_kb": peak_rss,
         "details": {
+            "targets": targets,
             "line_pct": summary["line_pct"],
             "function_pct": summary["function_pct"],
             "branch_pct": summary["branch_pct"],

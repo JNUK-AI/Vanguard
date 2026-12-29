@@ -40,6 +40,106 @@
       "variant": "legitimate_control",
       "profiles": ["python", "cpp23"],
       "path": "tests/rule_corpus/missing_gate_ok.json"
+    },
+    {
+      "fixture_id": "FX-TLA-IMP-NEG-001",
+      "rule_id": "TLA_IMPLICATION_TAUTOLOGY",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["python", "cpp23"],
+      "path": "tests/rule_corpus/tla_implication_bad.fixture",
+      "expected": {
+        "rule_id": "TLA_IMPLICATION_TAUTOLOGY",
+        "line": 1
+      }
+    },
+    {
+      "fixture_id": "FX-TLA-IMP-POS-001",
+      "rule_id": "TLA_IMPLICATION_TAUTOLOGY",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["python", "cpp23"],
+      "path": "tests/rule_corpus/tla_implication_ok.fixture"
+    },
+    {
+      "fixture_id": "FX-DOX-DUP-NEG-001",
+      "rule_id": "DUPLICATE_DOXYGEN_AST_PROFILE_DIR",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["python", "cpp23"],
+      "path": "tests/rule_corpus/doxygen_dup_profile_bad.json",
+      "expected": {
+        "rule_id": "DUPLICATE_DOXYGEN_AST_PROFILE_DIR",
+        "line": 1
+      }
+    },
+    {
+      "fixture_id": "FX-DOX-DUP-POS-001",
+      "rule_id": "DUPLICATE_DOXYGEN_AST_PROFILE_DIR",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["python", "cpp23"],
+      "path": "tests/rule_corpus/doxygen_dup_profile_ok.json"
+    },
+    {
+      "fixture_id": "FX-EPH-ESC-NEG-001",
+      "rule_id": "EPHEMERAL_ESCAPE_EVIDENCE_PATH",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["python", "cpp23"],
+      "path": "tests/rule_corpus/ephemeral_escape_bad.json",
+      "expected": {
+        "rule_id": "EPHEMERAL_ESCAPE_EVIDENCE_PATH",
+        "line": 1
+      }
+    },
+    {
+      "fixture_id": "FX-EPH-ESC-POS-001",
+      "rule_id": "EPHEMERAL_ESCAPE_EVIDENCE_PATH",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["python", "cpp23"],
+      "path": "tests/rule_corpus/ephemeral_escape_ok.json"
+    },
+    {
+      "fixture_id": "FX-BMC-SRC-NEG-001",
+      "rule_id": "BMC_UNLINKED_IMPL_SOURCE",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["cpp23"],
+      "path": "tests/rule_corpus/bmc_unlinked_src_bad.json",
+      "expected": {
+        "rule_id": "BMC_UNLINKED_IMPL_SOURCE",
+        "line": 1
+      }
+    },
+    {
+      "fixture_id": "FX-BMC-SRC-POS-001",
+      "rule_id": "BMC_UNLINKED_IMPL_SOURCE",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["cpp23"],
+      "path": "tests/rule_corpus/bmc_unlinked_src_ok.json"
+    },
+    {
+      "fixture_id": "FX-PYRT-NEG-001",
+      "rule_id": "UNEXECUTED_PYTHON_RUNTIME_TEST",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["python"],
+      "path": "tests/rule_corpus/runtime_test_unwired_bad.json",
+      "expected": {
+        "rule_id": "UNEXECUTED_PYTHON_RUNTIME_TEST",
+        "line": 1
+      }
+    },
+    {
+      "fixture_id": "FX-PYRT-POS-001",
+      "rule_id": "UNEXECUTED_PYTHON_RUNTIME_TEST",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["python"],
+      "path": "tests/rule_corpus/runtime_test_wired_ok.json"
     }
   ]
 }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import pathlib
 import re
 import subprocess
@@ -44,6 +45,27 @@ def _find_using_namespace_violations(source_root: pathlib.Path, files: list[str]
     return violations
 
 
+def _resolve_formatter_bin(config: VanguardConfig, formatter: str) -> str:
+    """Resolve the clang-format executable from config or VANGUARD_TOOLS_DIR cache.
+
+    @satisfies REQ-VG-009-01
+    """
+    tools_env = os.environ.get("VANGUARD_TOOLS_DIR")
+    tools_dir = pathlib.Path(tools_env) if tools_env else config.source_root / ".cache" / "verify-tools"
+    raw = str(config.format.get("formatter", "")).strip()
+    if raw:
+        expanded = raw.replace("${VANGUARD_TOOLS_DIR}", str(tools_dir))
+        cand = pathlib.Path(expanded)
+        if not cand.is_absolute() and "/" in expanded:
+            return str(config.source_root / cand)
+        return expanded
+    if formatter == "clang-format":
+        cached = tools_dir / "bin" / "clang-format"
+        if cached.is_file():
+            return str(cached)
+    return formatter
+
+
 def run_format_check(
     config: VanguardConfig, file_list: pathlib.Path | None = None, formatter: str = "clang-format"
 ) -> int:
@@ -66,7 +88,7 @@ def run_format_check(
         print("No C/C++ source files found to format-check.", file=sys.stderr)
         return 1
 
-    cmd = [formatter]
+    cmd = [_resolve_formatter_bin(config, formatter)]
     style = fmt_cfg.get("style")
     if style:
         cmd.append(f"-style={style}")

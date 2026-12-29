@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "escape_id": "ESC-2026-006",
+  "project": "vanguard",
+  "observed_revision": "c5b245dcfed2835d2a05f7f7e288559cf1de5c73",
+  "vanguard_revision": "c5b245dcfed2835d2a05f7f7e288559cf1de5c73",
+  "environment": "native-linux-x86_64",
+  "expected_behaviour": "Component BMC harnesses link traced implementation sources, TLA+ invariants reject implication tautologies, and Doxygen AST profiles stay disjoint.",
+  "actual_behaviour": "During consumer driver verification, unlinked component BMC implementation files, tautological TLA+ implication invariants, and duplicate Doxygen AST profile directory entries escaped automated Vanguard gates.",
+  "reproduction": "Run python3 -m unittest tests.test_proof_hygiene tests.test_config_schema and python3 vanguard.py rule-test . to verify negative fixtures trigger BMC_UNLINKED_IMPL_SOURCE, TLA_IMPLICATION_TAUTOLOGY, and DUPLICATE_DOXYGEN_AST_PROFILE_DIR.",
+  "severity": "medium",
+  "violated_obligation": "REQ-VG-005-09",
+  "primary_cause": "ESC-PROOF",
+  "secondary_causes": ["ESC-VACUITY", "ESC-CONFIG"],
+  "exposure_class": "pre_release",
+  "state": "validated",
+  "disposition": "prevented",
+  "disposition_rationale": "proof_hygiene.py now checks component BMC source linkage and TLA+ implication tautologies, and config_schema.py rejects duplicate or overlapping Doxygen AST profile directories.",
+  "correction_ref": "vanguard/proof_hygiene.py",
+  "verification_link": "tests/test_proof_hygiene.py",
+  "evidence_refs": [
+    "tests/test_proof_hygiene.py",
+    "tests/test_config_schema.py"
+  ]
+}

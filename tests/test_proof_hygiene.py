@@ -498,6 +498,68 @@ class ProofHygieneAndVacuityTests(unittest.TestCase):
             self.assertEqual(_audit_shared_leaf_smt_proofs(cfg, rows_bad), [])
             self.assertEqual(_audit_formal_enum_coverage(cfg, rows_bad), [])
 
+    def _stage_component_bmc_fixture(self, root: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path, str, list[dict[str, object]]]:
+        """Stage a component-local BMC harness, C++ implementation, and TLA+ spec."""
+        comp = root / "userspace" / "drivers" / "smbus" / "demo"
+        inc, src, bmc, tla = comp / "include", comp / "src", comp / "verification" / "bmc", comp / "verification" / "tla"
+        for folder in (inc, src, bmc, tla):
+            folder.mkdir(parents=True)
+        (inc / "Demo.hpp").write_text("int demoFn(int x);\n", encoding="utf-8")
+        (src / "Demo.cpp").write_text('#include "Demo.hpp"\nint demoFn(int x) { return x; }\n', encoding="utf-8")
+        base_bmc = '#include "Demo.hpp"\nextern int nondet_int(void);\nint main() { return demoFn(nondet_int()); }\n'
+        harness = bmc / "demo_bmc.cpp"
+        harness.write_text(base_bmc, encoding="utf-8")
+        tla_file = tla / "Demo.tla"
+        (tla / "Demo.cfg").write_text("SPECIFICATION Spec\nINVARIANTS\n  BadInv\n", encoding="utf-8")
+        (root / "vanguard.toml").write_text(
+            '[proofs]\nbmc_globs = ["userspace/**/verification/bmc/*.cpp"]\n'
+            'tla_globs = ["userspace/**/verification/tla/*.tla"]\n',
+            encoding="utf-8",
+        )
+        rows: list[dict[str, object]] = [
+            {"id": "REQ-D-1", "status": "verified", "is_parent": False, "component": "userspace/drivers/smbus/demo/src/Demo.cpp", "proofs": ["userspace/drivers/smbus/demo/verification/bmc/demo_bmc.cpp"]},
+            {"id": "REQ-D-2", "status": "verified", "is_parent": False, "component": "userspace/drivers/smbus/demo/include/Demo.hpp", "proofs": ["userspace/drivers/smbus/demo/verification/bmc/demo_bmc.cpp"]},
+        ]
+        return harness, tla_file, base_bmc, rows
+
+    def test_bmc_component_source_linkage_enforcement(self) -> None:
+        """Reject unlinked component BMC sources and accept directive or include linkage."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            harness, tla_file, base_bmc, rows = self._stage_component_bmc_fixture(root)
+            tla_file.write_text(
+                '---- MODULE Demo ----\nVARIABLE state, ready\nBadInv == state \\in {"Busy"} => ready = TRUE\n====\n',
+                encoding="utf-8",
+            )
+            cfg = load_config(root)
+            with self.assertRaisesRegex(RuntimeError, "Proof hygiene audit failed"):
+                audit_proof_hygiene(cfg, rows)
+            harness.write_text("// @esbmc-sources: userspace/drivers/smbus/demo/src/Demo.cpp\n" + base_bmc, encoding="utf-8")
+            self.assertEqual(audit_proof_hygiene(cfg, rows)["bmc_harnesses_audited"], 1)
+            harness.write_text('#include "src/Demo.cpp"\n' + base_bmc, encoding="utf-8")
+            self.assertEqual(audit_proof_hygiene(cfg, rows)["bmc_harnesses_audited"], 1)
+
+    def test_tla_implication_tautology_detection(self) -> None:
+        """Reject syntactic TLA+ implication tautologies and accept cross-variable invariants."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            harness, tla_file, base_bmc, rows = self._stage_component_bmc_fixture(root)
+            harness.write_text("// @esbmc-sources: userspace/drivers/smbus/demo/src/Demo.cpp\n" + base_bmc, encoding="utf-8")
+            cfg = load_config(root)
+            for bad_inv in (
+                'state \\in {"Busy", "Killing", "Done"} => state # "Uninitialized"',
+                'state = "A" => state # "B"',
+                "state = 1 => state = 1",
+            ):
+                tla_file.write_text(f"---- MODULE Demo ----\nVARIABLE state\nBadInv == {bad_inv}\n====\n", encoding="utf-8")
+                with self.assertRaisesRegex(RuntimeError, "Proof hygiene audit failed"):
+                    audit_proof_hygiene(cfg, rows)
+            tla_file.write_text(
+                '---- MODULE Demo ----\nVARIABLE state, ready\nBadInv == state \\in {"Busy", "Killing", "Done"} => ready = TRUE\n====\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(audit_proof_hygiene(cfg, rows)["tla_specs_audited"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

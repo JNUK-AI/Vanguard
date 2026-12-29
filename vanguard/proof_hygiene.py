@@ -16,9 +16,13 @@ _NONDET_CALL_RE = re.compile(r"\b(?:__VERIFIER_|__ESBMC_|__CPROVER_)?nondet_[A-Z
 _ASSUME_MACRO_RE = re.compile(r"#define\s+[A-Za-z_][A-Za-z0-9_]*ASSUME[A-Za-z0-9_]*\b[^\n]*(?:\\\n[^\n]*)*", re.IGNORECASE)
 _INCLUDE_RE = re.compile(r'#include\s+"([^"]+)"')
 _HEADER_EXTS = (".hpp", ".h", ".hh", ".hxx")
+_IMPL_SOURCE_EXTS = (".cpp", ".cc", ".cxx", ".c")
 _LIVENESS_NAME_RE = re.compile(r"(?:liveness|progress|starvation)", re.IGNORECASE)
 _TLA_DEF_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*==\s*(.+?)(?=\n[A-Za-z_][A-Za-z0-9_]*\s*==|\n====|\Z)", re.MULTILINE | re.DOTALL)
 _TLA_TAUTOLOGY_RE = re.compile(r"^(?:\(\s*)?(?:TRUE|1\s*=\s*1)(?:\s*\))?\.?$", re.DOTALL)
+_TLA_LIT_PAT = r'(?:"[^"]*"|-?\d+|TRUE|FALSE)'
+_TLA_SET_ATOM_RE = re.compile(rf"^(.+?)\s*(\\in|\\notin)\s*\{{\s*({_TLA_LIT_PAT}(?:\s*,\s*{_TLA_LIT_PAT})*)\s*\}}$")
+_TLA_EQ_ATOM_RE = re.compile(rf"^(.+?)\s*(=|#|/=)\s*({_TLA_LIT_PAT})$")
 _CPP_SYMBOL_RE = re.compile(r"\b(?:class|struct|enum(?:\s+class)?|using)\s+([A-Za-z_][A-Za-z0-9_]*)|\b([A-Za-z_][A-Za-z0-9_]*)\s*\(")
 _CPP_KEYWORDS = frozenset({
     "if", "for", "while", "switch", "return", "static_assert", "sizeof", "alignof",
@@ -223,11 +227,19 @@ def _audit_bmc_component_linkage(
     source_root = config.source_root
     raw_prefixes = list(proofs_cfg.get("bmc_linkage_prefixes", proofs_cfg.get("bmc_include_dirs", ["include"])))
     prefix_list = [p.rstrip("/") + "/" for p in raw_prefixes if p]
+    root_resolved = source_root.resolve()
     inc_cache: dict[str, set[str]] = {}
     harness_texts: dict[str, str] = {}
     for harness in harnesses:
         rel = harness.relative_to(source_root).as_posix()
         inc_dirs = _resolve_linkage_prefixes(source_root, proofs_cfg, harness)
+        if len(harness.parts) >= 4 and harness.parent.name == "bmc" and harness.parent.parent.name == "verification":
+            comp_root = harness.parent.parent.parent.resolve()
+            comp_inc = comp_root / "include"
+            if comp_root != root_resolved and comp_inc.is_dir():
+                comp_prefix = comp_inc.relative_to(root_resolved).as_posix().rstrip("/") + "/"
+                if comp_prefix not in prefix_list:
+                    prefix_list.append(comp_prefix)
         inc_cache[rel] = _collect_transitive_includes(source_root, harness, inc_dirs)
         harness_texts[rel] = _strip_c_comments(harness.read_text(encoding="utf-8", errors="ignore"))
     prefixes = tuple(prefix_list)
@@ -236,6 +248,96 @@ def _audit_bmc_component_linkage(
     for row in trace_rows:
         if row.get("status") == "verified":
             _check_row_bmc_linkage(row, prefixes, link_ctx, findings)
+    return findings
+
+
+def _resolve_bmc_linked_sources(
+    source_root: pathlib.Path,
+    harness: pathlib.Path,
+    inc_dirs: list[pathlib.Path],
+) -> tuple[set[str], str | None]:
+    """Collect linked implementation sources and component `src/` prefix for one `BMC` harness.
+
+    @satisfies REQ-VG-005-09
+    """
+    root_resolved = source_root.resolve()
+    _, _, extra_sources = _parse_bmc_directives(harness, source_root)
+    linked = _collect_transitive_includes(source_root, harness, inc_dirs)
+    for src_path in extra_sources:
+        resolved = pathlib.Path(src_path).resolve()
+        try:
+            linked.add(resolved.relative_to(root_resolved).as_posix())
+        except ValueError:
+            continue
+    comp_src_prefix: str | None = None
+    if len(harness.parts) >= 4 and harness.parent.name == "bmc" and harness.parent.parent.name == "verification":
+        comp_root = harness.parent.parent.parent.resolve()
+        if comp_root != root_resolved and (comp_root / "src").is_dir():
+            comp_src_prefix = f"{comp_root.relative_to(root_resolved).as_posix()}/src/"
+    return linked, comp_src_prefix
+
+
+def _check_row_bmc_source_linkage(
+    row: dict[str, Any],
+    waivers: set[str],
+    linked_map: dict[str, set[str]],
+    prefix_map: dict[str, tuple[str, ...]],
+) -> list[str]:
+    """Verify traced implementation source files are linked by the row's `BMC` harnesses.
+
+    @satisfies REQ-VG-005-09
+    """
+    rid = str(row.get("id", ""))
+    if row.get("status") != "verified" or row.get("is_parent") or rid in waivers:
+        return []
+    bmc_refs = [str(p) for p in row.get("proofs", ()) if str(p).endswith(".cpp")]
+    if not bmc_refs:
+        return []
+    active = tuple(sorted({pref for ref in bmc_refs for pref in prefix_map.get(ref, ())}))
+    if not active:
+        return []
+    sources = [
+        c.strip()
+        for c in row.get("component", "").split(",")
+        if c.strip().endswith(_IMPL_SOURCE_EXTS) and c.strip().startswith(active) and c.strip() not in waivers
+    ]
+    covered = set().union(*(linked_map.get(ref, set()) for ref in bmc_refs))
+    return [
+        f"BMC source linkage mismatch: {rid}: {src} not linked via @esbmc-sources or #include in {bmc_refs}"
+        for src in sources
+        if src not in covered
+    ]
+
+
+def _audit_bmc_source_linkage(
+    config: VanguardConfig,
+    harnesses: list[pathlib.Path],
+    trace_rows: list[dict[str, Any]],
+) -> list[str]:
+    """Audit verified component traces for linked `BMC` implementation source files.
+
+    @satisfies REQ-VG-005-09
+    """
+    proofs_cfg = config.proofs
+    enabled = bool(trace_rows) and bool(proofs_cfg.get("require_bmc_source_linkage", True))
+    if not enabled or not bool(proofs_cfg.get("require_bmc_component_linkage", True)):
+        return []
+    global_prefixes = [str(p).rstrip("/") + "/" for p in proofs_cfg.get("bmc_source_linkage_prefixes", []) if p]
+    waivers = {str(w) for w in proofs_cfg.get("bmc_source_linkage_waivers", [])}
+    linked_map: dict[str, set[str]] = {}
+    prefix_map: dict[str, tuple[str, ...]] = {}
+    for harness in harnesses:
+        rel = harness.relative_to(config.source_root).as_posix()
+        inc_dirs = _resolve_linkage_prefixes(config.source_root, proofs_cfg, harness)
+        linked, comp_prefix = _resolve_bmc_linked_sources(config.source_root, harness, inc_dirs)
+        linked_map[rel] = linked
+        prefixes = list(global_prefixes)
+        if comp_prefix is not None and comp_prefix not in prefixes:
+            prefixes.append(comp_prefix)
+        prefix_map[rel] = tuple(prefixes)
+    findings: list[str] = []
+    for row in trace_rows:
+        findings.extend(_check_row_bmc_source_linkage(row, waivers, linked_map, prefix_map))
     return findings
 
 
@@ -415,6 +517,63 @@ def _extract_typeok_conjuncts(defs: dict[str, str]) -> set[str]:
     return conjuncts
 
 
+def _parse_tla_var_domain(expr: str) -> tuple[str, str, frozenset[str]] | None:
+    """Parse a `TLA+` variable membership or equality atom into `(var, op, literals)`.
+
+    @satisfies REQ-VG-005-06
+    """
+    norm = " ".join(expr.split()).strip()
+    while norm.startswith("(") and norm.endswith(")"):
+        norm = norm[1:-1].strip()
+    match = _TLA_SET_ATOM_RE.fullmatch(norm)
+    if match:
+        var = " ".join(match.group(1).split())
+        op = "in" if match.group(2) == "\\in" else "notin"
+        items = frozenset(tok.strip() for tok in re.findall(_TLA_LIT_PAT, match.group(3)))
+        return var, op, items
+    match = _TLA_EQ_ATOM_RE.fullmatch(norm)
+    if match:
+        var = " ".join(match.group(1).split())
+        op = "in" if match.group(2) == "=" else "notin"
+        return var, op, frozenset({match.group(3).strip()})
+    return None
+
+
+def _domains_imply(
+    left_dom: tuple[str, str, frozenset[str]],
+    right_dom: tuple[str, str, frozenset[str]],
+) -> bool:
+    """Return True when one parsed variable domain constraint implies another.
+
+    @satisfies REQ-VG-005-06
+    """
+    if left_dom[0] != right_dom[0]:
+        return False
+    _, l_op, l_set = left_dom
+    _, r_op, r_set = right_dom
+    if l_op == "in" and r_op == "in":
+        return l_set <= r_set
+    if l_op == "in" and r_op == "notin":
+        return l_set.isdisjoint(r_set)
+    return l_op == "notin" and r_op == "notin" and r_set <= l_set
+
+
+def _is_implication_tautology(body: str) -> bool:
+    """Return True when a `TLA+` implication holds unconditionally from syntax alone.
+
+    @satisfies REQ-VG-005-06
+    """
+    norm = " ".join(body.split()).strip().strip("()") if body.strip().startswith("(") else " ".join(body.split()).strip()
+    if "=>" not in norm:
+        return False
+    lhs, rhs = (part.strip() for part in norm.split("=>", 1))
+    if lhs == rhs or _TLA_TAUTOLOGY_RE.fullmatch(rhs) or lhs in ("FALSE", "(FALSE)"):
+        return True
+    left_dom = _parse_tla_var_domain(lhs)
+    right_dom = _parse_tla_var_domain(rhs)
+    return left_dom is not None and right_dom is not None and _domains_imply(left_dom, right_dom)
+
+
 def _find_tautology_invariants(rel: str, spec_text: str, invariants: list[str]) -> list[str]:
     """Reject configured `TLA+` invariants that are trivially true or duplicate `TypeOK`.
 
@@ -428,7 +587,7 @@ def _find_tautology_invariants(rel: str, spec_text: str, invariants: list[str]) 
         body = defs.get(inv, "")
         if not body:
             continue
-        if _TLA_TAUTOLOGY_RE.fullmatch(body):
+        if _TLA_TAUTOLOGY_RE.fullmatch(body) or _is_implication_tautology(body):
             findings.append(f"Tautological TLA+ invariant '{inv}' in {rel}: {body}")
             continue
         if inv == "TypeOK" or not typeok_conjuncts:
@@ -595,6 +754,7 @@ def audit_proof_hygiene(config: VanguardConfig, trace_rows: list[dict[str, Any]]
         *smt_findings,
         *_audit_bmc_harnesses(config, harnesses, trace_rows),
         *_audit_bmc_component_linkage(config, harnesses, trace_rows),
+        *_audit_bmc_source_linkage(config, harnesses, trace_rows),
         *_audit_bmc_mutator_coverage(config, harnesses, trace_rows),
         *_audit_shared_leaf_smt_proofs(config, trace_rows),
         *_audit_formal_enum_coverage(config, trace_rows),

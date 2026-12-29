@@ -1,0 +1,16 @@
+{
+  "row": {
+    "id": "REQ-CORPUS-01",
+    "runtime_test": "tests/test_privacy.py",
+    "test_categories": ["unit"],
+    "test_targets": ["unit_core"]
+  },
+  "gates_by_id": {
+    "unit_core": {
+      "id": "unit_core",
+      "category": "unit",
+      "driver": "python_unittest",
+      "details": {"targets": ["tests.test_other", "tests.test_privacy"]}
+    }
+  }
+}

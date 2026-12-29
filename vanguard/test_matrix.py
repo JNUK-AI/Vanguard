@@ -373,6 +373,50 @@ def _gate_satisfies_closure(gate: dict[str, Any]) -> bool:
     )
 
 
+def _python_test_module_from_path(raw_path: str) -> str | None:
+    """Convert a relative tests/*.py path to its dotted Python unittest module name.
+
+    @satisfies REQ-VG-011-15
+    """
+    norm = raw_path.strip().replace("\\", "/")
+    if not norm.endswith(".py") or "/" not in norm:
+        return None
+    parts = pathlib.PurePosixPath(norm).parts
+    if pathlib.PurePosixPath(norm).is_absolute() or ".." in parts or not parts or parts[0] != "tests":
+        return None
+    return norm[:-3].replace("/", ".")
+
+
+def _check_python_runtime_test_targets(
+    row: dict[str, Any],
+    gates_by_id: dict[str, dict[str, Any]],
+    errors: list[str],
+) -> None:
+    """Verify traced Python unittest runtimeTest modules appear in declared passing testTargets.
+
+    @satisfies REQ-VG-011-15
+    """
+    raw_rt = str(row.get("runtime_test", "")).strip()
+    req_targets = list(row.get("test_targets", []))
+    py_gates = [
+        gates_by_id[t]
+        for t in req_targets
+        if t in gates_by_id and gates_by_id[t].get("driver") in {"python_unittest", "python_coverage"}
+    ]
+    if not raw_rt or not py_gates:
+        return
+    executed = {str(m) for g in py_gates for m in g.get("details", {}).get("targets", [])}
+    for part in raw_rt.split(","):
+        mod = _python_test_module_from_path(part)
+        if mod is None:
+            continue
+        covered = mod in executed or any(mod.startswith(t + ".") or t.startswith(mod + ".") for t in executed)
+        if not covered:
+            errors.append(
+                f"{row['id']}: Python runtimeTest '{part.strip()}' ({mod}) is absent from declared Python testTargets {req_targets}"
+            )
+
+
 def verify_executed_test_closure(trace_rows: list[dict[str, Any]], matrix_report: dict[str, Any]) -> None:
     """Verify every requirement's declared test categories and targets executed with >0 checks.
 
@@ -387,6 +431,7 @@ def verify_executed_test_closure(trace_rows: list[dict[str, Any]], matrix_report
     errors: list[str] = []
     for row in trace_rows:
         _check_requirement_test_closure(row, gates_by_id, cats_passed, errors)
+        _check_python_runtime_test_targets(row, gates_by_id, errors)
     if errors:
         for err in errors:
             print(f"[FAIL] {err}", file=sys.stderr)

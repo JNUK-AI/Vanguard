@@ -307,6 +307,9 @@ class ManifestSchemaTests(unittest.TestCase):
                     "require_formal_enum_coverage": True,
                     "formal_enum_coverage_waivers": ["REQ-DM-001-01"],
                     "require_owned_proof_waivers": True,
+                    "require_bmc_source_linkage": True,
+                    "bmc_source_linkage_prefixes": ["userspace/drivers/"],
+                    "bmc_source_linkage_waivers": ["REQ-DM-001-02"],
                 },
                 "dag": {
                     "forbid_unused_dag_edges": True,
@@ -316,6 +319,30 @@ class ManifestSchemaTests(unittest.TestCase):
                 "sanitisers": {"required_stateful_fuzz_modules": ["posix", "ipc"]},
             }
         )
+
+    def test_rejects_duplicate_doxygen_ast_profile_names_and_dirs(self) -> None:
+        disjoint = (
+            '[[doxygen.ast_profiles]]\nname = "a"\n'
+            'umbrella_header_dirs = ["a/include"]\ntu_dirs = ["a/src"]\n'
+            '[[doxygen.ast_profiles]]\nname = "b"\n'
+            'umbrella_header_dirs = ["b/include"]\ntu_dirs = ["b/src"]\n'
+        )
+        validate_manifest_schema(tomllib.loads(disjoint))
+        dup_name = (
+            '[[doxygen.ast_profiles]]\nname = "dup"\numbrella_header_dirs = ["a/include"]\n'
+            '[[doxygen.ast_profiles]]\nname = "dup"\numbrella_header_dirs = ["b/include"]\n'
+        )
+        self._assert_rejected(dup_name, "Duplicate doxygen.ast_profiles name")
+        dup_umb = (
+            '[[doxygen.ast_profiles]]\nname = "a"\numbrella_header_dirs = ["shared/include"]\n'
+            '[[doxygen.ast_profiles]]\nname = "b"\numbrella_header_dirs = ["shared/include/"]\n'
+        )
+        self._assert_rejected(dup_umb, "Duplicate umbrella_header_dirs entry")
+        dup_tu = (
+            '[[doxygen.ast_profiles]]\nname = "a"\ntu_dirs = ["shared/src"]\n'
+            '[[doxygen.ast_profiles]]\nname = "b"\ntu_dirs = ["shared/src"]\n'
+        )
+        self._assert_rejected(dup_tu, "Duplicate tu_dirs entry")
 
 
 if __name__ == "__main__":

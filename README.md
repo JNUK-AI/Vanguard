@@ -178,7 +178,7 @@ Add `// @esbmc-extra-flags: --memlimit ... --timeout ...` to override the defaul
 
 Guard each `BMC` vacuity probe assertion with `vacuity_macro` (`#ifdef BMC_VACUITY_PROBE`) and pass the configured identifier (`__ESBMC_assert(0, "VANGUARD_VACUITY_PROBE");`). Add `// @esbmc-vacuity-probe-id: <ID>` to override the identifier for one harness. Vanguard rejects unrelated property failures, solver errors, crashes, and timeouts as inconclusive.
 
-Under `[proofs]`, Vanguard also enforces `BMC` and `TLA+` hygiene flags (`forbid_bmc_silent_assume_return`, `require_bmc_symbolic_inputs`, `bmc_static_harnesses`, `forbid_no_unwinding_assertions`, `unwinding_waivers`, `require_bmc_component_linkage`, `bmc_linkage_prefixes`, `forbid_tla_tautology_invariants`, `require_all_tla_liveness`, `require_liveness_for_named_tla`).
+Under `[proofs]`, Vanguard also enforces `BMC` and `TLA+` hygiene flags (`forbid_bmc_silent_assume_return`, `require_bmc_symbolic_inputs`, `bmc_static_harnesses`, `forbid_no_unwinding_assertions`, `unwinding_waivers`, `require_bmc_component_linkage`, `bmc_linkage_prefixes`, `require_bmc_source_linkage`, `bmc_source_linkage_prefixes`, `bmc_source_linkage_waivers`, `forbid_tla_tautology_invariants`, `require_all_tla_liveness`, `require_liveness_for_named_tla`).
 
 ## Full-Spectrum Testing Taxonomy
 
@@ -236,7 +236,7 @@ The installed Git hook templates dispatch `vanguard.py hook-run <hook-name>` and
 
 ```toml
 [hooks.pre_commit]
-gates = ["format", "ste100", "code-standards"]
+gates = ["format", "ste100", "code-standards", "dag", "escape-check", "rule-audit", "rule-test"]
 
 [hooks.commit_msg]
 gates = ["commit-report"]
@@ -256,7 +256,8 @@ Configure declarative ABI equivalence, Doxygen AST profiles, and module `DAG` is
 
 - `[abi]`: Declare `[[abi.enums]]` (`sysml_file`, `sysml_part`, `cpp_file`, `cpp_enum`, `ordinal_fallback`, `group`) and `[[abi.constants]]` (`constexpr`, `sizeof`, `offsetof`, and `derived` `add`/`sub` expressions).
 - `[doxygen]`: Set `doxyfile`, `project_roots`, and `[[doxygen.ast_profiles]]` (`name`, `flags` supporting `{source_root}` and `{clang_resource_dir}`, `umbrella_header_dirs`, `tu_dirs`).
-- `[dag]`: Set `sysml_file`, `spec_name` (`ModuleDagSpec`), and `python_package` for Python import checks. For C++ modules, configure `scan_roots`, `extensions`, `include_regex`, `module_path_regex`, and `[[dag.library_isolation]]`.
+- `[format]`: Set `formatter` to resolve a pinned `clang-format` binary and configure `[[format.targets]]` directories and extensions.
+- `[dag]`: Set `sysml_file`, `spec_name` (`ModuleDagSpec`), `enforce_in_sysml_verify`, and `python_package` for Python import checks. For C++ modules, configure `scan_roots`, `extensions`, `include_regex`, `module_path_regex`, and `[[dag.library_isolation]]`.
 
 ## Release Evidence, Offline Environments, and Assurance Governance
 
@@ -369,7 +370,7 @@ python3 vanguard.py incident-eval .
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): Pipeline stages, module map, traceability layers, test matrix, and proof summary.
 - [AGENTS.md](AGENTS.md): Contributor and agent workflow, requirement ownership map, and mandatory checks.
-- [verification/CORRESPONDENCE_AUDIT.md](verification/CORRESPONDENCE_AUDIT.md): Level 1 formal verification correspondence matrix for all `180` requirements.
+- [verification/CORRESPONDENCE_AUDIT.md](verification/CORRESPONDENCE_AUDIT.md): Level 1 formal verification correspondence matrix for all `275` requirements.
 - [docs/guides/incident-escalation-migration.md](docs/guides/incident-escalation-migration.md): Opt-in migration guide for automatic incident escalation in consuming repositories.
 - [docs/guides/evidence-migration.md](docs/guides/evidence-migration.md): Migration guide from legacy v1 reports to typed v2 release bundles.
 - [docs/guides/offline-environment-operator.md](docs/guides/offline-environment-operator.md): Offline `OCI` environment build, inventory, and qualification operator guide.

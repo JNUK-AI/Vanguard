@@ -47,9 +47,17 @@ def _write_cfg(root: pathlib.Path, extra: str = "") -> dict[str, object]:
     return resolve_code_standards_config(load_config(root))
 
 
+def _is_coverage_traced() -> bool:
+    """Return True when legacy trace hooks or PEP 669 coverage monitoring are active."""
+    if sys.gettrace() is not None:
+        return True
+    mon = getattr(sys, "monitoring", None)
+    return mon is not None and mon.get_tool(mon.COVERAGE_ID) is not None
+
+
 class CppPerformanceAndScalingTests(unittest.TestCase):
     def test_declaration_heavy_headers_do_not_stall_and_scale_linearly(self) -> None:
-        budget_ms = 500.0 if sys.gettrace() is not None else 50.0
+        budget_ms = 500.0 if _is_coverage_traced() else 50.0
         sizes = (25, 50, 100, 200)
         timings_ms: list[float] = []
         for size in sizes:
@@ -65,7 +73,7 @@ class CppPerformanceAndScalingTests(unittest.TestCase):
         self.assertLess(timings_ms[-1] / floor, 16.0, f"Superlinear scaling: {list(zip(sizes, timings_ms))}")
 
     def test_adversarial_backtracking_shapes_finish_fast(self) -> None:
-        budget_ms = 500.0 if sys.gettrace() is not None else 50.0
+        budget_ms = 500.0 if _is_coverage_traced() else 50.0
         cases = {
             "comment_block": "\n".join("// " + "x" * 70 for _ in range(200)) + "\nvoid foo(int a, int b);\n",
             "blank_lines": "\n".join(" " * 80 for _ in range(100)) + "\nint x = 1;\n",

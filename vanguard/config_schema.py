@@ -306,6 +306,35 @@ def _validate_gate_semantics(gates: list[dict[str, Any]]) -> None:
             raise ManifestSchemaError(f"Key '{prefix}.target' must use 'module:callable'")
 
 
+def _validate_doxygen_ast_profiles(profiles: list[dict[str, Any]]) -> None:
+    """Reject duplicate profile names and shared header or TU dirs across AST profiles.
+
+    @satisfies REQ-VG-006-06
+    """
+    seen_names: set[str] = set()
+    seen_dirs: dict[str, dict[str, str]] = {"umbrella_header_dirs": {}, "tu_dirs": {}}
+    for idx, profile in enumerate(profiles):
+        if not isinstance(profile, dict):
+            continue
+        cur_label = str(profile.get("name", "")).strip() or f"ast_profiles[{idx}]"
+        if cur_label in seen_names:
+            raise ManifestSchemaError(f"Duplicate doxygen.ast_profiles name '{cur_label}'")
+        seen_names.add(cur_label)
+        for field in ("umbrella_header_dirs", "tu_dirs"):
+            entries = profile.get(field)
+            if not isinstance(entries, list):
+                continue
+            mapping = seen_dirs[field]
+            for raw_dir in entries:
+                norm = str(raw_dir).strip().rstrip("/")
+                if norm in mapping:
+                    prev_label = mapping[norm]
+                    raise ManifestSchemaError(
+                        f"Duplicate {field} entry '{norm}' across doxygen.ast_profiles '{prev_label}' and '{cur_label}'"
+                    )
+                mapping[norm] = cur_label
+
+
 def _validate_semantic_constraints(raw: dict[str, Any]) -> None:
     """Run semantic range, regex, duplicate-ID, and per-driver checks across manifest tables.
 
@@ -318,6 +347,9 @@ def _validate_semantic_constraints(raw: dict[str, Any]) -> None:
     testing = raw.get("testing")
     if isinstance(testing, dict) and isinstance(testing.get("gates"), list):
         _validate_gate_semantics(testing["gates"])
+    doxygen = raw.get("doxygen")
+    if isinstance(doxygen, dict) and isinstance(doxygen.get("ast_profiles"), list):
+        _validate_doxygen_ast_profiles(doxygen["ast_profiles"])
 
 
 def _validate_environment_section(env_table: dict[str, Any]) -> None:

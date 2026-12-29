@@ -29,6 +29,9 @@ ALLOWED_HOOK_GATES: frozenset[str] = frozenset({
     "sanitisers",
     "sanitizers",  # uk-compat
     "dag",
+    "escape-check",
+    "rule-audit",
+    "rule-test",
     "test-matrix",
     "commit-report",
     "code-standards",
@@ -161,13 +164,43 @@ def load_hook_module(config: VanguardConfig) -> ModuleType | None:
     return module
 
 
+def _resolve_git_hooks_dir(source_root: pathlib.Path) -> pathlib.Path:
+    """Resolve the Git hooks directory for regular repos, submodules, and worktrees.
+
+    @satisfies REQ-VG-010-01
+    """
+    root = source_root.resolve()
+    dot_git = root / ".git"
+    if not dot_git.is_file():
+        return dot_git / "hooks"
+    text = dot_git.read_text(encoding="utf-8", errors="replace").strip()
+    if not text.startswith("gitdir:"):
+        return dot_git / "hooks"
+    raw_target = text.partition(":")[2].strip()
+    if not raw_target:
+        return dot_git / "hooks"
+    target = pathlib.Path(raw_target)
+    git_dir = target.resolve() if target.is_absolute() else (root / target).resolve()
+    if not git_dir.is_dir():
+        return dot_git / "hooks"
+    commondir_file = git_dir / "commondir"
+    if commondir_file.is_file():
+        common_raw = commondir_file.read_text(encoding="utf-8", errors="replace").strip()
+        if common_raw:
+            common_path = pathlib.Path(common_raw)
+            common_dir = common_path.resolve() if common_path.is_absolute() else (git_dir / common_path).resolve()
+            if (common_dir / "hooks").is_dir():
+                return common_dir / "hooks"
+    return git_dir / "hooks"
+
+
 def _install_hook_template(source_root: pathlib.Path, template_name: str, vanguard_rel: str) -> int:
-    """Render and copy one Vanguard Git hook template into .git/hooks/<template_name>.
+    """Render and copy one Vanguard Git hook template into the resolved Git hooks directory.
 
     @satisfies REQ-VG-010-01
     """
     src_hook = VANGUARD_ROOT / "templates" / template_name
-    dst_hook = source_root.resolve() / ".git" / "hooks" / template_name
+    dst_hook = _resolve_git_hooks_dir(source_root) / template_name
     if not src_hook.is_file():
         print(f"ERROR: hook template missing at {src_hook}", file=sys.stderr)
         return 1

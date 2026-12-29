@@ -231,7 +231,7 @@ package VanguardArchitecture {
         attribute proofsDeps : String = "config, toolchain";
         attribute python_coverageDeps : String = "";
         attribute release_assuranceDeps : String = "config, evidence_identity, evidence_schema, test_matrix, test_matrix_runtime";
-        attribute rule_corpusDeps : String = "adjudication, config, rule_registry, test_matrix_runtime";
+        attribute rule_corpusDeps : String = "adjudication, config, config_schema, escape_registry, proof_hygiene, rule_registry, test_matrix, test_matrix_runtime";
         attribute rule_promotionDeps : String = "assurance_history, config, rule_corpus, rule_registry";
         attribute rule_registryDeps : String = "config, escape_registry";
         attribute sanitisers_checkDeps : String = "config";
@@ -249,8 +249,10 @@ package VanguardArchitecture {
         attribute traceabilityDeps : String = "config, sysml, test_matrix, traceability_audit, traceability_granularity";
         attribute traceability_auditDeps : String = "config, sysml, traceability_granularity";
         attribute traceability_granularityDeps : String = "config, ste100_check, sysml";
-        attribute workbench_apiDeps : String = "config, workbench_editor, workbench_model, workbench_trace, workbench_validate";
+        attribute workbench_apiDeps : String = "config, workbench_editor, workbench_evidence, workbench_export, workbench_trace, workbench_validate";
         attribute workbench_editorDeps : String = "config, sysml, workbench_model";
+        attribute workbench_evidenceDeps : String = "";
+        attribute workbench_exportDeps : String = "config, workbench_model";
         attribute workbench_modelDeps : String = "config, dag_check, sysml, traceability_granularity";
         attribute workbench_serverDeps : String = "config, workbench_api, workbench_model";
         attribute workbench_traceDeps : String = "config, sysml, traceability, traceability_audit, traceability_granularity, workbench_model";

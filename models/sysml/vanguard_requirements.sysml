@@ -255,6 +255,17 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-005-09'> BmcSourceLinkageHygiene :> ProofClosureAndVacuity {
+        doc /* Vanguard shall verify that BMC harnesses link traced component implementation sources through directives or includes. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "BMC Source Linkage Hygiene";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-006'> FailClosedCliAndConfig {
         doc /* Vanguard shall load TOML configuration deterministically and fail closed on verification errors. */
         @NormativeRef {
@@ -811,6 +822,17 @@ package VanguardRequirements {
             'standard' = "ISO/IEC/IEEE 29119";
             volume = "1";
             clause = "Per-Gate Coverage Outputs";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-15'> PythonRuntimeTestModuleClosure :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall verify that Python unittest runtimeTest modules appear in at least one declared passing test target. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "Executed Runtime Test Module Closure";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }

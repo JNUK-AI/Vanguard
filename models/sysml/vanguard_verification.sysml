@@ -411,6 +411,24 @@ package VanguardVerification {
         }
     }
 
+    verification def VerifyBmcSourceLinkageHygiene {
+        doc /* Traces BMC implementation source linkage audits for component harnesses to SMT and tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-005-09";
+            parentRequirementId = "REQ-VG-005";
+            subsystem = "Proofs";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/proof_hygiene.py";
+            smtProof = "verification/smt/proof_hygiene_soundness.py";
+            bmcProof = "";
+            tlaModel = "verification/tla/VanguardGatePipeline.tla";
+            runtimeTest = "tests/test_proof_hygiene.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
     verification def VerifyCliAndConfig {
         doc /* Parent trace for fail-closed CLI orchestration and TOML config loading. */
         @VerificationTrace {
@@ -1194,6 +1212,24 @@ package VanguardVerification {
             runtimeTest = "tests/test_coverage_validation.py";
             testCategories = "unit, integration, coverage";
             testTargets = "unit_core, integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyPythonRuntimeTestModuleClosure {
+        doc /* Traces Python runtimeTest module presence inside declared passing test targets to SMT and tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-011-15";
+            parentRequirementId = "REQ-VG-011";
+            subsystem = "Testing";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/test_matrix.py";
+            smtProof = "verification/smt/test_taxonomy_soundness.py";
+            bmcProof = "";
+            tlaModel = "verification/tla/VanguardGatePipeline.tla";
+            runtimeTest = "tests/test_assurance_gates.py";
+            testCategories = "unit, coverage";
+            testTargets = "unit_core, coverage_python";
         }
     }
 

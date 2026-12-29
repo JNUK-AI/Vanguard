@@ -7,7 +7,7 @@
   "environment": "native-linux-x86_64",
   "expected_behaviour": "incident-eval results mode verifies complete candidate identity unconditionally, rejects reduced custom policies and invalid schema versions, and preserves input files when output paths overlap inputs.",
   "actual_behaviour": "At revision 24842536d10e050001cec81f131767f2df3391c6, incident-eval exited 0 with QUALIFIED on omitted identity, empty expected identity, a reduced one-scenario custom policy, and a bogus schema_version, and unlinked the input file when --json-out equalled --results.",
-  "reproduction": "See build/verification/harness-agnostic/before_repro.json (checks H1-H5 against revision 24842536d10e050001cec81f131767f2df3391c6).",
+  "reproduction": "See tests/test_incident_eval.py and docs/reports/commits/2026-12-27-harness-agnostic-qualification.md (checks H1-H5 against revision 24842536d10e050001cec81f131767f2df3391c6).",
   "severity": "high",
   "violated_obligation": "REQ-VG-021-08",
   "primary_cause": "ESC-ENFORCE",
@@ -19,7 +19,8 @@
   "correction_ref": "vanguard/incident_eval.py",
   "verification_link": "tests/test_incident_eval.py",
   "evidence_refs": [
-    "build/verification/harness-agnostic/before_repro.json",
+    "docs/reports/commits/2026-12-27-harness-agnostic-qualification.md",
+    "tests/test_incident_eval.py",
     "vanguard/incident_eval.py",
     "vanguard/incident_eval_policy.py",
     "vanguard/incident_eval_evidence.py",

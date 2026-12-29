@@ -95,16 +95,35 @@ def load_escape_records(escapes_dir: pathlib.Path) -> tuple[list[dict[str, Any]]
     return records, errors
 
 
-def _missing_offline_paths(source_root: pathlib.Path, paths: list[Any], label: str, name: str) -> list[str]:
-    """Return errors for non-empty relative evidence paths absent beneath source_root.
+_EPHEMERAL_ROOTS: frozenset[str] = frozenset({"build", ".cache", "__pycache__", "tmp"})
+
+
+def _is_ephemeral_evidence_path(raw_ref: str) -> bool:
+    """Return True when an evidence path is absolute, escapes root, or points at build caches.
 
     @satisfies REQ-VG-018-01
     """
-    return [
-        f"{name}: missing offline {label} '{ref}'"
-        for ref in paths
-        if isinstance(ref, str) and ref.strip() and not (source_root / ref).exists()
-    ]
+    norm = raw_ref.strip().replace("\\", "/")
+    posix = pathlib.PurePosixPath(norm)
+    if posix.is_absolute() or ".." in posix.parts:
+        return True
+    return bool(posix.parts) and posix.parts[0] in _EPHEMERAL_ROOTS
+
+
+def _missing_offline_paths(source_root: pathlib.Path, paths: list[Any], label: str, name: str) -> list[str]:
+    """Return errors for ephemeral, non-portable, or missing offline evidence paths.
+
+    @satisfies REQ-VG-018-01
+    """
+    errors: list[str] = []
+    for ref in paths:
+        if not isinstance(ref, str) or not ref.strip():
+            continue
+        if _is_ephemeral_evidence_path(ref):
+            errors.append(f"{name}: ephemeral or non-portable {label} '{ref}'")
+        elif not (source_root / ref).exists():
+            errors.append(f"{name}: missing offline {label} '{ref}'")
+    return errors
 
 
 def validate_escape_schema(record: dict[str, Any], source_root: pathlib.Path) -> list[str]:

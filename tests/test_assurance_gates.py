@@ -335,6 +335,45 @@ class TestAssuranceDriversAndSchema(unittest.TestCase):
             self.assertTrue(_check_required_stateful_modules(root, {"required_stateful_fuzz_modules": ["posix"]}, stateful))
             self.assertFalse(_check_required_stateful_modules(root, {"required_stateful_fuzz_modules": ["posix", "ipc"]}, stateful))
 
+    def test_python_runtime_test_module_closure(self) -> None:
+        """Reject Python runtimeTest modules absent from declared passing Python testTargets."""
+        from vanguard.test_matrix import verify_executed_test_closure
+
+        row = {
+            "id": "REQ-TEST-01",
+            "runtime_test": "tests/test_privacy.py",
+            "test_categories": ["unit"],
+            "test_targets": ["unit_core"],
+        }
+        missing_report = {
+            "gates": [
+                {
+                    "id": "unit_core",
+                    "category": "unit",
+                    "driver": "python_unittest",
+                    "status": "PASS",
+                    "tests_run": 1,
+                    "details": {"passed": 1, "targets": ["tests.test_other"]},
+                }
+            ]
+        }
+        with self.assertRaises(RuntimeError):
+            verify_executed_test_closure([row], missing_report)
+
+        wired_report = {
+            "gates": [
+                {
+                    "id": "unit_core",
+                    "category": "unit",
+                    "driver": "python_unittest",
+                    "status": "PASS",
+                    "tests_run": 1,
+                    "details": {"passed": 1, "targets": ["tests.test_other", "tests.test_privacy"]},
+                }
+            ]
+        }
+        verify_executed_test_closure([row], wired_report)
+
 
 if __name__ == "__main__":
     unittest.main()

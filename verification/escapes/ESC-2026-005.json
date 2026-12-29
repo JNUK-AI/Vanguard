@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "escape_id": "ESC-2026-005",
+  "project": "vanguard",
+  "observed_revision": "c5b245dcfed2835d2a05f7f7e288559cf1de5c73",
+  "vanguard_revision": "c5b245dcfed2835d2a05f7f7e288559cf1de5c73",
+  "environment": "native-linux-x86_64",
+  "expected_behaviour": "Every traced Python unittest runtimeTest executes in a declared passing target and governance gates run during sysml-verify.",
+  "actual_behaviour": "tests/test_incident_eval_privacy.py was traced on REQ-VG-021-10 and REQ-VG-021-11 without appearing in unit_core, coverage_python, or resilience_faults. Governance gates dag, escape-check, rule-audit, and rule-test were not enforced inside sysml-verify.",
+  "reproduction": "Inspect vanguard.toml testing gate targets against vanguard_verification.sysml runtimeTest entries at revision c5b245d, then run python3 -m unittest tests.test_assurance_gates.TestAssuranceFuzzAndBmcPolicies.test_python_runtime_test_module_closure.",
+  "severity": "medium",
+  "violated_obligation": "REQ-VG-011-15",
+  "primary_cause": "ESC-ENFORCE",
+  "secondary_causes": ["ESC-TEST", "ESC-CONFIG"],
+  "exposure_class": "pre_release",
+  "state": "validated",
+  "disposition": "prevented",
+  "disposition_rationale": "vanguard.toml now executes tests.test_incident_eval_privacy, verify_executed_test_closure checks Python runtimeTest target membership, and sysml-verify executes dag, escape-check, rule-audit, and rule-test.",
+  "correction_ref": "vanguard/test_matrix.py",
+  "verification_link": "tests/test_assurance_gates.py",
+  "evidence_refs": [
+    "tests/test_incident_eval_privacy.py",
+    "tests/test_assurance_gates.py",
+    "tests/test_self_verification.py"
+  ]
+}

@@ -16,12 +16,15 @@ from .config import VanguardConfig, load_config
 from .coverage_check import run_coverage_check
 from .dag_check import run_dag_check
 from .doxygen_check import run_doxygen_check
+from .escape_registry import run_escape_check_cli
 from .format_check import run_format_check
 from .hooks import HookRunContext, install_pre_commit_hook, load_hook_module, run_hook_gates
 from .project_init import InitOptions, format_init_summary, init_project
 from .proof_hygiene import audit_proof_hygiene
 from .proofs import check_smt_coverage, run_bmc_proofs, run_smt_proofs, run_tla_checks, verify_executed_proofs
 from .release_assurance import build_release_bundle, write_release_bundle
+from .rule_corpus import run_rule_test_cli
+from .rule_registry import run_rule_audit_cli
 from .sanitisers_check import run_sanitisers_check
 from .ste100_check import run_ste100_check
 from .sysml import validate_sysml_models
@@ -57,6 +60,21 @@ def _run_post_trace_hooks(
         if isinstance(extra, dict):
             extra_report.update(extra)
     return extra_report
+
+
+def _run_governance_and_dag_gates(config: VanguardConfig) -> None:
+    """Execute DAG, escape registry, rule registry, and rule corpus gates inside sysml-verify.
+
+    @satisfies REQ-VG-006-14
+    """
+    if bool(config.dag) and bool(config.dag.get("enforce_in_sysml_verify", True)) and run_dag_check(config) != 0:
+        raise RuntimeError("Module DAG and isolation gate failed")
+    if (config.source_root / "verification" / "escapes").is_dir() and run_escape_check_cli(config.source_root, config.config_path) != 0:
+        raise RuntimeError("Escape registry check failed")
+    if (config.source_root / "verification" / "rules" / "registry.json").is_file() and run_rule_audit_cli(config.source_root, config.config_path) != 0:
+        raise RuntimeError("Verification rule registry audit failed")
+    if (config.source_root / "verification" / "rules" / "corpus_manifest.json").is_file() and run_rule_test_cli(config.source_root, config.config_path) != 0:
+        raise RuntimeError("Rule corpus verification failed")
 
 
 def _run_sysml_proofs_and_gates(
@@ -95,6 +113,8 @@ def _run_sysml_proofs_and_gates(
     if bool(config.commit_report.get("enforce_in_sysml_verify", False)):
         if run_commit_report_check(config, rev="HEAD") != 0:
             raise RuntimeError("Commit engineering report gate failed for HEAD")
+
+    _run_governance_and_dag_gates(config)
 
     return smt_results, tla_results, bmc_results, test_matrix_report
 
@@ -297,6 +317,9 @@ def _dispatch_hook_gate(gate: str, config: VanguardConfig, context: HookRunConte
         "ste100": lambda: run_ste100_check(config, context.build_dir),
         "code-standards": lambda: run_code_standards_check(config, context.build_dir),
         "dag": lambda: run_dag_check(config),
+        "escape-check": lambda: run_escape_check_cli(config.source_root, config.config_path),
+        "rule-audit": lambda: run_rule_audit_cli(config.source_root, config.config_path),
+        "rule-test": lambda: run_rule_test_cli(config.source_root, config.config_path),
         "doxygen": lambda: run_doxygen_check(config, _resolve_required_build_dir(config, context.build_dir, gate)),
         "coverage": lambda: run_coverage_check(config, _resolve_required_build_dir(config, context.build_dir, gate)),
         "sanitisers": lambda: run_sanitisers_check(config, _resolve_required_build_dir(config, context.build_dir, gate)),
@@ -315,11 +338,7 @@ def _cmd_hook_run(args: argparse.Namespace) -> int:
     """
     try:
         config = load_config(args.source_root, args.config)
-        context = HookRunContext(
-            hook_name=args.hook_name,
-            build_dir=args.build_dir,
-            commit_msg_file=args.commit_msg_file,
-        )
+        context = HookRunContext(hook_name=args.hook_name, build_dir=args.build_dir, commit_msg_file=args.commit_msg_file)
         return run_hook_gates(config, context, _dispatch_hook_gate)
     except (RuntimeError, ValueError, OSError) as exc:
         print(f"hook-run FAILED: {exc}", file=sys.stderr)
@@ -333,12 +352,8 @@ def _register_hook_parsers(sub: argparse._SubParsersAction[argparse.ArgumentPars
     """
     p_hook = sub.add_parser("install-hooks", help="Install Git pre-commit, commit-msg, and pre-push hook templates")
     p_hook.add_argument("source_root", type=pathlib.Path)
-
     p_run = sub.add_parser("hook-run", help="Execute manifest-configured gates for a Git hook")
-    p_run.add_argument(
-        "hook_name",
-        choices=("pre-commit", "commit-msg", "pre-push", "pre_commit", "commit_msg", "pre_push"),
-    )
+    p_run.add_argument("hook_name", choices=("pre-commit", "commit-msg", "pre-push", "pre_commit", "commit_msg", "pre_push"))
     p_run.add_argument("source_root", type=pathlib.Path, nargs="?", default=pathlib.Path("."))
     p_run.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
     p_run.add_argument("--config", type=pathlib.Path, default=None)
@@ -353,16 +368,8 @@ def _cmd_workbench(args: argparse.Namespace) -> int:
     try:
         config = load_config(args.source_root, args.config)
         build_dir = args.build_dir.resolve() if args.build_dir else None
-        return serve_workbench(
-            config,
-            host=str(args.host),
-            port=int(args.port),
-            options={
-                "build_dir": build_dir,
-                "read_only": bool(args.read_only),
-                "no_browser": bool(args.no_browser),
-            },
-        )
+        opts = {"build_dir": build_dir, "read_only": bool(args.read_only), "no_browser": bool(args.no_browser)}
+        return serve_workbench(config, host=str(args.host), port=int(args.port), options=opts)
     except (RuntimeError, ValueError, OSError) as exc:
         print(f"workbench FAILED: {exc}", file=sys.stderr)
         return 1
@@ -496,15 +503,7 @@ def _cmd_rule_test(args: argparse.Namespace) -> int:
 
     @satisfies REQ-VG-006-15
     """
-    from .rule_corpus import run_rule_test_cli
-
-    return run_rule_test_cli(
-        args.source_root,
-        args.config,
-        args.manifest,
-        rule_id=args.rule_id,
-        profile=args.profile,
-    )
+    return run_rule_test_cli(args.source_root, args.config, args.manifest, rule_id=args.rule_id, profile=args.profile)
 
 
 def _register_portfolio_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -745,36 +744,24 @@ def main(argv: list[str] | None = None) -> int:
     """
     args = build_parser().parse_args(argv)
     direct_handlers = {
-        "sysml-verify": _cmd_sysml_verify,
-        "install-hooks": lambda a: install_pre_commit_hook(a.source_root),
-        "hook-run": _cmd_hook_run,
-        "commit-report": _cmd_commit_report,
-        "code-standards": _cmd_code_standards,
-        "init-project": _cmd_init_project,
-        "workbench": _cmd_workbench,
-        "release-bundle": _cmd_release_bundle,
-        "evidence-check": _cmd_evidence_check,
-        "environment-check": _cmd_environment_check,
-        "escape-check": _cmd_escape_check,
-        "rule-audit": _cmd_rule_audit,
-        "rule-test": _cmd_rule_test,
-        "assurance-history": _cmd_assurance_history,
+        "sysml-verify": _cmd_sysml_verify, "install-hooks": lambda a: install_pre_commit_hook(a.source_root),
+        "hook-run": _cmd_hook_run, "commit-report": _cmd_commit_report,
+        "code-standards": _cmd_code_standards, "init-project": _cmd_init_project,
+        "workbench": _cmd_workbench, "release-bundle": _cmd_release_bundle,
+        "evidence-check": _cmd_evidence_check, "environment-check": _cmd_environment_check,
+        "escape-check": _cmd_escape_check, "rule-audit": _cmd_rule_audit,
+        "rule-test": _cmd_rule_test, "assurance-history": _cmd_assurance_history,
         "consumer-check": _cmd_consumer_check, "assurance-debt": _cmd_assurance_debt,
         "incident-policy": _cmd_incident_policy, "incident-eval": _cmd_incident_eval,
     }
     if (direct := direct_handlers.get(args.command)) is not None:
         return direct(args)
-
     config = load_config(args.source_root, args.config)
     config_handlers = {
-        "gtest-trace": _cmd_gtest_trace,
-        "format": lambda c, a: run_format_check(c, a.file_list, a.formatter),
-        "doxygen": lambda c, a: run_doxygen_check(c, a.build_dir),
-        "ste100": lambda c, a: run_ste100_check(c, a.build_dir, a.doxygen_xml),
-        "coverage": lambda c, a: run_coverage_check(c, a.build_dir),
-        "sanitisers": lambda c, a: run_sanitisers_check(c, a.build_dir),
-        "sanitizers": lambda c, a: run_sanitisers_check(c, a.build_dir),  # uk-compat
-        "dag": lambda c, _a: run_dag_check(c),
+        "gtest-trace": _cmd_gtest_trace, "format": lambda c, a: run_format_check(c, a.file_list, a.formatter),
+        "doxygen": lambda c, a: run_doxygen_check(c, a.build_dir), "ste100": lambda c, a: run_ste100_check(c, a.build_dir, a.doxygen_xml),
+        "coverage": lambda c, a: run_coverage_check(c, a.build_dir), "dag": lambda c, _a: run_dag_check(c),
+        "sanitisers": lambda c, a: run_sanitisers_check(c, a.build_dir), "sanitizers": lambda c, a: run_sanitisers_check(c, a.build_dir),  # uk-compat
     }
     handler = config_handlers.get(args.command)
     if handler is not None:

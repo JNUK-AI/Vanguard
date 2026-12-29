@@ -80,6 +80,16 @@ class EscapeRegistryTests(unittest.TestCase):
                 self.assertFalse(ok_b)
                 self.assertTrue(any(token in e for e in errs_b), (token, errs_b))
 
+            # Ephemeral build/cache and parent-escaping paths are rejected even when present on disk.
+            (root / "build").mkdir()
+            (root / "build" / "repro.json").write_text("{}", encoding="utf-8")
+            for bad_ref in ("build/repro.json", ".cache/out.json", "../outside.py"):
+                rec = _valid_escape("ESC-009", evidence_refs=[bad_ref])
+                (edir / "a.json").write_text(json.dumps(rec), encoding="utf-8")
+                ok_e, errs_e, _ = audit_escape_registry(cfg, edir, known_obligations={"REQ-VG-016-01"})
+                self.assertFalse(ok_e)
+                self.assertTrue(any("ephemeral or non-portable" in e for e in errs_e), (bad_ref, errs_e))
+
     def test_repo_escape_record_passes_cli(self) -> None:
         self.assertEqual(vanguard_main(["escape-check", str(ROOT)]), 0)
 

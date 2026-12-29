@@ -17,7 +17,7 @@ def _build_matrix_vars() -> dict[str, object]:
     valid_waiver = [z3.And(has_waiver[c], has_rationale[c]) for c in range(NUM_CATS)]
     flags = {
         name: [z3.Bool(f"{name}_{c}") for c in range(NUM_CATS)]
-        for name in ("gate_present", "gate_ran", "passed_tests_gt_zero", "gate_passed", "within_budget", "metrics_finite", "provenance_valid")
+        for name in ("gate_present", "gate_ran", "passed_tests_gt_zero", "gate_passed", "within_budget", "metrics_finite", "provenance_valid", "runtime_module_executed")
     }
     cat_exec_ok = [z3.And(*[flags[n][c] for n in flags]) for c in range(NUM_CATS)]
     req_needs_cat = [[z3.Bool(f"req_{r}_cat_{c}") for c in range(NUM_CATS)] for r in range(NUM_REQS)]
@@ -42,7 +42,7 @@ def _check_flag_mutants(m: dict[str, object]) -> None:
     """Confirm relaxing skipped-test, finite-metric, or provenance guards admits defects."""
     flags = m["flags"]
     prof_req, valid_waiver, req_needs_cat = m["prof_req"], m["valid_waiver"], m["req_needs_cat"]
-    for idx, dropped in enumerate(("passed_tests_gt_zero", "metrics_finite", "provenance_valid")):
+    for idx, dropped in enumerate(("passed_tests_gt_zero", "metrics_finite", "provenance_valid", "runtime_module_executed")):
         weak = [z3.And(*[flags[n][c] for n in flags if n != dropped]) for c in range(NUM_CATS)]
         mut = z3.Solver()
         mut.add(

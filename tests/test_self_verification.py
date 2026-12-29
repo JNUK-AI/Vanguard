@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
 from vanguard.cli import main as vanguard_main
 from vanguard.config import load_config
 from vanguard.coverage_check import run_coverage_check
-from vanguard.hooks import load_hook_module
+from vanguard.hooks import install_pre_commit_hook, load_hook_module
 from vanguard.proofs import run_bmc_proofs, verify_executed_proofs
 from vanguard.sanitisers_check import run_sanitisers_check
 from vanguard.sysml import (
@@ -456,6 +456,87 @@ class SelfVerificationMutationTests(unittest.TestCase):
                 encoding="utf-8",
             )
             self.assertEqual(run_sanitisers_check(load_config(root), build_dir), 0)
+
+    def test_correspondence_audit_and_docs_stay_synchronised(self) -> None:
+        """Reject drift across SysML requirements, CORRESPONDENCE_AUDIT.md, AGENTS.md, and vanguard.toml."""
+        import re
+        import tomllib
+
+        reqs: set[str] = set()
+        for sf in sorted((ROOT / "models" / "sysml").glob("*.sysml")):
+            reqs.update(re.findall(r"requirement\s+def\s+<'([^']+)'>", sf.read_text(encoding="utf-8")))
+        audit_text = (ROOT / "verification" / "CORRESPONDENCE_AUDIT.md").read_text(encoding="utf-8")
+        total_match = re.search(r"Total traced requirements:\s*\*\*(\d+)\*\*\.", audit_text)
+        self.assertIsNotNone(total_match)
+        self.assertEqual(int(total_match.group(1)), len(reqs))
+        audit_reqs = set(re.findall(r"^\|\s*`(REQ-VG-[^`]+)`\s*\|", audit_text, flags=re.M))
+        self.assertEqual(audit_reqs, reqs)
+
+        agents_text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        by_parent: dict[str, set[int]] = {}
+        for rid in reqs:
+            parts = rid.removeprefix("REQ-VG-").split("-")
+            parent = f"REQ-VG-{parts[0]}"
+            by_parent.setdefault(parent, set())
+            if len(parts) > 1:
+                by_parent[parent].add(int(parts[1]))
+        for parent, leaves in sorted(by_parent.items()):
+            self.assertIn(f"| `{parent}` |", agents_text)
+            if leaves:
+                max_leaf = f"{parent}-{max(leaves):02d}"
+                self.assertIn(f"`{max_leaf}`", agents_text)
+
+        toml_data = tomllib.loads((ROOT / "vanguard.toml").read_text(encoding="utf-8"))
+        configured = {t for g in toml_data["testing"]["gates"] for t in g.get("targets", [])}
+        test_mods = {f"tests.{p.stem}" for p in (ROOT / "tests").glob("test_*.py")}
+        self.assertEqual(sorted(test_mods - configured), [])
+
+    def test_install_hooks_resolves_submodule_and_worktree_gitdir_files(self) -> None:
+        """Install hooks through submodule and worktree .git pointer files and reject broken pointers."""
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            # Submodule layout: .git file points to superproject .git/modules/<subpath>.
+            sub_hooks = base / "super" / ".git" / "modules" / "tools" / "vanguard" / "hooks"
+            sub_hooks.mkdir(parents=True)
+            sub_root = base / "super" / "tools" / "vanguard"
+            sub_root.mkdir(parents=True)
+            (sub_root / ".git").write_text("gitdir: ../../.git/modules/tools/vanguard\n", encoding="utf-8")
+            self.assertEqual(install_pre_commit_hook(sub_root), 0)
+            for name in ("pre-commit", "commit-msg", "pre-push"):
+                hook = sub_hooks / name
+                self.assertTrue(hook.is_file() and (hook.stat().st_mode & stat.S_IXUSR))
+                self.assertIn("unset GIT_DIR", hook.read_text(encoding="utf-8"))
+
+            # Worktree layout: .git file points to worktree dir whose commondir points to repo .git.
+            wt_hooks = base / "repo" / ".git" / "hooks"
+            wt_hooks.mkdir(parents=True)
+            wt_git_dir = base / "repo" / ".git" / "worktrees" / "wt"
+            wt_git_dir.mkdir(parents=True)
+            (wt_git_dir / "commondir").write_text("../..\n", encoding="utf-8")
+            wt_root = base / "wt"
+            wt_root.mkdir()
+            (wt_root / ".git").write_text(f"gitdir: {wt_git_dir}\n", encoding="utf-8")
+            self.assertEqual(install_pre_commit_hook(wt_root), 0)
+            for name in ("pre-commit", "commit-msg", "pre-push"):
+                hook = wt_hooks / name
+                self.assertTrue(hook.is_file() and (hook.stat().st_mode & stat.S_IXUSR))
+
+            # Broken gitdir target must fail closed.
+            broken_root = base / "broken"
+            broken_root.mkdir()
+            (broken_root / ".git").write_text("gitdir: ../missing_git_dir\n", encoding="utf-8")
+            self.assertEqual(install_pre_commit_hook(broken_root), 1)
+
+            # Python test driver must scrub inherited GIT_DIR before spawning unittest subprocesses.
+            from unittest import mock
+            from vanguard.test_matrix_drivers import _run_python_unittest_driver
+
+            cfg = load_config(ROOT)
+            gate = {"id": "git_iso", "category": "unit", "targets": ["tests.test_code_standards"], "min_tests": 1}
+            with mock.patch.dict(os.environ, {"GIT_DIR": str(base / "bogus_git_dir")}):
+                res = _run_python_unittest_driver(cfg, gate, None, 60.0)
+            self.assertEqual(res["status"], "PASS")
+
 
 if __name__ == "__main__":
     unittest.main()

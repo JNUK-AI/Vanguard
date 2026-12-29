@@ -326,6 +326,9 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "min_tla_distinct_states": "int",
         "require_all_tla_liveness": "bool",
         "require_bmc_component_linkage": "bool",
+        "require_bmc_source_linkage": "bool",
+        "bmc_source_linkage_prefixes": "list_str",
+        "bmc_source_linkage_waivers": "list_str",
         "require_bmc_mutator_coverage": "bool",
         "bmc_mutator_coverage_mode": "str",
         "bmc_mutator_waivers": "list_str",
@@ -343,6 +346,7 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
     },
     "format": {
         "style": "str",
+        "formatter": "str",
         "forbid_using_namespace": "bool",
         "targets": "table_list:dir_targets",
     },
@@ -414,6 +418,7 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "extensions": "list_str",
         "forbid_unused_dag_edges": "bool",
         "forbid_unconnected_ports": "bool",
+        "enforce_in_sysml_verify": "bool",
         "library_isolation": "table_or_list:library_isolation",
     },
     "hooks": {

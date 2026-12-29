@@ -1,0 +1,6 @@
+{
+  "ast_profiles": [
+    {"name": "core", "umbrella_header_dirs": ["include"], "tu_dirs": ["src"]},
+    {"name": "extra", "umbrella_header_dirs": ["extra/include"], "tu_dirs": ["extra/src"]}
+  ]
+}

@@ -12,8 +12,58 @@ from collections.abc import Callable
 from typing import Any
 
 from .config import VanguardConfig
+from .config_schema import ManifestSchemaError, _validate_doxygen_ast_profiles
+from .escape_registry import _is_ephemeral_evidence_path
+from .proof_hygiene import _audit_bmc_source_linkage, _is_implication_tautology
+from .test_matrix import _check_python_runtime_test_targets
 
 CorpusDetector = Callable[[str, pathlib.Path], list[dict[str, Any]]]
+
+
+def _detect_bmc_corpus(data: dict[str, Any], fixture_name: str) -> list[dict[str, Any]]:
+    """Evaluate BMC_UNLINKED_IMPL_SOURCE inside a disposable component tree.
+
+    @satisfies REQ-VG-019-01
+    """
+    comp_rel = str(data.get("component_rel", "comp/src/driver.cpp"))
+    directive = str(data.get("source_directive", ""))
+    with tempfile.TemporaryDirectory(prefix="vg_bmc_corpus_") as td:
+        root = pathlib.Path(td)
+        src_file = root / comp_rel
+        src_file.parent.mkdir(parents=True, exist_ok=True)
+        src_file.write_text("int step(int x) { return x; }\n", encoding="utf-8")
+        bmc_file = src_file.parent.parent / "verification" / "bmc" / "driver_bmc.cpp"
+        bmc_file.parent.mkdir(parents=True, exist_ok=True)
+        bmc_file.write_text(f"{directive}\nint main() {{ return 0; }}\n", encoding="utf-8")
+        cfg = VanguardConfig(root, root / "vanguard.toml", {"proofs": {"require_bmc_source_linkage": True}})
+        rows = [{"id": "REQ-CORPUS-BMC", "status": "verified", "is_parent": False, "component": comp_rel, "proofs": [bmc_file.relative_to(root).as_posix()]}]
+        findings = _audit_bmc_source_linkage(cfg, [bmc_file], rows)
+    return [{"rule_id": "BMC_UNLINKED_IMPL_SOURCE", "file": fixture_name, "line": 1} for _ in findings]
+
+
+def _detect_extended_rule(rule_id: str, text: str, fixture_name: str) -> list[dict[str, Any]]:
+    """Run real Vanguard validators for extended corpus fixture rule IDs.
+
+    @satisfies REQ-VG-019-01
+    """
+    if rule_id == "TLA_IMPLICATION_TAUTOLOGY":
+        return [{"rule_id": rule_id, "file": fixture_name, "line": 1}] if _is_implication_tautology(text) else []
+    data = json.loads(text)
+    if rule_id == "DUPLICATE_DOXYGEN_AST_PROFILE_DIR":
+        try:
+            _validate_doxygen_ast_profiles(list(data.get("ast_profiles", [])))
+        except ManifestSchemaError:
+            return [{"rule_id": rule_id, "file": fixture_name, "line": 1}]
+        return []
+    if rule_id == "EPHEMERAL_ESCAPE_EVIDENCE_PATH":
+        return [{"rule_id": rule_id, "file": fixture_name, "line": 1}] if _is_ephemeral_evidence_path(str(data.get("evidence_ref", ""))) else []
+    if rule_id == "BMC_UNLINKED_IMPL_SOURCE":
+        return _detect_bmc_corpus(data, fixture_name)
+    if rule_id == "UNEXECUTED_PYTHON_RUNTIME_TEST":
+        errors: list[str] = []
+        _check_python_runtime_test_targets(dict(data.get("row", {})), dict(data.get("gates_by_id", {})), errors)
+        return [{"rule_id": rule_id, "file": fixture_name, "line": 1} for _ in errors]
+    return []
 
 
 def load_corpus_manifest(manifest_path: pathlib.Path) -> tuple[dict[str, Any], list[str]]:
@@ -53,7 +103,7 @@ def _default_detector(rule_id: str, fixture_path: pathlib.Path) -> list[dict[str
             {"rule_id": "MISSING_MANDATORY_GATE", "file": fixture_path.name, "line": 1}
             for _gate in sorted(expected - executed)
         ]
-    return []
+    return _detect_extended_rule(rule_id, text, fixture_path.name)
 
 
 def match_expected_diagnostic(

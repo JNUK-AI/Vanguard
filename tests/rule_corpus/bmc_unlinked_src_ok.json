@@ -1,0 +1,4 @@
+{
+  "source_directive": "// @esbmc-sources: comp/src/driver.cpp",
+  "component_rel": "comp/src/driver.cpp"
+}
