@@ -405,6 +405,66 @@
       "limitations": "Checks module target membership rather than individual test method coverage.",
       "status": "enforced",
       "origin": "ESC-2026-005"
+    },
+    {
+      "rule_id": "SMT_TAUTOLOGICAL_PROVE_CALL",
+      "purpose": "Reject complementary And conjuncts and unconstrained inline mutant symbols in SMT scripts.",
+      "severity": "error",
+      "applicability": "python, cpp23",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/smt_hygiene.py",
+      "requirements": ["REQ-VG-005-07"],
+      "escapes": [],
+      "positive_fixtures": ["tests/rule_corpus/smt_tautology_pass.fixture"],
+      "negative_fixtures": ["tests/rule_corpus/smt_tautology_fail.fixture"],
+      "limitations": "Detects syntactic complements and inline mutant variables rather than semantic vacuity across aliases.",
+      "status": "enforced",
+      "origin": "warspite-ESC-2026-008"
+    },
+    {
+      "rule_id": "NORMATIVE_URI_SENTENCE_MATCH",
+      "purpose": "Verify local normative reference URIs exist and contain requirement IDs and doc sentences.",
+      "severity": "error",
+      "applicability": "python, cpp23",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/traceability.py",
+      "requirements": ["REQ-VG-003-01"],
+      "escapes": [],
+      "positive_fixtures": ["tests/rule_corpus/normative_uri_pass.json"],
+      "negative_fixtures": ["tests/rule_corpus/normative_uri_fail.json"],
+      "limitations": "Checks local relative file URIs with normalised whitespace matching and skips external HTTP URLs.",
+      "status": "enforced",
+      "origin": "warspite-ESC-2026-006"
+    },
+    {
+      "rule_id": "STATEFUL_FUZZ_SYMBOL_COVERAGE",
+      "purpose": "Require stateful differential fuzz targets to reference configured symbols in code.",
+      "severity": "error",
+      "applicability": "cpp23",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/sanitisers_check.py",
+      "requirements": ["REQ-VG-009-06"],
+      "escapes": [],
+      "positive_fixtures": ["tests/rule_corpus/stateful_fuzz_symbol_pass.json"],
+      "negative_fixtures": ["tests/rule_corpus/stateful_fuzz_symbol_fail.json"],
+      "limitations": "Verifies lexical symbol presence after comment and string stripping rather than runtime branch depth.",
+      "status": "enforced",
+      "origin": "warspite-ESC-2026-009"
+    },
+    {
+      "rule_id": "HEADER_SELF_CONTAINMENT",
+      "purpose": "Syntax-check C++23 headers standalone to detect hidden translation-unit include dependencies.",
+      "severity": "error",
+      "applicability": "cpp23",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/clang_ast.py",
+      "requirements": ["REQ-VG-013-07"],
+      "escapes": [],
+      "positive_fixtures": ["tests/rule_corpus/header_self_containment_pass.json"],
+      "negative_fixtures": ["tests/rule_corpus/header_self_containment_fail.json"],
+      "limitations": "Opt-in via check_header_self_containment; textual fragments should use .inc or exclude_globs.",
+      "status": "enforced",
+      "origin": "warspite-ESC-2026-010"
     }
   ]
 }

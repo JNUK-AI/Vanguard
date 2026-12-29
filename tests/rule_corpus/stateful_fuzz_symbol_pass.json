@@ -1,0 +1,4 @@
+{
+  "required_symbols": ["compileBytecode", "VmInstance"],
+  "source": "extern \"C\" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {\n    auto bc = compiler.compileBytecode(d, n);\n    VmInstance vm(bc);\n    return vm.invoke();\n}\n"
+}

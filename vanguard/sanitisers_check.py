@@ -226,8 +226,14 @@ def _check_required_stateful_modules(
     @satisfies REQ-VG-009-06
     """
     required = [str(m).strip() for m in san_cfg.get("required_stateful_fuzz_modules", ()) if str(m).strip()]
+    ok = True
+    for ft in stateful:
+        src = root / str(ft.get("source", ""))
+        text = src.read_text(encoding="utf-8", errors="ignore") if src.is_file() else ""
+        if not _check_required_fuzz_symbols(str(ft.get("name", "fuzz_target")), text, ft):
+            ok = False
     if not required:
-        return True
+        return ok
     active_mods: set[str] = set()
     unused_incs: list[str] = []
     for ft in stateful:
@@ -236,7 +242,6 @@ def _check_required_stateful_modules(
             mods, unused = _check_target_module_calls(root, san_cfg, src)
             active_mods.update(mods)
             unused_incs.extend(unused)
-    ok = True
     for msg in unused_incs:
         print(f"[FAIL] STATEFUL_MUTATOR_DIFF_COVERAGE: {msg}", file=sys.stderr)
         ok = False
@@ -246,6 +251,23 @@ def _check_required_stateful_modules(
                 f"[FAIL] STATEFUL_MUTATOR_DIFF_COVERAGE: module '{mod}' lacks a kind='stateful_differential' fuzz target invoking its API",
                 file=sys.stderr,
             )
+            ok = False
+    return ok
+
+
+def _check_required_fuzz_symbols(name: str, text: str, ft: dict[str, Any]) -> bool:
+    """Verify a stateful fuzz target references every configured required symbol in code.
+
+    @satisfies REQ-VG-009-06
+    """
+    symbols = [str(s).strip() for s in ft.get("required_symbols", ()) if str(s).strip()]
+    if not symbols:
+        return True
+    cleaned = re.sub(r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"', " ", text)
+    ok = True
+    for sym in symbols:
+        if not re.search(rf"\b{re.escape(sym)}\b", cleaned):
+            print(f"[FAIL] STATEFUL_FUZZ_SYMBOL_COVERAGE: target '{name}' lacks reference to required symbol '{sym}'", file=sys.stderr)
             ok = False
     return ok
 

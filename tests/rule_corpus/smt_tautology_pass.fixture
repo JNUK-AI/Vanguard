@@ -1,0 +1,4 @@
+from z3 import And, Int, Not, Solver, sat, unsat
+x = Int('x')
+def check():
+    prove('good', And(x >= 0, x < 0), And(x >= 0, x == 1), And(x == -1, Not(x >= 0)))

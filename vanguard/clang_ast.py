@@ -62,6 +62,7 @@ class ClangAstOptions:
     ast_backend: str = "auto"
     libclang_path: str = ""
     max_memory_mb: int = 0
+    check_header_self_containment: bool = False
 
 
 @dataclass
@@ -588,6 +589,37 @@ def _select_ast_backend(opts: ClangAstOptions, clang_bin: str) -> tuple[str, str
     return "json", None
 
 
+def _check_standalone_headers(
+    headers: list[pathlib.Path],
+    base_flags: list[str],
+    db: dict[str, Any],
+    ctx_shared: dict[str, Any],
+    workers: int,
+) -> list[tuple[str, int, str, str, str]]:
+    """Syntax-check headers standalone so TU-order dependencies cannot hide missing includes.
+
+    @satisfies REQ-VG-013-07
+    """
+    opts: ClangAstOptions = ctx_shared["opts"]
+    clang_bin = str(ctx_shared["clang_bin"])
+    root: pathlib.Path = ctx_shared["source_root"]
+
+    def _probe(header: pathlib.Path) -> tuple[str, int, str, str, str] | None:
+        rel = header.relative_to(root).as_posix()
+        flags = resolve_tu_clang_flags(header, True, base_flags, db)
+        try:
+            proc = subprocess.run([clang_bin, "-fsyntax-only", *flags, str(header)], capture_output=True, text=True, timeout=opts.timeout_s)
+        except subprocess.TimeoutExpired:
+            return (rel, 1, "HEADER_SELF_CONTAINMENT", "misra_cpp23_ast", f"Header '{rel}' standalone syntax check exceeded {opts.timeout_s:.1f} s.")
+        if proc.returncode == 0:
+            return None
+        first_err = next((ln.strip() for ln in proc.stderr.splitlines() if ln.strip()), "syntax check failed")
+        return (rel, 1, "HEADER_SELF_CONTAINMENT", "misra_cpp23_ast", f"Header '{rel}' is not self-contained: {first_err}")
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        return [item for item in pool.map(_probe, headers) if item is not None]
+
+
 def run_clang_ast_analysis(
     cpp_files: list[pathlib.Path],
     source_root: pathlib.Path,
@@ -641,4 +673,9 @@ def run_clang_ast_analysis(
     with ThreadPoolExecutor(max_workers=workers) as pool:
         outcomes.extend(pool.map(lambda h: _analyse_single_clang_tu(h, True, resolve_tu_clang_flags(h, True, base_flags, db), ctx_shared), fallback))
     stats["headers_standalone"] = len(fallback)
-    return _aggregate_clang_outcomes(outcomes, stats), stats
+    findings = _aggregate_clang_outcomes(outcomes, stats)
+    if opts.check_header_self_containment and headers:
+        extra = _check_standalone_headers(headers, base_flags, db, ctx_shared, workers)
+        stats["ast_errors"] += len(extra)
+        findings = sorted({*findings, *extra}, key=lambda item: (item[0], item[1], item[2], item[4]))
+    return findings, stats

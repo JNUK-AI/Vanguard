@@ -385,6 +385,7 @@ def resolve_code_standards_config(config: VanguardConfig) -> dict[str, Any]:
         "libclang_path": str(cfg.get("libclang_path", "")).strip(),
         "clang_max_memory_mb": int(cfg.get("clang_max_memory_mb", 0)),
         "require_clang_ast": bool(cfg.get("require_clang_ast", True)),
+        "check_header_self_containment": bool(cfg.get("check_header_self_containment", False)),
         "fail_on_empty_inventory": bool(cfg.get("fail_on_empty_inventory", True)),
         "external_timeout_s": float(cfg.get("external_timeout_s", 60.0)),
         "use_clang_ast": bool(cfg.get("use_clang_ast", True)),

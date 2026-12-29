@@ -1,0 +1,7 @@
+{
+  "header_name": "sample.hpp",
+  "extra_headers": {
+    "dep.hpp": "namespace demo { struct Item { int x; }; }\n"
+  },
+  "header_content": "#pragma once\nusing demo::Item;\n"
+}

@@ -140,6 +140,86 @@
       "variant": "legitimate_control",
       "profiles": ["python"],
       "path": "tests/rule_corpus/runtime_test_wired_ok.json"
+    },
+    {
+      "fixture_id": "FX-SMT-NEG-001",
+      "rule_id": "SMT_TAUTOLOGICAL_PROVE_CALL",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["python", "cpp23"],
+      "path": "tests/rule_corpus/smt_tautology_fail.fixture",
+      "expected": {
+        "rule_id": "SMT_TAUTOLOGICAL_PROVE_CALL",
+        "line": 4
+      }
+    },
+    {
+      "fixture_id": "FX-SMT-POS-001",
+      "rule_id": "SMT_TAUTOLOGICAL_PROVE_CALL",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["python", "cpp23"],
+      "path": "tests/rule_corpus/smt_tautology_pass.fixture"
+    },
+    {
+      "fixture_id": "FX-NURI-NEG-001",
+      "rule_id": "NORMATIVE_URI_SENTENCE_MATCH",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["python", "cpp23"],
+      "path": "tests/rule_corpus/normative_uri_fail.json",
+      "expected": {
+        "rule_id": "NORMATIVE_URI_SENTENCE_MATCH",
+        "line": 1
+      }
+    },
+    {
+      "fixture_id": "FX-NURI-POS-001",
+      "rule_id": "NORMATIVE_URI_SENTENCE_MATCH",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["python", "cpp23"],
+      "path": "tests/rule_corpus/normative_uri_pass.json"
+    },
+    {
+      "fixture_id": "FX-SFSC-NEG-001",
+      "rule_id": "STATEFUL_FUZZ_SYMBOL_COVERAGE",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["cpp23"],
+      "path": "tests/rule_corpus/stateful_fuzz_symbol_fail.json",
+      "expected": {
+        "rule_id": "STATEFUL_FUZZ_SYMBOL_COVERAGE",
+        "line": 1
+      }
+    },
+    {
+      "fixture_id": "FX-SFSC-POS-001",
+      "rule_id": "STATEFUL_FUZZ_SYMBOL_COVERAGE",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["cpp23"],
+      "path": "tests/rule_corpus/stateful_fuzz_symbol_pass.json"
+    },
+    {
+      "fixture_id": "FX-HSC-NEG-001",
+      "rule_id": "HEADER_SELF_CONTAINMENT",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["cpp23"],
+      "path": "tests/rule_corpus/header_self_containment_fail.json",
+      "expected": {
+        "rule_id": "HEADER_SELF_CONTAINMENT",
+        "line": 1
+      }
+    },
+    {
+      "fixture_id": "FX-HSC-POS-001",
+      "rule_id": "HEADER_SELF_CONTAINMENT",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["cpp23"],
+      "path": "tests/rule_corpus/header_self_containment_pass.json"
     }
   ]
 }

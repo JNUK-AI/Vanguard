@@ -227,6 +227,32 @@ def _build_trace_rows(
     return trace_rows
 
 
+def _check_normative_uri_sentences(
+    source_root: pathlib.Path,
+    requirements: list[dict[str, Any]],
+    errors: list[str],
+    enabled: bool = True,
+) -> None:
+    """Verify local @NormativeRef URIs exist and contain requirement IDs and doc sentences.
+
+    @satisfies REQ-VG-003-01
+    """
+    if not enabled:
+        return
+    for req in requirements:
+        uri = str(req["normative_ref"].get("uri", "")).strip()
+        if not uri or uri.startswith(("http://", "https://")):
+            continue
+        target = source_root / uri.split("#", 1)[0]
+        if not target.is_file():
+            errors.append(f"NORMATIVE_URI_SENTENCE_MATCH: {req['file']}: '{req['id']}' missing normative URI '{uri}'")
+            continue
+        norm_doc = " ".join(str(req.get("doc_text", "")).split())
+        norm_body = " ".join(target.read_text(encoding="utf-8", errors="ignore").split())
+        if req["id"] not in norm_body or (norm_doc and norm_doc not in norm_body):
+            errors.append(f"NORMATIVE_URI_SENTENCE_MATCH: {req['file']}: '{req['id']}' sentence or identifier missing from '{uri}'")
+
+
 def audit_requirements_and_traceability(
     config: VanguardConfig,
     sysml_files: list[pathlib.Path],
@@ -264,6 +290,7 @@ def audit_requirements_and_traceability(
     ))
     if sysml_cfg.get("strict_hygiene", False):
         errors.extend(check_strict_hygiene(source_root, sysml_files))
+    _check_normative_uri_sentences(source_root, requirements, errors, bool(config.traceability.get("verify_normative_uris", False)))
     parent_to_children, child_to_parent = audit_requirement_granularity(config, requirements, traces, errors)
     known_req_ids = {req["id"] for req in requirements}
     for extra_id in sorted(set(traces) - known_req_ids):

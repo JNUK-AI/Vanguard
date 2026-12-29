@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import pathlib
+import re
 from typing import Any
 
 from .config import VanguardConfig
@@ -76,19 +77,29 @@ def _is_claim_not_mutant_and(node: ast.Call) -> bool:
     return isinstance(second.args[0], ast.Name) and second.args[0].id == "mutant"
 
 
-def _is_tautological_bindings(bindings: dict[str, ast.expr]) -> bool:
-    """Return True when claim duplicates domain or copies direct domain conjuncts.
+def _is_tautological_bindings(bindings: dict[str, ast.expr], tree: ast.Module | None = None) -> bool:
+    """Return True when claim duplicates domain or an And call has complementary conjuncts.
 
     @satisfies REQ-VG-005-07
     """
-    if "domain" not in bindings or "claim" not in bindings:
+    if "domain" in bindings and "claim" in bindings:
+        dom_dump = ast.dump(bindings["domain"], include_attributes=False)
+        claim_dump = ast.dump(bindings["claim"], include_attributes=False)
+        dom_conj = _and_conjunct_dumps(bindings["domain"])
+        if dom_dump == claim_dump or set(_and_conjunct_dumps(bindings["claim"])).issubset(set(dom_conj)):
+            return True
+    if tree is None:
         return False
-    dom_node, claim_node = bindings["domain"], bindings["claim"]
-    dom_dump = ast.dump(dom_node, include_attributes=False)
-    claim_dump = ast.dump(claim_node, include_attributes=False)
-    dom_conj = _and_conjunct_dumps(dom_node)
-    claim_conj = _and_conjunct_dumps(claim_node)
-    return dom_dump == claim_dump or claim_dump in dom_conj or set(claim_conj).issubset(set(dom_conj))
+    for call in ast.walk(tree):
+        if not isinstance(call, ast.Call) or _callee_name(call.func) != "And":
+            continue
+        dumps = {ast.dump(arg, include_attributes=False) for arg in call.args}
+        neg_hits = {f"Call(func=Name(id='Not', ctx=Load()), args=[{d}])" for d in dumps}
+        eq_flips = {m.replace("ops=[Eq()]", "ops=[NotEq()]") for m in dumps if "ops=[Eq()]" in m}
+        eq_swaps = {re.sub(r"Compare\(left=(.+?), ops=\[Eq\(\)\], comparators=\[(.+?)\]\)$", r"Compare(left=\2, ops=[NotEq()], comparators=[\1])", m) for m in dumps if "ops=[Eq()]" in m}
+        if dumps & (neg_hits | eq_flips | eq_swaps):
+            return True
+    return False
 
 
 def _has_mutant_feasibility_or_relaxed_domain(tree: ast.Module, bindings: dict[str, ast.expr]) -> bool:
@@ -117,22 +128,23 @@ def _has_mutant_feasibility_or_relaxed_domain(tree: ast.Module, bindings: dict[s
 
 
 def _has_vacuous_mutant_pattern(tree: ast.Module, bindings: dict[str, ast.expr]) -> bool:
-    """Return True when a script runs And(claim, Not(mutant)) under unmutated domain.
+    """Return True when a script uses vacuous mutants or unconstrained inline mutant symbols.
 
     @satisfies REQ-VG-005-07
     """
     calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)]
     has_bad_and = any(_is_claim_not_mutant_and(call) for call in calls)
-    adds_domain = any(
-        _callee_name(call.func) == "add"
-        and call.args
-        and isinstance(call.args[0], ast.Name)
-        and call.args[0].id == "domain"
-        for call in calls
-    )
-    if not (has_bad_and and adds_domain):
-        return False
-    return not _has_mutant_feasibility_or_relaxed_domain(tree, bindings)
+    adds_domain = any(_callee_name(c.func) == "add" and c.args and ast.dump(c.args[0], include_attributes=False) == "Name(id='domain', ctx=Load())" for c in calls)
+    if has_bad_and and adds_domain and not _has_mutant_feasibility_or_relaxed_domain(tree, bindings):
+        return True
+    ctor_re = re.compile(r"id='(?:Bool|Int|Real|BitVec)'.*?value='([^']+)'")
+    for call in calls:
+        if _callee_name(call.func) == "prove" and len(call.args) >= 4:
+            fresh = set(ctor_re.findall(ast.dump(call.args[3], include_attributes=False)))
+            prior = ast.dump(call.args[1], include_attributes=False) + ast.dump(call.args[2], include_attributes=False)
+            if any(f"'{name}'" not in prior for name in fresh):
+                return True
+    return False
 
 
 def _check_single_smt_script(
@@ -159,10 +171,10 @@ def _check_single_smt_script(
          f"SMT obligation script lacks required bindings {missing_obl}: {rel}"),
         (policies["require_solver"] and not policies["per_requirement"] and not _has_solver_and_outcomes(tree),
          f"SMT script lacks Solver check with sat and unsat outcomes: {rel}"),
-        (policies["forbid_tautology"] and _is_tautological_bindings(bindings),
-         f"Tautological SMT script repeats domain conjuncts in claim: {rel}"),
+        (policies["forbid_tautology"] and _is_tautological_bindings(bindings, tree),
+         f"SMT_TAUTOLOGICAL_PROVE_CALL: Tautological SMT script repeats domain conjuncts or complements: {rel}"),
         (policies["forbid_vacuous_mutant"] and _has_vacuous_mutant_pattern(tree, bindings),
-         f"SMT script uses vacuous mutant query And(claim, Not(mutant)) under unmutated domain: {rel}"),
+         f"SMT_TAUTOLOGICAL_PROVE_CALL: SMT script uses vacuous mutant or unconstrained inline mutant query: {rel}"),
     )
     findings.extend(msg for failed, msg in checks if failed)
     return findings

@@ -280,6 +280,7 @@ class TestAssuranceDriversAndSchema(unittest.TestCase):
                     "max_clean_allow_per_rule": {"MISRA-M23-039": 0},
                     "forbid_cross_module_field_mutation": True,
                     "encapsulated_types": ["ExtentAllocator"],
+                    "check_header_self_containment": True,
                 },
                 "sanitisers": {
                     "require_stateful_observer_readback": True,
@@ -290,6 +291,9 @@ class TestAssuranceDriversAndSchema(unittest.TestCase):
                 "proofs": {
                     "bmc_mutator_coverage_mode": "all",
                     "bmc_mutator_symbol_waivers": ["A.hpp:foo"],
+                },
+                "traceability": {
+                    "verify_normative_uris": True,
                 },
             }
         )
@@ -334,6 +338,11 @@ class TestAssuranceDriversAndSchema(unittest.TestCase):
             stateful = [{"source": "fuzz.cpp"}]
             self.assertTrue(_check_required_stateful_modules(root, {"required_stateful_fuzz_modules": ["posix"]}, stateful))
             self.assertFalse(_check_required_stateful_modules(root, {"required_stateful_fuzz_modules": ["posix", "ipc"]}, stateful))
+            fuzz_cpp.write_text('// compileBytecode\nint f() { return compile(); }\n', encoding="utf-8")
+            sym_targets = [{"source": "fuzz.cpp", "name": "f", "required_symbols": ["compileBytecode"]}]
+            self.assertFalse(_check_required_stateful_modules(root, {}, sym_targets))
+            fuzz_cpp.write_text('int f() { return compileBytecode(); }\n', encoding="utf-8")
+            self.assertTrue(_check_required_stateful_modules(root, {}, sym_targets))
 
     def test_python_runtime_test_module_closure(self) -> None:
         """Reject Python runtimeTest modules absent from declared passing Python testTargets."""

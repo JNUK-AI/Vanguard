@@ -64,6 +64,7 @@ FUZZ_TARGET_SCHEMA: dict[str, str] = {
     "env": "dict_str",
     "libs": "list_str",
     "include_dirs": "list_str",
+    "required_symbols": "list_str",
 }
 
 MUTANT_SCHEMA: dict[str, str] = {
@@ -268,6 +269,7 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "valid_planned_phases": "list_str",
         "component_model_globs": "list_str",
         "ratcheted_modules": "list_str",
+        "verify_normative_uris": "bool",
         "exclude_under": "dict_list_str",
     },
     "granularity": {
@@ -485,6 +487,7 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "libclang_path": "str",
         "clang_max_memory_mb": "int",
         "require_clang_ast": "bool",
+        "check_header_self_containment": "bool",
         "forbid_void_cast_calls": "bool",
         "forbid_overflow_prone_ceil_div": "bool",
         "forbid_lossy_status_collapse": "bool",

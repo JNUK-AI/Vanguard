@@ -1,0 +1,5 @@
+{
+  "uri": "profile.md",
+  "profile": "# Profile\n\n`REQ-DEMO-001`\n\n**The tool shall reject missing profiles.**\n",
+  "sysml": "requirement def <'REQ-DEMO-001'> Demo {\n    doc /* The tool shall reject missing profiles. */\n    @NormativeRef {\n        'standard' = \"Demo\";\n        volume = \"1\";\n        clause = \"1\";\n        normType = \"shall\";\n        uri = \"profile.md\";\n    }\n}\n"
+}

@@ -1,0 +1,4 @@
+from z3 import And, Bool, Not, Solver, sat, unsat
+a = Bool('a')
+def check():
+    prove('bad', And(a, Not(a)), a, And(a, Bool('m')))

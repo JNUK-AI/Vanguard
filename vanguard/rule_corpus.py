@@ -11,11 +11,15 @@ import tempfile
 from collections.abc import Callable
 from typing import Any
 
+from .clang_ast import ClangAstOptions, _check_standalone_headers
 from .config import VanguardConfig
 from .config_schema import ManifestSchemaError, _validate_doxygen_ast_profiles
 from .escape_registry import _is_ephemeral_evidence_path
 from .proof_hygiene import _audit_bmc_source_linkage, _is_implication_tautology
+from .sanitisers_check import _check_required_fuzz_symbols
+from .smt_hygiene import _callee_name, _has_vacuous_mutant_pattern, _is_tautological_bindings, _top_level_bindings
 from .test_matrix import _check_python_runtime_test_targets
+from .traceability import _check_normative_uri_sentences, _parse_sysml_requirements
 
 CorpusDetector = Callable[[str, pathlib.Path], list[dict[str, Any]]]
 
@@ -82,6 +86,41 @@ def load_corpus_manifest(manifest_path: pathlib.Path) -> tuple[dict[str, Any], l
     return data, []
 
 
+def _detect_extended_rules(rule_id: str, fixture_path: pathlib.Path) -> list[dict[str, Any]]:
+    """Run real Vanguard detectors on isolated corpus fixtures for extended rule IDs.
+
+    @satisfies REQ-VG-019-01
+    """
+    text = fixture_path.read_text(encoding="utf-8")
+    if rule_id == "SMT_TAUTOLOGICAL_PROVE_CALL":
+        tree = ast.parse(text, filename=fixture_path.name)
+        bindings = _top_level_bindings(tree)
+        if not (_is_tautological_bindings(bindings, tree) or _has_vacuous_mutant_pattern(tree, bindings)):
+            return []
+        line = next((int(n.lineno) for n in ast.walk(tree) if isinstance(n, ast.Call) and _callee_name(n.func) in {"prove", "And"}), 1)
+        return [{"rule_id": rule_id, "file": fixture_path.name, "line": line}]
+    data = json.loads(text)
+    if rule_id == "NORMATIVE_URI_SENTENCE_MATCH":
+        (fixture_path.parent / data["uri"]).write_text(data["profile"], encoding="utf-8")
+        errs: list[str] = []
+        reqs = _parse_sysml_requirements("model.sysml", data["sysml"], ["standard", "volume", "clause", "normType", "uri"], set(), errs)
+        _check_normative_uri_sentences(fixture_path.parent, reqs, errs)
+        return [{"rule_id": rule_id, "file": fixture_path.name, "line": 1} for _err in errs]
+    if rule_id == "STATEFUL_FUZZ_SYMBOL_COVERAGE":
+        ok = _check_required_fuzz_symbols(fixture_path.name, data["source"], {"required_symbols": data["required_symbols"]})
+        return [] if ok else [{"rule_id": rule_id, "file": fixture_path.name, "line": 1}]
+    if rule_id == "HEADER_SELF_CONTAINMENT":
+        for name, content in data.get("extra_headers", {}).items():
+            (fixture_path.parent / name).write_text(content, encoding="utf-8")
+        hdr = fixture_path.parent / data["header_name"]
+        hdr.write_text(data["header_content"], encoding="utf-8")
+        clang_bin = shutil.which("clang++") or "/usr/bin/clang++"
+        ctx = {"opts": ClangAstOptions(clang_bin=clang_bin, check_header_self_containment=True), "clang_bin": clang_bin, "source_root": fixture_path.parent}
+        hits = _check_standalone_headers([hdr], ["-std=c++23", f"-I{fixture_path.parent}"], {}, ctx, 1)
+        return [{"rule_id": rule_id, "file": fixture_path.name, "line": 1} for _hit in hits]
+    return []
+
+
 def _default_detector(rule_id: str, fixture_path: pathlib.Path) -> list[dict[str, Any]]:
     """Run deterministic built-in corpus checks for Python AST and JSON gate fixtures.
 
@@ -90,19 +129,18 @@ def _default_detector(rule_id: str, fixture_path: pathlib.Path) -> list[dict[str
     text = fixture_path.read_text(encoding="utf-8")
     if rule_id == "CC-005":
         tree = ast.parse(text, filename=fixture_path.name)
-        findings: list[dict[str, Any]] = []
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ExceptHandler) and node.type is None:
-                findings.append({"rule_id": "CC-005", "file": fixture_path.name, "line": int(node.lineno)})
-        return findings
+        return [{"rule_id": "CC-005", "file": fixture_path.name, "line": int(node.lineno)} for node in ast.walk(tree) if isinstance(node, ast.ExceptHandler) and node.type is None]
     if rule_id == "MISSING_MANDATORY_GATE":
         data = json.loads(text)
-        expected = set(data.get("expected_gates", []))
-        executed = set(data.get("executed_gates", []))
-        return [
-            {"rule_id": "MISSING_MANDATORY_GATE", "file": fixture_path.name, "line": 1}
-            for _gate in sorted(expected - executed)
-        ]
+        missing = sorted(set(data.get("expected_gates", [])) - set(data.get("executed_gates", [])))
+        return [{"rule_id": "MISSING_MANDATORY_GATE", "file": fixture_path.name, "line": 1} for _gate in missing]
+    if rule_id in {
+        "SMT_TAUTOLOGICAL_PROVE_CALL",
+        "NORMATIVE_URI_SENTENCE_MATCH",
+        "STATEFUL_FUZZ_SYMBOL_COVERAGE",
+        "HEADER_SELF_CONTAINMENT",
+    }:
+        return _detect_extended_rules(rule_id, fixture_path)
     return _detect_extended_rule(rule_id, text, fixture_path.name)
 
 

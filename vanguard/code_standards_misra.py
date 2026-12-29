@@ -579,6 +579,7 @@ def _build_clang_ast_options(cfg: dict[str, Any]) -> ClangAstOptions:
         ast_backend=str(cfg.get("clang_ast_backend", "auto")),
         libclang_path=str(cfg.get("libclang_path", "")),
         max_memory_mb=int(cfg.get("clang_max_memory_mb", 0)),
+        check_header_self_containment=bool(cfg.get("check_header_self_containment", False)),
     )
 
 
