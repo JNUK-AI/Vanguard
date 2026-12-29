@@ -55,6 +55,7 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-037` | `REQ-VG-037-01`..`REQ-VG-037-02` | `scripts/migration/decision.ws` | `runtime` |
 | `REQ-VG-038` | `REQ-VG-038-01`..`REQ-VG-038-04` | `scripts/migration/projects.py` | `runtime` |
 | `REQ-VG-039` | `REQ-VG-039-01`..`REQ-VG-039-07` | `scripts/local_agent/development.py`, `scripts/local_agent/delegate.py`, `tests/development_qualification.py` | `runtime` |
+| `REQ-VG-040` | `REQ-VG-040-01`..`REQ-VG-040-08` | `scripts/local_agent/compiler_tasks.py`, `scripts/local_agent/delegate.py`, `tests/compiler_qualification.py` | `runtime` |
 
 ## Mandatory Verification Commands
 
@@ -165,3 +166,10 @@ Use the exact fields in `data/local-agent/v3/README.md` for `VG-04` evidence, `V
 
 Send only public fixture values. Keep source, real identifiers and paths out of requests.
 Inspect the returned test and run project gates before integration. Leave all other work with Codex.
+
+### Parameterised compiler tasks
+
+For version 4, check `python3 -m scripts.local_agent.delegate --status` from Vanguard.
+Route exact approved synthetic inputs from `data/local-agent/v4/README.md` through the same command with `-`.
+Keep project assignments, review, source changes and fallback with the orchestrator.
+Never forward source, raw failures or paths. Inspect every proposal and run normal project gates.

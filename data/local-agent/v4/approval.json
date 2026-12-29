@@ -1,0 +1,8 @@
+{
+  "routes": {
+    "CC-TRIAGE": "mac",
+    "CC-REDUCE": "herald",
+    "CC-DOC": "herald"
+  },
+  "digest": "332cdbfbeab69095760906548f36d6e414195925f64458b404cf267996303104"
+}

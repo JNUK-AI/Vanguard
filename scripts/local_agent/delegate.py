@@ -10,7 +10,7 @@ import subprocess
 import sys
 from typing import NamedTuple
 
-from scripts.local_agent import development, packages
+from scripts.local_agent import compiler_tasks, development, packages
 from tests import local_accounting as ledger
 from tests import local_coding as coding, local_coding_review as review
 from tests import local_qualification as q, local_savings as savings
@@ -266,18 +266,18 @@ def package_route(request, result):
     return dict(result, error="no_approved_proposal")
 
 
-def development_route(request, result):
+def development_route(request, result, contracts=development):
     """Return only independently approved host templates. @satisfies REQ-VG-039-07"""
     pkg = request["package"]
-    provider = development.policy(pkg)
+    provider = contracts.policy(pkg)
     if not provider:
         return result
-    result.update(case=pkg, model=q.read(development.PROFILES[provider])["model"])
+    result.update(case=pkg, model=q.read(contracts.PROFILES[provider])["model"])
     for arm in (provider, "cloud"):
         event = dict(provider="codex" if arm == "cloud" else "local")
         result["attempts"].append(event)
         try:
-            candidate = development.attempt(request, arm)
+            candidate = contracts.attempt(request, arm)
             event.update(error=candidate["error"], elapsed_ms=candidate["elapsed_ms"], usage=candidate["usage"],
                          review_ms=candidate["review_ms"], review_usage=(candidate["review"] or {}).get("usage"))
             if candidate["accepted"] and ledger.count(event["usage"]) and ledger.count(event["review_usage"]):
@@ -289,12 +289,12 @@ def development_route(request, result):
     return dict(result, error="no_approved_proposal")
 
 
-def development_status(pkg):
+def development_status(pkg, contracts=development):
     """Inspect only the local evidence for one package. @satisfies REQ-VG-039-07"""
     try:
-        provider = development.policy(pkg)
+        provider = contracts.policy(pkg)
         if provider:
-            return dict(model=q.read(development.PROFILES[provider])["model"], approved=True)
+            return dict(model=q.read(contracts.PROFILES[provider])["model"], approved=True)
     except ERRORS:
         return dict(model=None, approved=False)
     return dict(model=None, approved=False)
@@ -314,6 +314,8 @@ def route(request):
     if os.environ.get("VANGUARD_LOCAL_AGENT", "on") != "on":
         return dict(result, error="disabled")
     try:
+        if compiler_tasks.identify(request):
+            return development_route(request, result, compiler_tasks)
         if development.identify(request):
             return development_route(request, result)
         if packages.identify(request):
@@ -334,6 +336,11 @@ def route(request):
     return dict(result, error="no_approved_proposal")
 
 
+def compiler_status():
+    """List only measured compiler routes. @satisfies REQ-VG-040-08"""
+    return {k: development_status(k, compiler_tasks) for k in compiler_tasks.PACKAGES}
+
+
 def status():
     """Inspect local approvals without contacting either server. @satisfies REQ-VG-028-01"""
     enabled = os.environ.get("VANGUARD_LOCAL_AGENT", "on") == "on"
@@ -346,6 +353,7 @@ def status():
             active = False
         routes[case] = dict(model=model, approved=active)
     routes.update({pkg: development_status(pkg) for pkg in development.PACKAGES})
+    routes.update(compiler_status())
     return dict(enabled=enabled, routes=routes)
 
 

@@ -1,0 +1,1223 @@
+{
+  "decisions": {
+    "herald": {
+      "CC-SELECT": {
+        "eligible": false,
+        "cases": [
+          {
+            "eligible": false,
+            "failed": [
+              "benchmark",
+              "live"
+            ],
+            "first_pass": 0,
+            "cloud_saving_pct": 0.03022497897391811,
+            "mode": "schema"
+          },
+          {
+            "eligible": false,
+            "failed": [
+              "benchmark",
+              "savings",
+              "live"
+            ],
+            "first_pass": 0,
+            "cloud_saving_pct": -0.028935565756068395,
+            "mode": "schema"
+          }
+        ],
+        "metrics": {
+          "CC-SELECT-paired-1": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38140,
+              "review_ms": 14108,
+              "elapsed_ms": 27086,
+              "cloud_tokens": 76096,
+              "local_tokens": 0,
+              "cached_cloud_input": 39552,
+              "cloud_output": 107,
+              "cloud_per_accept": 25365.333333333332,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 4702.666666666667,
+              "elapsed_ms_per_accept": 9028.666666666666,
+              "review_tokens_per_accept": 12713.333333333334
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 0,
+              "attempts": 6,
+              "cloud_calls": 6,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38123,
+              "review_ms": 14010,
+              "elapsed_ms": 32574,
+              "cloud_tokens": 76073,
+              "local_tokens": 513,
+              "cached_cloud_input": 29568,
+              "cloud_output": 88,
+              "cloud_per_accept": 25357.666666666668,
+              "local_per_accept": 171.0,
+              "review_ms_per_accept": 4670.0,
+              "elapsed_ms_per_accept": 10858.0,
+              "review_tokens_per_accept": 12707.666666666666
+            },
+            "cloud_saving_pct": 0.03022497897391811,
+            "quality_screen": false,
+            "review_budget": true
+          },
+          "CC-SELECT-paired-2": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38085,
+              "review_ms": 13370,
+              "elapsed_ms": 30035,
+              "cloud_tokens": 76031,
+              "local_tokens": 0,
+              "cached_cloud_input": 49152,
+              "cloud_output": 54,
+              "cloud_per_accept": 25343.666666666668,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 4456.666666666667,
+              "elapsed_ms_per_accept": 10011.666666666666,
+              "review_tokens_per_accept": 12695.0
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 0,
+              "attempts": 6,
+              "cloud_calls": 6,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38103,
+              "review_ms": 14791,
+              "elapsed_ms": 30898,
+              "cloud_tokens": 76053,
+              "local_tokens": 507,
+              "cached_cloud_input": 34560,
+              "cloud_output": 72,
+              "cloud_per_accept": 25351.0,
+              "local_per_accept": 169.0,
+              "review_ms_per_accept": 4930.333333333333,
+              "elapsed_ms_per_accept": 10299.333333333334,
+              "review_tokens_per_accept": 12701.0
+            },
+            "cloud_saving_pct": -0.028935565756068395,
+            "quality_screen": false,
+            "review_budget": true
+          }
+        },
+        "mean_ms": 591.6666666666666
+      },
+      "CC-TRIAGE": {
+        "eligible": false,
+        "cases": [
+          {
+            "eligible": false,
+            "failed": [
+              "live"
+            ],
+            "first_pass": 2,
+            "cloud_saving_pct": 49.917803174770185,
+            "mode": "schema"
+          },
+          {
+            "eligible": false,
+            "failed": [
+              "live"
+            ],
+            "first_pass": 2,
+            "cloud_saving_pct": 49.886152752734304,
+            "mode": "schema"
+          }
+        ],
+        "metrics": {
+          "CC-TRIAGE-paired-1": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38113,
+              "review_ms": 15860,
+              "elapsed_ms": 31424,
+              "cloud_tokens": 76037,
+              "local_tokens": 0,
+              "cached_cloud_input": 12288,
+              "cloud_output": 110,
+              "cloud_per_accept": 25345.666666666668,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 5286.666666666667,
+              "elapsed_ms_per_accept": 10474.666666666666,
+              "review_tokens_per_accept": 12704.333333333334
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 3,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38081,
+              "review_ms": 15174,
+              "elapsed_ms": 17268,
+              "cloud_tokens": 38081,
+              "local_tokens": 507,
+              "cached_cloud_input": 12288,
+              "cloud_output": 38,
+              "cloud_per_accept": 12693.666666666666,
+              "local_per_accept": 169.0,
+              "review_ms_per_accept": 5058.0,
+              "elapsed_ms_per_accept": 5756.0,
+              "review_tokens_per_accept": 12693.666666666666
+            },
+            "cloud_saving_pct": 49.917803174770185,
+            "quality_screen": true,
+            "review_budget": true
+          },
+          "CC-TRIAGE-paired-2": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38061,
+              "review_ms": 17210,
+              "elapsed_ms": 30189,
+              "cloud_tokens": 75979,
+              "local_tokens": 0,
+              "cached_cloud_input": 34560,
+              "cloud_output": 68,
+              "cloud_per_accept": 25326.333333333332,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 5736.666666666667,
+              "elapsed_ms_per_accept": 10063.0,
+              "review_tokens_per_accept": 12687.0
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 3,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38076,
+              "review_ms": 15718,
+              "elapsed_ms": 17626,
+              "cloud_tokens": 38076,
+              "local_tokens": 507,
+              "cached_cloud_input": 10112,
+              "cloud_output": 39,
+              "cloud_per_accept": 12692.0,
+              "local_per_accept": 169.0,
+              "review_ms_per_accept": 5239.333333333333,
+              "elapsed_ms_per_accept": 5875.333333333333,
+              "review_tokens_per_accept": 12692.0
+            },
+            "cloud_saving_pct": 49.886152752734304,
+            "quality_screen": true,
+            "review_budget": true
+          }
+        },
+        "mean_ms": 643.6666666666666
+      },
+      "CC-REDUCE": {
+        "eligible": true,
+        "cases": [
+          {
+            "eligible": true,
+            "failed": [],
+            "first_pass": 3,
+            "cloud_saving_pct": 49.90524071490616,
+            "mode": "schema"
+          },
+          {
+            "eligible": true,
+            "failed": [],
+            "first_pass": 3,
+            "cloud_saving_pct": 49.911138610602805,
+            "mode": "schema"
+          }
+        ],
+        "metrics": {
+          "CC-REDUCE-paired-1": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38069,
+              "review_ms": 15200,
+              "elapsed_ms": 37912,
+              "cloud_tokens": 75982,
+              "local_tokens": 0,
+              "cached_cloud_input": 17280,
+              "cloud_output": 75,
+              "cloud_per_accept": 25327.333333333332,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 5066.666666666667,
+              "elapsed_ms_per_accept": 12637.333333333334,
+              "review_tokens_per_accept": 12689.666666666666
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 3,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38063,
+              "review_ms": 14172,
+              "elapsed_ms": 16597,
+              "cloud_tokens": 38063,
+              "local_tokens": 474,
+              "cached_cloud_input": 17280,
+              "cloud_output": 30,
+              "cloud_per_accept": 12687.666666666666,
+              "local_per_accept": 158.0,
+              "review_ms_per_accept": 4724.0,
+              "elapsed_ms_per_accept": 5532.333333333333,
+              "review_tokens_per_accept": 12687.666666666666
+            },
+            "cloud_saving_pct": 49.90524071490616,
+            "quality_screen": true,
+            "review_budget": true
+          },
+          "CC-REDUCE-paired-2": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38050,
+              "review_ms": 17525,
+              "elapsed_ms": 31826,
+              "cloud_tokens": 75961,
+              "local_tokens": 0,
+              "cached_cloud_input": 41856,
+              "cloud_output": 54,
+              "cloud_per_accept": 25320.333333333332,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 5841.666666666667,
+              "elapsed_ms_per_accept": 10608.666666666666,
+              "review_tokens_per_accept": 12683.333333333334
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 3,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38048,
+              "review_ms": 14857,
+              "elapsed_ms": 16791,
+              "cloud_tokens": 38048,
+              "local_tokens": 474,
+              "cached_cloud_input": 0,
+              "cloud_output": 15,
+              "cloud_per_accept": 12682.666666666666,
+              "local_per_accept": 158.0,
+              "review_ms_per_accept": 4952.333333333333,
+              "elapsed_ms_per_accept": 5597.0,
+              "review_tokens_per_accept": 12682.666666666666
+            },
+            "cloud_saving_pct": 49.911138610602805,
+            "quality_screen": true,
+            "review_budget": true
+          }
+        },
+        "mean_ms": 585.3333333333334
+      },
+      "CC-IMPLEMENT": {
+        "eligible": false,
+        "cases": [
+          {
+            "eligible": false,
+            "failed": [
+              "benchmark",
+              "savings",
+              "live"
+            ],
+            "first_pass": 2,
+            "cloud_saving_pct": 0.0,
+            "mode": "schema"
+          },
+          {
+            "eligible": false,
+            "failed": [
+              "live"
+            ],
+            "first_pass": 2,
+            "cloud_saving_pct": 49.86514399989475,
+            "mode": "schema"
+          }
+        ],
+        "metrics": {
+          "CC-IMPLEMENT-paired-1": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38086,
+              "review_ms": 13994,
+              "elapsed_ms": 27482,
+              "cloud_tokens": 75992,
+              "local_tokens": 0,
+              "cached_cloud_input": 24576,
+              "cloud_output": 95,
+              "cloud_per_accept": 25330.666666666668,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 4664.666666666667,
+              "elapsed_ms_per_accept": 9160.666666666666,
+              "review_tokens_per_accept": 12695.333333333334
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 0,
+              "attempts": 6,
+              "cloud_calls": 6,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38074,
+              "review_ms": 15021,
+              "elapsed_ms": 31668,
+              "cloud_tokens": 75992,
+              "local_tokens": 474,
+              "cached_cloud_input": 22400,
+              "cloud_output": 81,
+              "cloud_per_accept": 25330.666666666668,
+              "local_per_accept": 158.0,
+              "review_ms_per_accept": 5007.0,
+              "elapsed_ms_per_accept": 10556.0,
+              "review_tokens_per_accept": 12691.333333333334
+            },
+            "cloud_saving_pct": 0.0,
+            "quality_screen": false,
+            "review_budget": true
+          },
+          "CC-IMPLEMENT-paired-2": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38095,
+              "review_ms": 14330,
+              "elapsed_ms": 27478,
+              "cloud_tokens": 76007,
+              "local_tokens": 0,
+              "cached_cloud_input": 41856,
+              "cloud_output": 106,
+              "cloud_per_accept": 25335.666666666668,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 4776.666666666667,
+              "elapsed_ms_per_accept": 9159.333333333334,
+              "review_tokens_per_accept": 12698.333333333334
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 3,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38106,
+              "review_ms": 13729,
+              "elapsed_ms": 15522,
+              "cloud_tokens": 38106,
+              "local_tokens": 474,
+              "cached_cloud_input": 24576,
+              "cloud_output": 74,
+              "cloud_per_accept": 12702.0,
+              "local_per_accept": 158.0,
+              "review_ms_per_accept": 4576.333333333333,
+              "elapsed_ms_per_accept": 5174.0,
+              "review_tokens_per_accept": 12702.0
+            },
+            "cloud_saving_pct": 49.86514399989475,
+            "quality_screen": true,
+            "review_budget": true
+          }
+        },
+        "mean_ms": 586.0
+      },
+      "CC-DOC": {
+        "eligible": true,
+        "cases": [
+          {
+            "eligible": true,
+            "failed": [],
+            "first_pass": 3,
+            "cloud_saving_pct": 49.89344348558198,
+            "mode": "schema"
+          },
+          {
+            "eligible": true,
+            "failed": [],
+            "first_pass": 3,
+            "cloud_saving_pct": 49.90463161494849,
+            "mode": "schema"
+          }
+        ],
+        "metrics": {
+          "CC-DOC-paired-1": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38088,
+              "review_ms": 13228,
+              "elapsed_ms": 27682,
+              "cloud_tokens": 76016,
+              "local_tokens": 0,
+              "cached_cloud_input": 46976,
+              "cloud_output": 142,
+              "cloud_per_accept": 25338.666666666668,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 4409.333333333333,
+              "elapsed_ms_per_accept": 9227.333333333334,
+              "review_tokens_per_accept": 12696.0
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 3,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38089,
+              "review_ms": 17890,
+              "elapsed_ms": 20403,
+              "cloud_tokens": 38089,
+              "local_tokens": 498,
+              "cached_cloud_input": 0,
+              "cloud_output": 66,
+              "cloud_per_accept": 12696.333333333334,
+              "local_per_accept": 166.0,
+              "review_ms_per_accept": 5963.333333333333,
+              "elapsed_ms_per_accept": 6801.0,
+              "review_tokens_per_accept": 12696.333333333334
+            },
+            "cloud_saving_pct": 49.89344348558198,
+            "quality_screen": true,
+            "review_budget": true
+          },
+          "CC-DOC-paired-2": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38078,
+              "review_ms": 13194,
+              "elapsed_ms": 29619,
+              "cloud_tokens": 76021,
+              "local_tokens": 0,
+              "cached_cloud_input": 22272,
+              "cloud_output": 153,
+              "cloud_per_accept": 25340.333333333332,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 4398.0,
+              "elapsed_ms_per_accept": 9873.0,
+              "review_tokens_per_accept": 12692.666666666666
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 3,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38083,
+              "review_ms": 17589,
+              "elapsed_ms": 20209,
+              "cloud_tokens": 38083,
+              "local_tokens": 501,
+              "cached_cloud_input": 0,
+              "cloud_output": 60,
+              "cloud_per_accept": 12694.333333333334,
+              "local_per_accept": 167.0,
+              "review_ms_per_accept": 5863.0,
+              "elapsed_ms_per_accept": 6736.333333333333,
+              "review_tokens_per_accept": 12694.333333333334
+            },
+            "cloud_saving_pct": 49.90463161494849,
+            "quality_screen": true,
+            "review_budget": true
+          }
+        },
+        "mean_ms": 875.6666666666666
+      }
+    },
+    "mac": {
+      "CC-SELECT": {
+        "eligible": false,
+        "cases": [
+          {
+            "eligible": false,
+            "failed": [
+              "benchmark",
+              "live"
+            ],
+            "first_pass": 0,
+            "cloud_saving_pct": 0.5243376787216149,
+            "mode": "plain"
+          },
+          {
+            "eligible": false,
+            "failed": [
+              "benchmark",
+              "savings",
+              "live"
+            ],
+            "first_pass": 0,
+            "cloud_saving_pct": -0.013152529889119387,
+            "mode": "plain"
+          }
+        ],
+        "metrics": {
+          "CC-SELECT-paired-1": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38140,
+              "review_ms": 14108,
+              "elapsed_ms": 27086,
+              "cloud_tokens": 76096,
+              "local_tokens": 0,
+              "cached_cloud_input": 39552,
+              "cloud_output": 107,
+              "cloud_per_accept": 25365.333333333332,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 4702.666666666667,
+              "elapsed_ms_per_accept": 9028.666666666666,
+              "review_tokens_per_accept": 12713.333333333334
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 0,
+              "attempts": 6,
+              "cloud_calls": 6,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 37749,
+              "review_ms": 14429,
+              "elapsed_ms": 37228,
+              "cloud_tokens": 75697,
+              "local_tokens": 351,
+              "cached_cloud_input": 34560,
+              "cloud_output": 100,
+              "cloud_per_accept": 25232.333333333332,
+              "local_per_accept": 117.0,
+              "review_ms_per_accept": 4809.666666666667,
+              "elapsed_ms_per_accept": 12409.333333333334,
+              "review_tokens_per_accept": 12583.0
+            },
+            "cloud_saving_pct": 0.5243376787216149,
+            "quality_screen": false,
+            "review_budget": true
+          },
+          "CC-SELECT-paired-2": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38085,
+              "review_ms": 13370,
+              "elapsed_ms": 30035,
+              "cloud_tokens": 76031,
+              "local_tokens": 0,
+              "cached_cloud_input": 49152,
+              "cloud_output": 54,
+              "cloud_per_accept": 25343.666666666668,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 4456.666666666667,
+              "elapsed_ms_per_accept": 10011.666666666666,
+              "review_tokens_per_accept": 12695.0
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 0,
+              "attempts": 6,
+              "cloud_calls": 6,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38093,
+              "review_ms": 15235,
+              "elapsed_ms": 34569,
+              "cloud_tokens": 76041,
+              "local_tokens": 351,
+              "cached_cloud_input": 14976,
+              "cloud_output": 70,
+              "cloud_per_accept": 25347.0,
+              "local_per_accept": 117.0,
+              "review_ms_per_accept": 5078.333333333333,
+              "elapsed_ms_per_accept": 11523.0,
+              "review_tokens_per_accept": 12697.666666666666
+            },
+            "cloud_saving_pct": -0.013152529889119387,
+            "quality_screen": false,
+            "review_budget": true
+          }
+        },
+        "mean_ms": 2508.3333333333335
+      },
+      "CC-TRIAGE": {
+        "eligible": true,
+        "cases": [
+          {
+            "eligible": true,
+            "failed": [],
+            "first_pass": 3,
+            "cloud_saving_pct": 49.898075936715024,
+            "mode": "plain"
+          },
+          {
+            "eligible": true,
+            "failed": [],
+            "first_pass": 3,
+            "cloud_saving_pct": 49.89536582476737,
+            "mode": "plain"
+          }
+        ],
+        "metrics": {
+          "CC-TRIAGE-paired-1": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38113,
+              "review_ms": 15860,
+              "elapsed_ms": 31424,
+              "cloud_tokens": 76037,
+              "local_tokens": 0,
+              "cached_cloud_input": 12288,
+              "cloud_output": 110,
+              "cloud_per_accept": 25345.666666666668,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 5286.666666666667,
+              "elapsed_ms_per_accept": 10474.666666666666,
+              "review_tokens_per_accept": 12704.333333333334
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 3,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38096,
+              "review_ms": 16896,
+              "elapsed_ms": 24877,
+              "cloud_tokens": 38096,
+              "local_tokens": 336,
+              "cached_cloud_input": 12288,
+              "cloud_output": 53,
+              "cloud_per_accept": 12698.666666666666,
+              "local_per_accept": 112.0,
+              "review_ms_per_accept": 5632.0,
+              "elapsed_ms_per_accept": 8292.333333333334,
+              "review_tokens_per_accept": 12698.666666666666
+            },
+            "cloud_saving_pct": 49.898075936715024,
+            "quality_screen": true,
+            "review_budget": true
+          },
+          "CC-TRIAGE-paired-2": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38061,
+              "review_ms": 17210,
+              "elapsed_ms": 30189,
+              "cloud_tokens": 75979,
+              "local_tokens": 0,
+              "cached_cloud_input": 34560,
+              "cloud_output": 68,
+              "cloud_per_accept": 25326.333333333332,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 5736.666666666667,
+              "elapsed_ms_per_accept": 10063.0,
+              "review_tokens_per_accept": 12687.0
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 3,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38069,
+              "review_ms": 13815,
+              "elapsed_ms": 21078,
+              "cloud_tokens": 38069,
+              "local_tokens": 336,
+              "cached_cloud_input": 0,
+              "cloud_output": 28,
+              "cloud_per_accept": 12689.666666666666,
+              "local_per_accept": 112.0,
+              "review_ms_per_accept": 4605.0,
+              "elapsed_ms_per_accept": 7026.0,
+              "review_tokens_per_accept": 12689.666666666666
+            },
+            "cloud_saving_pct": 49.89536582476737,
+            "quality_screen": true,
+            "review_budget": true
+          }
+        },
+        "mean_ms": 2280.3333333333335
+      },
+      "CC-REDUCE": {
+        "eligible": true,
+        "cases": [
+          {
+            "eligible": true,
+            "failed": [],
+            "first_pass": 3,
+            "cloud_saving_pct": 49.888131399542,
+            "mode": "plain"
+          },
+          {
+            "eligible": true,
+            "failed": [],
+            "first_pass": 3,
+            "cloud_saving_pct": 49.872961124787714,
+            "mode": "plain"
+          }
+        ],
+        "metrics": {
+          "CC-REDUCE-paired-1": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38069,
+              "review_ms": 15200,
+              "elapsed_ms": 37912,
+              "cloud_tokens": 75982,
+              "local_tokens": 0,
+              "cached_cloud_input": 17280,
+              "cloud_output": 75,
+              "cloud_per_accept": 25327.333333333332,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 5066.666666666667,
+              "elapsed_ms_per_accept": 12637.333333333334,
+              "review_tokens_per_accept": 12689.666666666666
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 3,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38076,
+              "review_ms": 17148,
+              "elapsed_ms": 24352,
+              "cloud_tokens": 38076,
+              "local_tokens": 312,
+              "cached_cloud_input": 12288,
+              "cloud_output": 36,
+              "cloud_per_accept": 12692.0,
+              "local_per_accept": 104.0,
+              "review_ms_per_accept": 5716.0,
+              "elapsed_ms_per_accept": 8117.333333333333,
+              "review_tokens_per_accept": 12692.0
+            },
+            "cloud_saving_pct": 49.888131399542,
+            "quality_screen": true,
+            "review_budget": true
+          },
+          "CC-REDUCE-paired-2": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38050,
+              "review_ms": 17525,
+              "elapsed_ms": 31826,
+              "cloud_tokens": 75961,
+              "local_tokens": 0,
+              "cached_cloud_input": 41856,
+              "cloud_output": 54,
+              "cloud_per_accept": 25320.333333333332,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 5841.666666666667,
+              "elapsed_ms_per_accept": 10608.666666666666,
+              "review_tokens_per_accept": 12683.333333333334
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 3,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38077,
+              "review_ms": 15466,
+              "elapsed_ms": 22626,
+              "cloud_tokens": 38077,
+              "local_tokens": 312,
+              "cached_cloud_input": 9984,
+              "cloud_output": 37,
+              "cloud_per_accept": 12692.333333333334,
+              "local_per_accept": 104.0,
+              "review_ms_per_accept": 5155.333333333333,
+              "elapsed_ms_per_accept": 7542.0,
+              "review_tokens_per_accept": 12692.333333333334
+            },
+            "cloud_saving_pct": 49.872961124787714,
+            "quality_screen": true,
+            "review_budget": true
+          }
+        },
+        "mean_ms": 2686.3333333333335
+      },
+      "CC-IMPLEMENT": {
+        "eligible": false,
+        "cases": [
+          {
+            "eligible": false,
+            "failed": [
+              "benchmark",
+              "savings",
+              "live"
+            ],
+            "first_pass": 0,
+            "cloud_saving_pct": 0.0,
+            "mode": "plain"
+          },
+          {
+            "eligible": false,
+            "failed": [
+              "benchmark",
+              "live"
+            ],
+            "first_pass": 0,
+            "cloud_saving_pct": 0.5052166247845593,
+            "mode": "plain"
+          }
+        ],
+        "metrics": {
+          "CC-IMPLEMENT-paired-1": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38086,
+              "review_ms": 13994,
+              "elapsed_ms": 27482,
+              "cloud_tokens": 75992,
+              "local_tokens": 0,
+              "cached_cloud_input": 24576,
+              "cloud_output": 95,
+              "cloud_per_accept": 25330.666666666668,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 4664.666666666667,
+              "elapsed_ms_per_accept": 9160.666666666666,
+              "review_tokens_per_accept": 12695.333333333334
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 0,
+              "attempts": 6,
+              "cloud_calls": 6,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38076,
+              "review_ms": 14266,
+              "elapsed_ms": 34039,
+              "cloud_tokens": 75992,
+              "local_tokens": 303,
+              "cached_cloud_input": 34560,
+              "cloud_output": 83,
+              "cloud_per_accept": 25330.666666666668,
+              "local_per_accept": 101.0,
+              "review_ms_per_accept": 4755.333333333333,
+              "elapsed_ms_per_accept": 11346.333333333334,
+              "review_tokens_per_accept": 12692.0
+            },
+            "cloud_saving_pct": 0.0,
+            "quality_screen": false,
+            "review_budget": true
+          },
+          "CC-IMPLEMENT-paired-2": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38095,
+              "review_ms": 14330,
+              "elapsed_ms": 27478,
+              "cloud_tokens": 76007,
+              "local_tokens": 0,
+              "cached_cloud_input": 41856,
+              "cloud_output": 106,
+              "cloud_per_accept": 25335.666666666668,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 4776.666666666667,
+              "elapsed_ms_per_accept": 9159.333333333334,
+              "review_tokens_per_accept": 12698.333333333334
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 0,
+              "attempts": 6,
+              "cloud_calls": 6,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38101,
+              "review_ms": 21667,
+              "elapsed_ms": 42461,
+              "cloud_tokens": 75623,
+              "local_tokens": 306,
+              "cached_cloud_input": 4992,
+              "cloud_output": 104,
+              "cloud_per_accept": 25207.666666666668,
+              "local_per_accept": 102.0,
+              "review_ms_per_accept": 7222.333333333333,
+              "elapsed_ms_per_accept": 14153.666666666666,
+              "review_tokens_per_accept": 12700.333333333334
+            },
+            "cloud_saving_pct": 0.5052166247845593,
+            "quality_screen": false,
+            "review_budget": true
+          }
+        },
+        "mean_ms": 2063.0
+      },
+      "CC-DOC": {
+        "eligible": false,
+        "cases": [
+          {
+            "eligible": false,
+            "failed": [
+              "benchmark",
+              "live"
+            ],
+            "first_pass": 0,
+            "cloud_saving_pct": 0.005262050094726473,
+            "mode": "plain"
+          },
+          {
+            "eligible": false,
+            "failed": [
+              "benchmark",
+              "savings",
+              "live"
+            ],
+            "first_pass": 0,
+            "cloud_saving_pct": -0.005261704002850891,
+            "mode": "plain"
+          }
+        ],
+        "metrics": {
+          "CC-DOC-paired-1": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38088,
+              "review_ms": 13228,
+              "elapsed_ms": 27682,
+              "cloud_tokens": 76016,
+              "local_tokens": 0,
+              "cached_cloud_input": 46976,
+              "cloud_output": 142,
+              "cloud_per_accept": 25338.666666666668,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 4409.333333333333,
+              "elapsed_ms_per_accept": 9227.333333333334,
+              "review_tokens_per_accept": 12696.0
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 0,
+              "attempts": 6,
+              "cloud_calls": 6,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38093,
+              "review_ms": 15534,
+              "elapsed_ms": 40050,
+              "cloud_tokens": 76012,
+              "local_tokens": 333,
+              "cached_cloud_input": 22272,
+              "cloud_output": 138,
+              "cloud_per_accept": 25337.333333333332,
+              "local_per_accept": 111.0,
+              "review_ms_per_accept": 5178.0,
+              "elapsed_ms_per_accept": 13350.0,
+              "review_tokens_per_accept": 12697.666666666666
+            },
+            "cloud_saving_pct": 0.005262050094726473,
+            "quality_screen": false,
+            "review_budget": true
+          },
+          "CC-DOC-paired-2": {
+            "cloud": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 3,
+              "attempts": 3,
+              "cloud_calls": 6,
+              "local_calls": 0,
+              "semantic_reviews": 3,
+              "review_tokens": 38078,
+              "review_ms": 13194,
+              "elapsed_ms": 29619,
+              "cloud_tokens": 76021,
+              "local_tokens": 0,
+              "cached_cloud_input": 22272,
+              "cloud_output": 153,
+              "cloud_per_accept": 25340.333333333332,
+              "local_per_accept": 0.0,
+              "review_ms_per_accept": 4398.0,
+              "elapsed_ms_per_accept": 9873.0,
+              "review_tokens_per_accept": 12692.666666666666
+            },
+            "assisted": {
+              "tasks": 3,
+              "accepted": 3,
+              "first_pass": 0,
+              "attempts": 6,
+              "cloud_calls": 6,
+              "local_calls": 3,
+              "semantic_reviews": 3,
+              "review_tokens": 38088,
+              "review_ms": 14876,
+              "elapsed_ms": 42667,
+              "cloud_tokens": 76025,
+              "local_tokens": 336,
+              "cached_cloud_input": 29568,
+              "cloud_output": 145,
+              "cloud_per_accept": 25341.666666666668,
+              "local_per_accept": 112.0,
+              "review_ms_per_accept": 4958.666666666667,
+              "elapsed_ms_per_accept": 14222.333333333334,
+              "review_tokens_per_accept": 12696.0
+            },
+            "cloud_saving_pct": -0.005261704002850891,
+            "quality_screen": false,
+            "review_budget": true
+          }
+        },
+        "mean_ms": 3807.3333333333335
+      }
+    }
+  },
+  "offline": {
+    "interfaces": [
+      "lo"
+    ],
+    "error": "transport_error",
+    "exit_code": 0,
+    "lock": "verification/toolchain.fedora.lock",
+    "run_id": "cd5e8a72bfc549b18986221b0b8aee87",
+    "pre_source_digest": "20f82ca6a6600b23c628ebc4ff756623df4c7a543a6baf0656ec1f0f7c27bde8",
+    "post_source_digest": "20f82ca6a6600b23c628ebc4ff756623df4c7a543a6baf0656ec1f0f7c27bde8",
+    "status": "COMPLETE",
+    "blocked": [
+      "herald",
+      "mac"
+    ]
+  },
+  "completed": "2026-12-29T16:30:34.586721+00:00"
+}

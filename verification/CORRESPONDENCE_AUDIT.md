@@ -4,7 +4,7 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 
 ## Executive Summary
 
-- Total traced requirements: **275**.
+- Total traced requirements: **284**.
 - `verified` requirements backed only by `VanguardGatePipeline.tla` (no `SMT` or `BMC` proof): `REQ-VG-002`, `REQ-VG-002-01`, `REQ-VG-002-02`, `REQ-VG-002-03`, `REQ-VG-006-01`, `REQ-VG-006-02`, `REQ-VG-006-05`.
 - `vanguard.toml` runs aggregate `SMT` scripts rather than `per_requirement = true` (`verification/check_obligation.py`).
 - Every `SMT` script verifies symbolic invariants; it does not prove Python runtime equivalence.
@@ -289,3 +289,12 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 | `REQ-VG-039-05` | `tests/development_qualification.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_development.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
 | `REQ-VG-039-06` | `tests/development_qualification.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_development.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
 | `REQ-VG-039-07` | `scripts/local_agent/delegate.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_development.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
+| `REQ-VG-040` | `scripts/local_agent/compiler_tasks.py, tests/compiler_qualification.py, scripts/local_agent/delegate.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_compiler_contracts.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
+| `REQ-VG-040-01` | `scripts/local_agent/compiler_tasks.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_compiler_contracts.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
+| `REQ-VG-040-02` | `scripts/local_agent/compiler_tasks.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_compiler_contracts.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
+| `REQ-VG-040-03` | `scripts/local_agent/compiler_tasks.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_compiler_contracts.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
+| `REQ-VG-040-04` | `scripts/local_agent/compiler_tasks.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_compiler_contracts.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
+| `REQ-VG-040-05` | `scripts/local_agent/compiler_tasks.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_compiler_contracts.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
+| `REQ-VG-040-06` | `tests/compiler_qualification.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_compiler_contracts.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
+| `REQ-VG-040-07` | `tests/compiler_qualification.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_compiler_contracts.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
+| `REQ-VG-040-08` | `scripts/local_agent/delegate.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_compiler_contracts.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |

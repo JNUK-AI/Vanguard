@@ -1,0 +1,860 @@
+{
+  "before": "f10d63db43ef021ac513df8286ee09000c3b4cd86878dc48918affb64895a880",
+  "after": "f10d63db43ef021ac513df8286ee09000c3b4cd86878dc48918affb64895a880",
+  "controls": {
+    "CC-SELECT-paired-1": {
+      "source": "constexpr int pick(int*) { return 1; }\n\nconstexpr int z = 0;\nstatic_assert(pick(z) == 1);",
+      "control": "constexpr int pick(int*) { return 1; }\n\nstatic_assert(pick(nullptr) == 1);",
+      "compiles": false
+    },
+    "CC-SELECT-paired-2": {
+      "source": "constexpr int pick(int*) { return 1; }\n\nconstexpr int z = 0;\nstatic_assert(pick(0U) == 1);",
+      "control": "constexpr int pick(int*) { return 1; }\n\nstatic_assert(pick(nullptr) == 1);",
+      "compiles": true
+    },
+    "CC-TRIAGE-paired-1": {
+      "category": "syntax_or_semantics",
+      "retry": false
+    },
+    "CC-TRIAGE-paired-2": {
+      "category": "assertion",
+      "retry": false
+    },
+    "CC-REDUCE-paired-1": {
+      "source": "struct P { int operator+=(int n) { return n; } };\nint probe() { const P p{}; return p += 2; }",
+      "compiles": false,
+      "control": "struct P { int operator+=(int n) { return n; } };\nint probe() { P p{}; return p += 2; }"
+    },
+    "CC-REDUCE-paired-2": {
+      "source": "struct P { int operator+=(int n) { return n; } };\nint probe() { return P{} += 2; }",
+      "compiles": true,
+      "control": "struct P { int operator+=(int n) { return n; } };\nint probe() { P p{}; return p += 2; }"
+    },
+    "CC-IMPLEMENT-paired-1": {
+      "source": "constexpr bool fits(unsigned offset, unsigned length) {\n    return offset <= 32U && length <= 32U - offset;\n}\nstatic_assert(fits(0U, 0U) == true);\nstatic_assert(fits(0U, 31U) == true);\nstatic_assert(fits(0U, 32U) == true);\nstatic_assert(fits(1U, 32U) == false);\nstatic_assert(fits(32U, 0U) == true);\nstatic_assert(fits(33U, 0U) == false);\nstatic_assert(fits(1U, 4294967295U) == false);\n",
+      "compiles": true
+    },
+    "CC-IMPLEMENT-paired-2": {
+      "source": "constexpr bool fits(unsigned offset, unsigned length) {\n    return offset <= 64U && length < 64U - offset;\n}\nstatic_assert(fits(0U, 0U) == true);\nstatic_assert(fits(0U, 63U) == true);\nstatic_assert(fits(0U, 64U) == false);\nstatic_assert(fits(1U, 64U) == false);\nstatic_assert(fits(64U, 0U) == false);\nstatic_assert(fits(65U, 0U) == false);\nstatic_assert(fits(1U, 4294967295U) == false);\n",
+      "compiles": true
+    },
+    "CC-DOC-paired-1": {
+      "source": "#include <cstdint>\n/** @brief Read one unsigned word.\n * @param[in] buffer Word address.\n * @return Original word.\n */\nstd::uint8_t readWord(const std::uint8_t* buffer) { return *buffer; }",
+      "compiles": true
+    },
+    "CC-DOC-paired-2": {
+      "source": "#include <cstdint>\n/** @brief Write one unsigned word.\n * @param[out] buffer Word address.\n * @param[in] value New word.\n */\nvoid writeWord(std::uint32_t* buffer, std::uint32_t value) { *buffer = value; }",
+      "compiles": true
+    },
+    "CC-SELECT-held-1": {
+      "source": "constexpr int pick(int*) { return 1; }\nconstexpr int pick(int) { return 2; }\nconstexpr int z = 0;\nstatic_assert(pick(0) == 2);",
+      "control": "constexpr int pick(int*) { return 1; }\nconstexpr int pick(int) { return 2; }\nstatic_assert(pick(nullptr) == 1);",
+      "compiles": true
+    },
+    "CC-SELECT-held-2": {
+      "source": "constexpr int pick(int*) { return 1; }\n\nconstexpr int z = 0;\nstatic_assert(pick(2-2) == 1);",
+      "control": "constexpr int pick(int*) { return 1; }\n\nstatic_assert(pick(nullptr) == 1);",
+      "compiles": false
+    },
+    "CC-SELECT-held-3": {
+      "source": "constexpr int pick(int*) { return 1; }\n\nconstexpr int z = 0;\nstatic_assert(pick(z) == 1);",
+      "control": "constexpr int pick(int*) { return 1; }\n\nstatic_assert(pick(nullptr) == 1);",
+      "compiles": false
+    },
+    "CC-TRIAGE-held-1": {
+      "category": "unresolved_link",
+      "retry": false
+    },
+    "CC-TRIAGE-held-2": {
+      "category": "crash",
+      "retry": false
+    },
+    "CC-TRIAGE-held-3": {
+      "category": "timeout",
+      "retry": true
+    },
+    "CC-REDUCE-held-1": {
+      "source": "struct P { int operator+=(int n) { return n; } };\nint probe() { P p{}; return p += 2; }",
+      "compiles": true,
+      "control": "struct P { int operator+=(int n) { return n; } };\nint probe() { P p{}; return p += 2; }"
+    },
+    "CC-REDUCE-held-2": {
+      "source": "struct P { int operator+=(int n) { return n; } };\nint probe() { const P p{}; return p += 2; }",
+      "compiles": false,
+      "control": "struct P { int operator+=(int n) { return n; } };\nint probe() { P p{}; return p += 2; }"
+    },
+    "CC-REDUCE-held-3": {
+      "source": "struct P { int operator+=(int n) { return n; } };\nint probe() { return P{} += 2; }",
+      "compiles": true,
+      "control": "struct P { int operator+=(int n) { return n; } };\nint probe() { P p{}; return p += 2; }"
+    },
+    "CC-IMPLEMENT-held-1": {
+      "source": "constexpr bool fits(unsigned offset, unsigned length) {\n    return offset <= 3U && length < 3U - offset;\n}\nstatic_assert(fits(0U, 0U) == true);\nstatic_assert(fits(0U, 2U) == true);\nstatic_assert(fits(0U, 3U) == false);\nstatic_assert(fits(1U, 3U) == false);\nstatic_assert(fits(3U, 0U) == false);\nstatic_assert(fits(4U, 0U) == false);\nstatic_assert(fits(1U, 4294967295U) == false);\n",
+      "compiles": true
+    },
+    "CC-IMPLEMENT-held-2": {
+      "source": "constexpr bool fits(unsigned offset, unsigned length) {\n    return offset <= 1U && length <= 1U - offset;\n}\nstatic_assert(fits(0U, 0U) == true);\nstatic_assert(fits(0U, 0U) == true);\nstatic_assert(fits(0U, 1U) == true);\nstatic_assert(fits(1U, 1U) == false);\nstatic_assert(fits(1U, 0U) == true);\nstatic_assert(fits(2U, 0U) == false);\nstatic_assert(fits(1U, 4294967295U) == false);\n",
+      "compiles": true
+    },
+    "CC-IMPLEMENT-held-3": {
+      "source": "constexpr bool fits(unsigned offset, unsigned length) {\n    return offset <= 127U && length <= 127U - offset;\n}\nstatic_assert(fits(0U, 0U) == true);\nstatic_assert(fits(0U, 126U) == true);\nstatic_assert(fits(0U, 127U) == true);\nstatic_assert(fits(1U, 127U) == false);\nstatic_assert(fits(127U, 0U) == true);\nstatic_assert(fits(128U, 0U) == false);\nstatic_assert(fits(1U, 4294967295U) == false);\n",
+      "compiles": true
+    },
+    "CC-DOC-held-1": {
+      "source": "#include <cstdint>\n/** @brief Exchange one unsigned word.\n * @param[inout] buffer Word address.\n * @param[in] value New word.\n * @return Original word.\n */\nstd::uint64_t exchangeWord(std::uint64_t* buffer, std::uint64_t value) { auto old = *buffer; *buffer = value; return old; }",
+      "compiles": true
+    },
+    "CC-DOC-held-2": {
+      "source": "#include <cstdint>\n/** @brief Read one unsigned word.\n * @param[in] buffer Word address.\n * @return Original word.\n */\nstd::uint16_t readWord(const std::uint16_t* buffer) { return *buffer; }",
+      "compiles": true
+    },
+    "CC-DOC-held-3": {
+      "source": "#include <cstdint>\n/** @brief Write one unsigned word.\n * @param[out] buffer Word address.\n * @param[in] value New word.\n */\nvoid writeWord(std::uint64_t* buffer, std::uint64_t value) { *buffer = value; }",
+      "compiles": true
+    }
+  },
+  "held": {
+    "CC-SELECT-held-1": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 161,
+          "output_tokens": 9
+        },
+        "elapsed_ms": 592,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\"probe\":2,\"control\":0}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 104,
+          "output_tokens": 12
+        },
+        "elapsed_ms": 2528,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\"probe\": 2, \"control\": 2}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      }
+    },
+    "CC-SELECT-held-2": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 160,
+          "output_tokens": 9
+        },
+        "elapsed_ms": 588,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\"probe\":0,\"control\":1}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 103,
+          "output_tokens": 18
+        },
+        "elapsed_ms": 2728,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\"regression_case\":\"nullptr literal\",\"index_probe\":0,\"index_control\":0}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      }
+    },
+    "CC-SELECT-held-3": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 162,
+          "output_tokens": 9
+        },
+        "elapsed_ms": 595,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\"probe\":5,\"control\":1}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 105,
+          "output_tokens": 12
+        },
+        "elapsed_ms": 2269,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\"probe\": 5, \"control\": 5}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      }
+    },
+    "CC-TRIAGE-held-1": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 157,
+          "output_tokens": 11
+        },
+        "elapsed_ms": 672,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"category\":\"unresolved_link\",\"retry\":false}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12680,
+            "cached_input_tokens": 12288,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 4013
+        },
+        "test": {
+          "category": "unresolved_link",
+          "retry": false
+        },
+        "review_ms": 4013,
+        "accepted": true
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 100,
+          "output_tokens": 11
+        },
+        "elapsed_ms": 2191,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"category\":\"unresolved_link\",\"retry\":false}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12682,
+            "cached_input_tokens": 12288,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 24,
+            "reasoning_output_tokens": 17
+          },
+          "provider": "cloud",
+          "elapsed_ms": 5310
+        },
+        "test": {
+          "category": "unresolved_link",
+          "retry": false
+        },
+        "review_ms": 5310,
+        "accepted": true
+      }
+    },
+    "CC-TRIAGE-held-2": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 159,
+          "output_tokens": 10
+        },
+        "elapsed_ms": 625,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"category\":\"crash\",\"retry\":false}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12677,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 18,
+            "reasoning_output_tokens": 11
+          },
+          "provider": "cloud",
+          "elapsed_ms": 4235
+        },
+        "test": {
+          "category": "crash",
+          "retry": false
+        },
+        "review_ms": 4235,
+        "accepted": true
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 102,
+          "output_tokens": 10
+        },
+        "elapsed_ms": 2368,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"category\":\"crash\",\"retry\":false}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12681,
+            "cached_input_tokens": 4992,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 3840
+        },
+        "test": {
+          "category": "crash",
+          "retry": false
+        },
+        "review_ms": 3840,
+        "accepted": true
+      }
+    },
+    "CC-TRIAGE-held-3": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 159,
+          "output_tokens": 10
+        },
+        "elapsed_ms": 634,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\"category\":\"wrong_result\",\"retry\":true}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 102,
+          "output_tokens": 9
+        },
+        "elapsed_ms": 2282,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"category\":\"timeout\",\"retry\":true}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12680,
+            "cached_input_tokens": 12288,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 4086
+        },
+        "test": {
+          "category": "timeout",
+          "retry": true
+        },
+        "review_ms": 4086,
+        "accepted": true
+      }
+    },
+    "CC-REDUCE-held-1": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 149,
+          "output_tokens": 9
+        },
+        "elapsed_ms": 580,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"member\":4,\"expression\":5}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12679,
+            "cached_input_tokens": 4992,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 4513
+        },
+        "test": {
+          "source": "struct P { int operator+=(int n) { return n; } };\nint probe() { P p{}; return p += 2; }",
+          "compiles": true,
+          "control": "struct P { int operator+=(int n) { return n; } };\nint probe() { P p{}; return p += 2; }"
+        },
+        "review_ms": 4513,
+        "accepted": true
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 92,
+          "output_tokens": 12
+        },
+        "elapsed_ms": 2401,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"member\": 4, \"expression\": 5}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12678,
+            "cached_input_tokens": 12288,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 4071
+        },
+        "test": {
+          "source": "struct P { int operator+=(int n) { return n; } };\nint probe() { P p{}; return p += 2; }",
+          "compiles": true,
+          "control": "struct P { int operator+=(int n) { return n; } };\nint probe() { P p{}; return p += 2; }"
+        },
+        "review_ms": 4071,
+        "accepted": true
+      }
+    },
+    "CC-REDUCE-held-2": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 149,
+          "output_tokens": 9
+        },
+        "elapsed_ms": 581,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"member\":3,\"expression\":4}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12675,
+            "cached_input_tokens": 12288,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 18,
+            "reasoning_output_tokens": 11
+          },
+          "provider": "cloud",
+          "elapsed_ms": 5470
+        },
+        "test": {
+          "source": "struct P { int operator+=(int n) { return n; } };\nint probe() { const P p{}; return p += 2; }",
+          "compiles": false,
+          "control": "struct P { int operator+=(int n) { return n; } };\nint probe() { P p{}; return p += 2; }"
+        },
+        "review_ms": 5470,
+        "accepted": true
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 92,
+          "output_tokens": 18
+        },
+        "elapsed_ms": 2730,
+        "finish": "stop",
+        "error": null,
+        "text": "{\n  \"member\": 3,\n  \"expression\": 4\n}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12686,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 4556
+        },
+        "test": {
+          "source": "struct P { int operator+=(int n) { return n; } };\nint probe() { const P p{}; return p += 2; }",
+          "compiles": false,
+          "control": "struct P { int operator+=(int n) { return n; } };\nint probe() { P p{}; return p += 2; }"
+        },
+        "review_ms": 4556,
+        "accepted": true
+      }
+    },
+    "CC-REDUCE-held-3": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 149,
+          "output_tokens": 9
+        },
+        "elapsed_ms": 595,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"member\":5,\"expression\":0}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12675,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 4939
+        },
+        "test": {
+          "source": "struct P { int operator+=(int n) { return n; } };\nint probe() { return P{} += 2; }",
+          "compiles": true,
+          "control": "struct P { int operator+=(int n) { return n; } };\nint probe() { P p{}; return p += 2; }"
+        },
+        "review_ms": 4939,
+        "accepted": true
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 92,
+          "output_tokens": 18
+        },
+        "elapsed_ms": 2928,
+        "finish": "stop",
+        "error": null,
+        "text": "{\n  \"member\": 5,\n  \"expression\": 0\n}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12686,
+            "cached_input_tokens": 12288,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 28,
+            "reasoning_output_tokens": 21
+          },
+          "provider": "cloud",
+          "elapsed_ms": 5467
+        },
+        "test": {
+          "source": "struct P { int operator+=(int n) { return n; } };\nint probe() { return P{} += 2; }",
+          "compiles": true,
+          "control": "struct P { int operator+=(int n) { return n; } };\nint probe() { P p{}; return p += 2; }"
+        },
+        "review_ms": 5467,
+        "accepted": true
+      }
+    },
+    "CC-IMPLEMENT-held-1": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 148,
+          "output_tokens": 9
+        },
+        "elapsed_ms": 592,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"comparison\":\"lt\",\"remaining\":\"subtract\"}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12674,
+            "cached_input_tokens": 12288,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 20,
+            "reasoning_output_tokens": 13
+          },
+          "provider": "cloud",
+          "elapsed_ms": 4199
+        },
+        "test": {
+          "source": "constexpr bool fits(unsigned offset, unsigned length) {\n    return offset <= 3U && length < 3U - offset;\n}\nstatic_assert(fits(0U, 0U) == true);\nstatic_assert(fits(0U, 2U) == true);\nstatic_assert(fits(0U, 3U) == false);\nstatic_assert(fits(1U, 3U) == false);\nstatic_assert(fits(3U, 0U) == false);\nstatic_assert(fits(4U, 0U) == false);\nstatic_assert(fits(1U, 4294967295U) == false);\n",
+          "compiles": true
+        },
+        "review_ms": 4199,
+        "accepted": true
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 91,
+          "output_tokens": 9
+        },
+        "elapsed_ms": 2252,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\"comparison\":\"lt\",\"remaining\":0}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      }
+    },
+    "CC-IMPLEMENT-held-2": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 148,
+          "output_tokens": 9
+        },
+        "elapsed_ms": 580,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\"comparison\":\"le\",\"remaining\":\"add\"}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 91,
+          "output_tokens": 9
+        },
+        "elapsed_ms": 2152,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\"comparison\":\"le\",\"remaining\":0}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      }
+    },
+    "CC-IMPLEMENT-held-3": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 150,
+          "output_tokens": 9
+        },
+        "elapsed_ms": 586,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"comparison\":\"le\",\"remaining\":\"subtract\"}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12678,
+            "cached_input_tokens": 12288,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          },
+          "provider": "cloud",
+          "elapsed_ms": 4212
+        },
+        "test": {
+          "source": "constexpr bool fits(unsigned offset, unsigned length) {\n    return offset <= 127U && length <= 127U - offset;\n}\nstatic_assert(fits(0U, 0U) == true);\nstatic_assert(fits(0U, 126U) == true);\nstatic_assert(fits(0U, 127U) == true);\nstatic_assert(fits(1U, 127U) == false);\nstatic_assert(fits(127U, 0U) == true);\nstatic_assert(fits(128U, 0U) == false);\nstatic_assert(fits(1U, 4294967295U) == false);\n",
+          "compiles": true
+        },
+        "review_ms": 4212,
+        "accepted": true
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 93,
+          "output_tokens": 9
+        },
+        "elapsed_ms": 1785,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\"comparison\":\"le\",\"remaining\":0}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      }
+    },
+    "CC-DOC-held-1": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 151,
+          "output_tokens": 17
+        },
+        "elapsed_ms": 905,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"bits\":64,\"pointee_const\":false,\"direction\":\"inout\"}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12672,
+            "cached_input_tokens": 12288,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 21,
+            "reasoning_output_tokens": 14
+          },
+          "provider": "cloud",
+          "elapsed_ms": 4633
+        },
+        "test": {
+          "source": "#include <cstdint>\n/** @brief Exchange one unsigned word.\n * @param[inout] buffer Word address.\n * @param[in] value New word.\n * @return Original word.\n */\nstd::uint64_t exchangeWord(std::uint64_t* buffer, std::uint64_t value) { auto old = *buffer; *buffer = value; return old; }",
+          "compiles": true
+        },
+        "review_ms": 4634,
+        "accepted": true
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 82,
+          "output_tokens": 31
+        },
+        "elapsed_ms": 3853,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\n  \"integer_bits\": 64,\n  \"pointee_const\": false,\n  \"direction\": \"inout\"\n}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      }
+    },
+    "CC-DOC-held-2": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 151,
+          "output_tokens": 16
+        },
+        "elapsed_ms": 867,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"bits\":16,\"pointee_const\":true,\"direction\":\"in\"}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12675,
+            "cached_input_tokens": 12288,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 21,
+            "reasoning_output_tokens": 14
+          },
+          "provider": "cloud",
+          "elapsed_ms": 4736
+        },
+        "test": {
+          "source": "#include <cstdint>\n/** @brief Read one unsigned word.\n * @param[in] buffer Word address.\n * @return Original word.\n */\nstd::uint16_t readWord(const std::uint16_t* buffer) { return *buffer; }",
+          "compiles": true
+        },
+        "review_ms": 4736,
+        "accepted": true
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 82,
+          "output_tokens": 30
+        },
+        "elapsed_ms": 3770,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\n  \"integer_bits\": 16,\n  \"pointee_const\": true,\n  \"direction\": \"in\"\n}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      }
+    },
+    "CC-DOC-held-3": {
+      "herald": {
+        "provider": "local",
+        "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+        "usage": {
+          "input_tokens": 151,
+          "output_tokens": 16
+        },
+        "elapsed_ms": 855,
+        "finish": "stop",
+        "error": null,
+        "text": "{\"bits\":64,\"pointee_const\":false,\"direction\":\"out\"}",
+        "review": {
+          "text": "PASS",
+          "error": null,
+          "usage": {
+            "input_tokens": 12675,
+            "cached_input_tokens": 4992,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 20,
+            "reasoning_output_tokens": 13
+          },
+          "provider": "cloud",
+          "elapsed_ms": 5290
+        },
+        "test": {
+          "source": "#include <cstdint>\n/** @brief Write one unsigned word.\n * @param[out] buffer Word address.\n * @param[in] value New word.\n */\nvoid writeWord(std::uint64_t* buffer, std::uint64_t value) { *buffer = value; }",
+          "compiles": true
+        },
+        "review_ms": 5290,
+        "accepted": true
+      },
+      "mac": {
+        "provider": "local",
+        "model": "Qwen3.8-27B GSQ-RCO",
+        "usage": {
+          "input_tokens": 82,
+          "output_tokens": 30
+        },
+        "elapsed_ms": 3799,
+        "finish": "stop",
+        "error": "fixture",
+        "text": "{\n  \"integer_bits\": 64,\n  \"pointee_const\": true,\n  \"direction\": \"out\"\n}",
+        "review": null,
+        "review_ms": 0,
+        "accepted": false
+      }
+    }
+  }
+}

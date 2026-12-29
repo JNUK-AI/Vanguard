@@ -1,0 +1,32 @@
+{
+  "CC-SELECT": {
+    "fields": ["fault", "rotation"],
+    "domain": ["named_zero", "unsigned_zero", "exact_int", "arithmetic_zero"],
+    "paired": [["named_zero", 1], ["unsigned_zero", 3]],
+    "held": [["exact_int", 2], ["arithmetic_zero", 4], ["named_zero", 5]]
+  },
+  "CC-TRIAGE": {
+    "fields": ["phase", "code"],
+    "domain": ["compile", "link", "run"],
+    "paired": [["compile", 1], ["run", 134]],
+    "held": [["link", 1], ["run", 139], ["run", 124]]
+  },
+  "CC-REDUCE": {
+    "fields": ["object", "rotation"],
+    "domain": ["constant", "temporary", "mutable"],
+    "paired": [["constant", 0], ["temporary", 4]],
+    "held": [["mutable", 2], ["constant", 3], ["temporary", 1]]
+  },
+  "CC-IMPLEMENT": {
+    "fields": ["edge", "capacity"],
+    "domain": ["inclusive", "exclusive"],
+    "paired": [["inclusive", 32], ["exclusive", 64]],
+    "held": [["exclusive", 3], ["inclusive", 1], ["inclusive", 127]]
+  },
+  "CC-DOC": {
+    "fields": ["operation", "width"],
+    "domain": ["read", "write", "exchange"],
+    "paired": [["read", 1], ["write", 4]],
+    "held": [["exchange", 8], ["read", 2], ["write", 8]]
+  }
+}

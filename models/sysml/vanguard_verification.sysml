@@ -4912,4 +4912,165 @@ package VanguardVerification {
             testTargets = "unit_core";
         }
     }
+
+    verification def VerifyCompilerContracts {
+        doc /* Exercise CompilerContracts with valid and adverse compiler cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/compiler_tasks.py, tests/compiler_qualification.py, scripts/local_agent/delegate.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_compiler_contracts.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyCompilerScope {
+        doc /* Exercise CompilerScope with valid and adverse compiler cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040-01";
+            parentRequirementId = "REQ-VG-040";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/compiler_tasks.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_compiler_contracts.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyCompilerFixtures {
+        doc /* Exercise CompilerFixtures with valid and adverse compiler cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040-02";
+            parentRequirementId = "REQ-VG-040";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/compiler_tasks.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_compiler_contracts.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyCompilerChecks {
+        doc /* Exercise CompilerChecks with valid and adverse compiler cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040-03";
+            parentRequirementId = "REQ-VG-040";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/compiler_tasks.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_compiler_contracts.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyCompilerAttempts {
+        doc /* Exercise CompilerAttempts with valid and adverse compiler cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040-04";
+            parentRequirementId = "REQ-VG-040";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/compiler_tasks.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_compiler_contracts.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyCompilerEvidence {
+        doc /* Exercise CompilerEvidence with valid and adverse compiler cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040-05";
+            parentRequirementId = "REQ-VG-040";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/compiler_tasks.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_compiler_contracts.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyCompilerMeasurement {
+        doc /* Exercise CompilerMeasurement with valid and adverse compiler cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040-06";
+            parentRequirementId = "REQ-VG-040";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/compiler_qualification.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_compiler_contracts.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyCompilerReplay {
+        doc /* Exercise CompilerReplay with valid and adverse compiler cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040-07";
+            parentRequirementId = "REQ-VG-040";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "tests/compiler_qualification.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_compiler_contracts.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyCompilerRouting {
+        doc /* Exercise CompilerRouting with valid and adverse compiler cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-040-08";
+            parentRequirementId = "REQ-VG-040";
+            subsystem = "LocalAgent";
+            status = "runtime";
+            targetPhase = "Phase 0";
+            component = "scripts/local_agent/delegate.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_compiler_contracts.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
 }

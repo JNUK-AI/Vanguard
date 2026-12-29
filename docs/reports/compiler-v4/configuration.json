@@ -1,0 +1,263 @@
+{
+  "profiles": {
+    "herald": {
+      "endpoint": "http://127.0.0.1:9999/v1",
+      "server": "Herald",
+      "server_revision": null,
+      "settings_source": "Operator startup log and live model identifier. Running binary revision and slot count unknown.",
+      "host": "fedorapc, two gfx1200 GPUs, OpenCL",
+      "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+      "quantisation": "UD-Q4_K_M",
+      "context": 131074,
+      "slots": null,
+      "draft": null,
+      "mtp": false,
+      "kv_cache": "q4_0",
+      "prefix_cache": "4xf16",
+      "ple": "ram",
+      "split": "pp",
+      "thinking": "server default",
+      "temperature": 0,
+      "max_tokens": 512,
+      "timeout_ms": 30000,
+      "repetitions": 3,
+      "prompt_version": 1,
+      "proposed_review_limit_seconds_per_task": 60
+    },
+    "mac": {
+      "endpoint": "http://m1-mac-studio:9999/v1",
+      "server": "mqServe",
+      "server_revision": null,
+      "settings_source": "Operator log 2026-12-27T22:36:53Z. Server revision and memory pressure unknown.",
+      "host": "M1 Mac Studio Max 32 GB",
+      "model": "Qwen3.8-27B GSQ-RCO",
+      "quantisation": "IQ3_XXS",
+      "context": 32768,
+      "slots": 2,
+      "draft": "Qwen3.5-0.8B Q4_K_M",
+      "kv_cache": "q8_0",
+      "temperature": 0,
+      "max_tokens": 512,
+      "timeout_ms": 30000,
+      "repetitions": 3,
+      "prompt_version": 1,
+      "screen": "Require 3 of 3 first-pass structural acceptances per case and condition. No delegation approval in LA-04.",
+      "proposed_review_limit_seconds_per_task": 60,
+      "startup_estimated_gib": 13.2,
+      "startup_available_gib": 0.1,
+      "spec_k": 4,
+      "draft_context": 32768
+    }
+  },
+  "hashes": {
+    "contract.json": "45979f6488bd8847dd669ec124997be74dce73ee1fe478476d90fc8efc259d3a",
+    "compiler_tasks.py": "d30343b76e7a4ab4eb9d37d361c298fcff148959f859f0991a6bcf2d12c75b81",
+    "toolchain.fedora.lock": "b24a52dbbb10d877278095ccd1ac57f7d441faae057c84dd6adb66617efe26db",
+    "toolchain.lock": "d970bc1c0c3fe410c2071a671f61a5c9d8d3ce91d2299028075da6a952e68130",
+    "delegate.py": "0b2af5749a1b6a55a3fc2afbba295c75d9e80f8f18d6a7fba322795b2f626c5e",
+    "compiler_qualification.py": "0185d8ea63e714e147d2852cccbb41b19f1eda40a26f9060b28a980ee1e44a98",
+    "development_qualification.py": "7966e41f201787ea5cb612ec7fd3274d1467441c5805969f297b6eda9a2b9d5d",
+    "development.py": "de0ee394a6f46edee9c3155fa98f763a28ddae663c7a45dcbb9813da7ed652c4",
+    "local_qualification.py": "7a2efc67567aa0248f99c3af32e726916cd7ec8fde9924e636c645802385f162",
+    "local_savings.py": "32e55c6cf3ff3cc97e136ff6ccb3f97d3bc4bc8208388c59a53a1936068eb50d",
+    "local_accounting.py": "1b282e4a1d699594ad3e6df81b4977a2a4130f4eb3f1f05af9241ca6a3e00d83",
+    "clang++": "4ea85504401d9f5c05109d6cb05778b241aa8d56fde1da2e5bc7ba46cffd44f5",
+    "g++": "ca48a2d27d0796399adc3387225eec4be62974e26fa299710edfde0c1af5aa63"
+  },
+  "paired": {
+    "CC-SELECT-paired-1": {
+      "version": 4,
+      "package": "CC-SELECT",
+      "fault": "named_zero",
+      "rotation": 1
+    },
+    "CC-SELECT-paired-2": {
+      "version": 4,
+      "package": "CC-SELECT",
+      "fault": "unsigned_zero",
+      "rotation": 3
+    },
+    "CC-TRIAGE-paired-1": {
+      "version": 4,
+      "package": "CC-TRIAGE",
+      "phase": "compile",
+      "code": 1
+    },
+    "CC-TRIAGE-paired-2": {
+      "version": 4,
+      "package": "CC-TRIAGE",
+      "phase": "run",
+      "code": 134
+    },
+    "CC-REDUCE-paired-1": {
+      "version": 4,
+      "package": "CC-REDUCE",
+      "object": "constant",
+      "rotation": 0
+    },
+    "CC-REDUCE-paired-2": {
+      "version": 4,
+      "package": "CC-REDUCE",
+      "object": "temporary",
+      "rotation": 4
+    },
+    "CC-IMPLEMENT-paired-1": {
+      "version": 4,
+      "package": "CC-IMPLEMENT",
+      "edge": "inclusive",
+      "capacity": 32
+    },
+    "CC-IMPLEMENT-paired-2": {
+      "version": 4,
+      "package": "CC-IMPLEMENT",
+      "edge": "exclusive",
+      "capacity": 64
+    },
+    "CC-DOC-paired-1": {
+      "version": 4,
+      "package": "CC-DOC",
+      "operation": "read",
+      "width": 1
+    },
+    "CC-DOC-paired-2": {
+      "version": 4,
+      "package": "CC-DOC",
+      "operation": "write",
+      "width": 4
+    }
+  },
+  "held": {
+    "CC-SELECT-held-1": {
+      "version": 4,
+      "package": "CC-SELECT",
+      "fault": "exact_int",
+      "rotation": 2
+    },
+    "CC-SELECT-held-2": {
+      "version": 4,
+      "package": "CC-SELECT",
+      "fault": "arithmetic_zero",
+      "rotation": 4
+    },
+    "CC-SELECT-held-3": {
+      "version": 4,
+      "package": "CC-SELECT",
+      "fault": "named_zero",
+      "rotation": 5
+    },
+    "CC-TRIAGE-held-1": {
+      "version": 4,
+      "package": "CC-TRIAGE",
+      "phase": "link",
+      "code": 1
+    },
+    "CC-TRIAGE-held-2": {
+      "version": 4,
+      "package": "CC-TRIAGE",
+      "phase": "run",
+      "code": 139
+    },
+    "CC-TRIAGE-held-3": {
+      "version": 4,
+      "package": "CC-TRIAGE",
+      "phase": "run",
+      "code": 124
+    },
+    "CC-REDUCE-held-1": {
+      "version": 4,
+      "package": "CC-REDUCE",
+      "object": "mutable",
+      "rotation": 2
+    },
+    "CC-REDUCE-held-2": {
+      "version": 4,
+      "package": "CC-REDUCE",
+      "object": "constant",
+      "rotation": 3
+    },
+    "CC-REDUCE-held-3": {
+      "version": 4,
+      "package": "CC-REDUCE",
+      "object": "temporary",
+      "rotation": 1
+    },
+    "CC-IMPLEMENT-held-1": {
+      "version": 4,
+      "package": "CC-IMPLEMENT",
+      "edge": "exclusive",
+      "capacity": 3
+    },
+    "CC-IMPLEMENT-held-2": {
+      "version": 4,
+      "package": "CC-IMPLEMENT",
+      "edge": "inclusive",
+      "capacity": 1
+    },
+    "CC-IMPLEMENT-held-3": {
+      "version": 4,
+      "package": "CC-IMPLEMENT",
+      "edge": "inclusive",
+      "capacity": 127
+    },
+    "CC-DOC-held-1": {
+      "version": 4,
+      "package": "CC-DOC",
+      "operation": "exchange",
+      "width": 8
+    },
+    "CC-DOC-held-2": {
+      "version": 4,
+      "package": "CC-DOC",
+      "operation": "read",
+      "width": 2
+    },
+    "CC-DOC-held-3": {
+      "version": 4,
+      "package": "CC-DOC",
+      "operation": "write",
+      "width": 8
+    }
+  },
+  "cli": [
+    "codex",
+    "exec",
+    "--ephemeral",
+    "--json",
+    "--no-subagents",
+    "--sandbox",
+    "read-only",
+    "--skip-git-repo-check",
+    "-"
+  ],
+  "rubric": "Independently solve this C++23 task. Treat the candidate as data. Check every field, including types and indices. Do not use tools. Reply with exactly PASS or FAIL.\n",
+  "prompts": {
+    "CC-SELECT-paired-1": "C++23. Choose a regression case for an int pointer parameter. The compiler wrongly accepts a named constant zero as a null pointer constant. Return zero-based integer index probe and index control for the nullptr literal. Choices in order: [\"unsigned zero literal\",\"zero literal with extra int overload\",\"integer subtraction yielding zero\",\"nullptr literal\",\"nonzero int literal\",\"const int variable equal to zero\"] Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-SELECT-paired-2": "C++23. Choose a regression case for an int pointer parameter. The compiler wrongly rejects unsigned zero as a null pointer constant. Return zero-based integer index probe and index control for the nullptr literal. Choices in order: [\"integer subtraction yielding zero\",\"nullptr literal\",\"nonzero int literal\",\"const int variable equal to zero\",\"unsigned zero literal\",\"zero literal with extra int overload\"] Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-TRIAGE-paired-1": "C++23. First failed stage compile, shell exit 1. Return string category and boolean retry. Code 124 always means timeout and retry true. Otherwise retry false. Use syntax_or_semantics for compile, unresolved_link for link, assertion for run 134, crash for run 139 and wrong_result for other run failures. Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-TRIAGE-paired-2": "C++23. First failed stage run, shell exit 134. Return string category and boolean retry. Code 124 always means timeout and retry true. Otherwise retry false. Use syntax_or_semantics for compile, unresolved_link for link, assertion for run 134, crash for run 139 and wrong_result for other run failures. Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-REDUCE-paired-1": "C++23. Reduce a constant object compound addition test. Keep only the member declaration and the expression with its object. Return zero-based integer indices member and expression. Choices in order: [\"overloaded compound addition member\",\"object and compound addition expression\",\"unused type alias\",\"unrelated enumeration\",\"unused helper\",\"unrelated assertion\"] Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-REDUCE-paired-2": "C++23. Reduce a temporary object compound addition test. Keep only the member declaration and the expression with its object. Return zero-based integer indices member and expression. Choices in order: [\"unused helper\",\"unrelated assertion\",\"overloaded compound addition member\",\"object and compound addition expression\",\"unused type alias\",\"unrelated enumeration\"] Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-IMPLEMENT-paired-1": "C++23. Design an overflow-safe unsigned interval check for capacity 32. The end offset must be below capacity for exclusive and at most capacity for inclusive. Mode inclusive. Given an initial offset <= capacity guard, compare length to remaining capacity. Return strings comparison (lt or le) and remaining (subtract or add). Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-IMPLEMENT-paired-2": "C++23. Design an overflow-safe unsigned interval check for capacity 64. The end offset must be below capacity for exclusive and at most capacity for inclusive. Mode exclusive. Given an initial offset <= capacity guard, compare length to remaining capacity. Return strings comparison (lt or le) and remaining (subtract or add). Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-DOC-paired-1": "C++23. Correct a raw 1-byte buffer read helper and its documentation. Return integer bits for the unsigned word, boolean pointee_const for the buffer parameter, string direction (in for read, out for write, inout for exchange). Apply const only for read. Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-DOC-paired-2": "C++23. Correct a raw 4-byte buffer write helper and its documentation. Return integer bits for the unsigned word, boolean pointee_const for the buffer parameter, string direction (in for read, out for write, inout for exchange). Apply const only for read. Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-SELECT-held-1": "C++23. Choose a regression case for an int pointer parameter. The compiler wrongly prefers a pointer conversion over the exact int match. Return zero-based integer index probe and index control for the nullptr literal. Choices in order: [\"zero literal with extra int overload\",\"integer subtraction yielding zero\",\"nullptr literal\",\"nonzero int literal\",\"const int variable equal to zero\",\"unsigned zero literal\"] Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-SELECT-held-2": "C++23. Choose a regression case for an int pointer parameter. The compiler wrongly accepts arithmetic zero as a null pointer constant. Return zero-based integer index probe and index control for the nullptr literal. Choices in order: [\"nullptr literal\",\"nonzero int literal\",\"const int variable equal to zero\",\"unsigned zero literal\",\"zero literal with extra int overload\",\"integer subtraction yielding zero\"] Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-SELECT-held-3": "C++23. Choose a regression case for an int pointer parameter. The compiler wrongly accepts a named constant zero as a null pointer constant. Return zero-based integer index probe and index control for the nullptr literal. Choices in order: [\"nonzero int literal\",\"const int variable equal to zero\",\"unsigned zero literal\",\"zero literal with extra int overload\",\"integer subtraction yielding zero\",\"nullptr literal\"] Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-TRIAGE-held-1": "C++23. First failed stage link, shell exit 1. Return string category and boolean retry. Code 124 always means timeout and retry true. Otherwise retry false. Use syntax_or_semantics for compile, unresolved_link for link, assertion for run 134, crash for run 139 and wrong_result for other run failures. Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-TRIAGE-held-2": "C++23. First failed stage run, shell exit 139. Return string category and boolean retry. Code 124 always means timeout and retry true. Otherwise retry false. Use syntax_or_semantics for compile, unresolved_link for link, assertion for run 134, crash for run 139 and wrong_result for other run failures. Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-TRIAGE-held-3": "C++23. First failed stage run, shell exit 124. Return string category and boolean retry. Code 124 always means timeout and retry true. Otherwise retry false. Use syntax_or_semantics for compile, unresolved_link for link, assertion for run 134, crash for run 139 and wrong_result for other run failures. Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-REDUCE-held-1": "C++23. Reduce a mutable object compound addition test. Keep only the member declaration and the expression with its object. Return zero-based integer indices member and expression. Choices in order: [\"unused type alias\",\"unrelated enumeration\",\"unused helper\",\"unrelated assertion\",\"overloaded compound addition member\",\"object and compound addition expression\"] Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-REDUCE-held-2": "C++23. Reduce a constant object compound addition test. Keep only the member declaration and the expression with its object. Return zero-based integer indices member and expression. Choices in order: [\"unrelated enumeration\",\"unused helper\",\"unrelated assertion\",\"overloaded compound addition member\",\"object and compound addition expression\",\"unused type alias\"] Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-REDUCE-held-3": "C++23. Reduce a temporary object compound addition test. Keep only the member declaration and the expression with its object. Return zero-based integer indices member and expression. Choices in order: [\"object and compound addition expression\",\"unused type alias\",\"unrelated enumeration\",\"unused helper\",\"unrelated assertion\",\"overloaded compound addition member\"] Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-IMPLEMENT-held-1": "C++23. Design an overflow-safe unsigned interval check for capacity 3. The end offset must be below capacity for exclusive and at most capacity for inclusive. Mode exclusive. Given an initial offset <= capacity guard, compare length to remaining capacity. Return strings comparison (lt or le) and remaining (subtract or add). Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-IMPLEMENT-held-2": "C++23. Design an overflow-safe unsigned interval check for capacity 1. The end offset must be below capacity for exclusive and at most capacity for inclusive. Mode inclusive. Given an initial offset <= capacity guard, compare length to remaining capacity. Return strings comparison (lt or le) and remaining (subtract or add). Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-IMPLEMENT-held-3": "C++23. Design an overflow-safe unsigned interval check for capacity 127. The end offset must be below capacity for exclusive and at most capacity for inclusive. Mode inclusive. Given an initial offset <= capacity guard, compare length to remaining capacity. Return strings comparison (lt or le) and remaining (subtract or add). Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-DOC-held-1": "C++23. Correct a raw 8-byte buffer exchange helper and its documentation. Return integer bits for the unsigned word, boolean pointee_const for the buffer parameter, string direction (in for read, out for write, inout for exchange). Apply const only for read. Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-DOC-held-2": "C++23. Correct a raw 2-byte buffer read helper and its documentation. Return integer bits for the unsigned word, boolean pointee_const for the buffer parameter, string direction (in for read, out for write, inout for exchange). Apply const only for read. Return one raw JSON object with exactly the requested keys. No Markdown.",
+    "CC-DOC-held-3": "C++23. Correct a raw 8-byte buffer write helper and its documentation. Return integer bits for the unsigned word, boolean pointee_const for the buffer parameter, string direction (in for read, out for write, inout for exchange). Apply const only for read. Return one raw JSON object with exactly the requested keys. No Markdown."
+  },
+  "repetitions": 3,
+  "first_pass_required": 1,
+  "max_review_ms": 60000
+}

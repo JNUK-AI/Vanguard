@@ -3026,4 +3026,103 @@ package VanguardRequirements {
             uri = "data/local-agent/v3/README.md";
         }
     }
+
+    requirement def <'REQ-VG-040'> CompilerContracts {
+        doc /* Compiler delegation shall restrict proposals to independently checked synthetic tasks. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040-01'> CompilerScope :> CompilerContracts {
+        doc /* The router shall reject compiler inputs outside the named synthetic domains. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040-02'> CompilerFixtures :> CompilerContracts {
+        doc /* The host shall generate bounded compiler fixtures from validated selections and reject incorrect answers. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040-03'> CompilerChecks :> CompilerContracts {
+        doc /* The host shall check positive and negative compiler fixtures with two independent C++23 compilers. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040-04'> CompilerAttempts :> CompilerContracts {
+        doc /* Each valid proposal shall receive independent semantic review within sixty seconds. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040-05'> CompilerEvidence :> CompilerContracts {
+        doc /* The router shall bind compiler approvals to the measured policy, evidence, tool identities and model profiles. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040-06'> CompilerMeasurement :> CompilerContracts {
+        doc /* The benchmark shall charge generation, review and fallback for each paired delivery. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040-07'> CompilerReplay :> CompilerContracts {
+        doc /* The auditor shall reproduce approvals from paired records, separate trials and disconnected verification. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040-08'> CompilerRouting :> CompilerContracts {
+        doc /* The router shall restrict compiler requests to one approved local attempt and one reviewed Codex fallback. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
 }
