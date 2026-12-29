@@ -8,7 +8,7 @@ import sys
 from typing import Any
 
 from .config import VanguardConfig
-from .proofs import _collect_files, _parse_bmc_directives
+from .proofs import _collect_files, _extract_active_formal_text, _parse_bmc_directives
 from .smt_hygiene import audit_smt_hygiene
 
 _C_COMMENT_RE = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
@@ -722,7 +722,7 @@ def _audit_formal_enum_coverage(
         if not formal_refs or not headers:
             continue
         combined = "\n".join(
-            (config.source_root / ref).read_text(encoding="utf-8", errors="ignore")
+            _extract_active_formal_text(config.source_root / ref)
             for ref in formal_refs
             if (config.source_root / ref).is_file()
         )

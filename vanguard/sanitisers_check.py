@@ -134,28 +134,116 @@ def _parse_fuzz_runs(run_args: list[str]) -> int:
     return 0
 
 
+_FUZZ_INCLUDE_RE = re.compile(r'^\s*#\s*include\s*"([^"]+)"', re.MULTILINE)
+_FUZZ_C_COMMENT_RE = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
+_HDR_SYM_RE = re.compile(
+    r"\b(?:struct|class|enum(?:\s+class)?|constexpr\s+[A-Za-z0-9_:<>]+\s+)\s*([A-Za-z_][A-Za-z0-9_]*)"
+    r"|\b([A-Za-z_][A-Za-z0-9_]*)\s*\("
+)
+_CPP_SKIP_WORDS = frozenset({
+    "if", "for", "while", "switch", "return", "static_assert", "sizeof", "alignof",
+    "decltype", "noexcept", "override", "final", "namespace", "operator", "true",
+    "false", "nullptr", "explicit", "virtual", "delete", "default", "catch", "throw",
+    "const_cast", "static_cast", "reinterpret_cast", "dynamic_cast", "requires", "constexpr",
+})
+
+
+def _strip_fuzz_comments(text: str) -> str:
+    """Strip C and C++ line and block comments from fuzz or header source text.
+
+    @satisfies REQ-VG-009-06
+    """
+    return _FUZZ_C_COMMENT_RE.sub("", text)
+
+
+def _extract_header_symbols(hdr_path: pathlib.Path) -> tuple[set[str], set[str]]:
+    """Extract declared function names and type/constant identifiers from a header file.
+
+    @satisfies REQ-VG-009-06
+    """
+    clean = _strip_fuzz_comments(hdr_path.read_text(encoding="utf-8", errors="ignore"))
+    funcs: set[str] = set()
+    all_syms: set[str] = set()
+    for match in _HDR_SYM_RE.finditer(clean):
+        type_or_const, fn_name = match.group(1), match.group(2)
+        if fn_name and fn_name not in _CPP_SKIP_WORDS and len(fn_name) >= 3:
+            funcs.add(fn_name)
+            all_syms.add(fn_name)
+        if type_or_const and type_or_const not in _CPP_SKIP_WORDS and len(type_or_const) >= 3:
+            all_syms.add(type_or_const)
+    return funcs, all_syms
+
+
+def _resolve_include_file(root: pathlib.Path, san_cfg: dict[str, Any], inc: str) -> pathlib.Path | None:
+    """Resolve a quoted include path against configured include_dirs when present on disk.
+
+    @satisfies REQ-VG-009-06
+    """
+    for inc_dir in san_cfg.get("include_dirs", ["include"]):
+        cand = root / str(inc_dir) / inc
+        if cand.is_file():
+            return cand
+    direct = root / inc
+    return direct if direct.is_file() else None
+
+
+def _check_target_module_calls(
+    root: pathlib.Path, san_cfg: dict[str, Any], target_src: pathlib.Path
+) -> tuple[set[str], list[str]]:
+    """Return active modules invoked by a fuzz target and flag unused project includes.
+
+    @satisfies REQ-VG-009-06
+    """
+    raw = target_src.read_text(encoding="utf-8", errors="ignore")
+    clean = _strip_fuzz_comments(raw)
+    body = _FUZZ_INCLUDE_RE.sub("", clean)
+    active_mods: set[str] = set()
+    unused: list[str] = []
+    for inc in _FUZZ_INCLUDE_RE.findall(raw):
+        mod_match = re.search(r"(?:^|/)([a-z0-9_]+)/[^/]+$", inc)
+        mod = mod_match.group(1) if mod_match else ""
+        hdr = _resolve_include_file(root, san_cfg, inc)
+        if hdr is None:
+            if mod:
+                active_mods.add(mod)
+            continue
+        funcs, all_syms = _extract_header_symbols(hdr)
+        if funcs and any(re.search(rf"\b{re.escape(fn)}\s*\(", body) for fn in funcs):
+            if mod:
+                active_mods.add(mod)
+        elif not any(re.search(rf"\b{re.escape(sym)}\b", body) for sym in all_syms):
+            unused.append(f"{target_src.name}: unused project include '{inc}'")
+    return active_mods, unused
+
+
 def _check_required_stateful_modules(
     root: pathlib.Path,
     san_cfg: dict[str, Any],
     stateful: list[dict[str, Any]],
 ) -> bool:
-    """Verify every configured stateful module has at least one stateful differential fuzz target.
+    """Verify every required stateful module has a stateful differential target invoking its API.
 
     @satisfies REQ-VG-009-06
     """
     required = [str(m).strip() for m in san_cfg.get("required_stateful_fuzz_modules", ()) if str(m).strip()]
     if not required:
         return True
-    combined = "\n".join(
-        (root / str(ft.get("source", ""))).read_text(encoding="utf-8", errors="ignore")
-        for ft in stateful
-        if (root / str(ft.get("source", ""))).is_file()
-    )
+    active_mods: set[str] = set()
+    unused_incs: list[str] = []
+    for ft in stateful:
+        src = root / str(ft.get("source", ""))
+        if src.is_file():
+            mods, unused = _check_target_module_calls(root, san_cfg, src)
+            active_mods.update(mods)
+            unused_incs.extend(unused)
     ok = True
+    for msg in unused_incs:
+        print(f"[FAIL] STATEFUL_MUTATOR_DIFF_COVERAGE: {msg}", file=sys.stderr)
+        ok = False
     for mod in required:
-        if not re.search(rf'#include\s+"(?:[^"]*/)?{re.escape(mod)}/', combined):
+        if mod not in active_mods:
             print(
-                f"[FAIL] STATEFUL_MUTATOR_DIFF_COVERAGE: module '{mod}' lacks a kind='stateful_differential' fuzz target",
+                f"[FAIL] STATEFUL_MUTATOR_DIFF_COVERAGE: module '{mod}' lacks a kind='stateful_differential' fuzz target invoking its API",
                 file=sys.stderr,
             )
             ok = False

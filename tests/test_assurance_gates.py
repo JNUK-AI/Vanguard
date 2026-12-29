@@ -374,6 +374,62 @@ class TestAssuranceDriversAndSchema(unittest.TestCase):
         }
         verify_executed_test_closure([row], wired_report)
 
+    def test_port_binding_types_and_unconnected_ports(self) -> None:
+        """Reject unconnected or mismatched SysML ports and accept conjugated pairs."""
+        from vanguard.dag_check import _validate_port_bindings
+
+        bad_sysml = (
+            "part def A { port p1 : TypeOne; port p2 : TypeOne; }\n"
+            "part def B { port q1 : TypeTwo; }\n"
+            "part def Sys {\n  part a : A;\n  part b : B;\n  connect a.p1 to b.q1;\n}\n"
+        )
+        bad_errs = _validate_port_bindings("arch.sysml", bad_sysml)
+        self.assertTrue(any("mismatch" in e for e in bad_errs))
+        self.assertTrue(any("a.p2" in e for e in bad_errs))
+        good_sysml = (
+            "part def A { port p1 : TypeOne; }\n"
+            "part def B { port q1 : ~TypeOne; }\n"
+            "part def Sys {\n  part a : A;\n  part b : B;\n  connect a.p1 to b.q1;\n}\n"
+        )
+        self.assertEqual(_validate_port_bindings("arch.sysml", good_sysml), [])
+
+    def test_unused_fuzz_include_and_cross_gate_src(self) -> None:
+        """Reject unused stateful fuzz includes and src entrypoints omitted from sibling gates."""
+        from vanguard.code_standards import _check_unscanned_src_entrypoints
+        from vanguard.sanitisers_check import _check_required_stateful_modules
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "include" / "proj" / "ipc").mkdir(parents=True)
+            (root / "include" / "proj" / "ipc" / "Life.hpp").write_text("int startServer(int x);\n", encoding="utf-8")
+            fuzz_unused = root / "fuzz_u.cpp"
+            fuzz_unused.write_text('#include "proj/ipc/Life.hpp"\nint main() { return 0; }\n', encoding="utf-8")
+            san_cfg = {"include_dirs": ["include"], "required_stateful_fuzz_modules": ["ipc"]}
+            self.assertFalse(_check_required_stateful_modules(root, san_cfg, [{"source": "fuzz_u.cpp"}]))
+            fuzz_used = root / "fuzz_ok.cpp"
+            fuzz_used.write_text('#include "proj/ipc/Life.hpp"\nint main() { return startServer(1); }\n', encoding="utf-8")
+            self.assertTrue(_check_required_stateful_modules(root, san_cfg, [{"source": "fuzz_ok.cpp"}]))
+
+            src_main = root / "src" / "main.cpp"
+            src_main.parent.mkdir()
+            src_main.write_text("int main() { return 0; }\n", encoding="utf-8")
+            cfg = VanguardConfig(
+                source_root=root,
+                config_path=None,
+                raw={
+                    "format": {"targets": [{"dir": "include", "extensions": [".hpp"]}]},
+                    "ste100": {"comment_targets": [{"dir": "include", "extensions": [".hpp"]}]},
+                    "doxygen": {"project_roots": ["include"]},
+                },
+            )
+            findings = _check_unscanned_src_entrypoints(
+                root, [src_main], {"forbid_unscanned_src_entrypoints": True, "exclude_globs": ()}, cfg
+            )
+            msgs = "\n".join(f.message for f in findings)
+            self.assertIn("format.targets", msgs)
+            self.assertIn("ste100.comment_targets", msgs)
+            self.assertIn("doxygen.project_roots", msgs)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -458,12 +458,44 @@ def _check_clean_allow_caps(
     ]
 
 
+def _path_in_configured_roots(path: pathlib.Path, source_root: pathlib.Path, roots: list[str]) -> bool:
+    """Return True when path resides inside at least one configured relative root directory.
+
+    @satisfies REQ-VG-013-03
+    """
+    resolved = path.resolve()
+    for root_rel in roots:
+        base = (source_root / str(root_rel)).resolve()
+        if resolved == base or base in resolved.parents:
+            return True
+    return False
+
+
+def _missing_src_gate_names(path: pathlib.Path, config: VanguardConfig) -> list[str]:
+    """Return configured verification gates that omit a src/ entrypoint file.
+
+    @satisfies REQ-VG-013-03
+    """
+    missing: list[str] = []
+    fmt_targets = [str(t.get("dir", "")) for t in config.format.get("targets", []) if isinstance(t, dict)]
+    if fmt_targets and not _path_in_configured_roots(path, config.source_root, fmt_targets):
+        missing.append("format.targets")
+    ste_targets = [str(t.get("dir", "")) for t in config.ste100.get("comment_targets", []) if isinstance(t, dict)]
+    if ste_targets and not _path_in_configured_roots(path, config.source_root, ste_targets):
+        missing.append("ste100.comment_targets")
+    dox_roots = [str(r) for r in config.section("doxygen").get("project_roots", [])]
+    if dox_roots and not _path_in_configured_roots(path, config.source_root, dox_roots):
+        missing.append("doxygen.project_roots")
+    return missing
+
+
 def _check_unscanned_src_entrypoints(
     source_root: pathlib.Path,
     scanned_cpp: list[pathlib.Path],
     cfg: dict[str, Any],
+    config: VanguardConfig | None = None,
 ) -> list[StandardsFinding]:
-    """Flag C and C++ entrypoints under src/ excluded from code_standards cpp_roots.
+    """Flag C and C++ entrypoints under src/ excluded from code_standards or sibling gates.
 
     @satisfies REQ-VG-013-03
     """
@@ -479,17 +511,29 @@ def _check_unscanned_src_entrypoints(
         if not path.is_file() or path.suffix not in (".c", ".cc", ".cpp", ".cxx"):
             continue
         rel = path.relative_to(source_root).as_posix()
-        if any(fnmatch.fnmatch(rel, pat) for pat in exclude_globs) or path.resolve() in scanned_set:
+        if any(fnmatch.fnmatch(rel, pat) for pat in exclude_globs):
             continue
-        findings.append(
-            StandardsFinding(
-                rel,
-                1,
-                "UNSCANNED_SRC_ENTRYPOINTS",
-                "inventory",
-                f"Source entrypoint '{rel}' under src/ is excluded from code_standards cpp_roots.",
+        if path.resolve() not in scanned_set:
+            findings.append(
+                StandardsFinding(
+                    rel,
+                    1,
+                    "UNSCANNED_SRC_ENTRYPOINTS",
+                    "inventory",
+                    f"Source entrypoint '{rel}' under src/ is excluded from code_standards cpp_roots.",
+                )
             )
-        )
+        if config is not None:
+            for gate_name in _missing_src_gate_names(path, config):
+                findings.append(
+                    StandardsFinding(
+                        rel,
+                        1,
+                        "UNSCANNED_SRC_ENTRYPOINTS",
+                        "inventory",
+                        f"Source entrypoint '{rel}' under src/ is excluded from {gate_name}.",
+                    )
+                )
     return findings
 
 
@@ -508,7 +552,7 @@ def evaluate_code_standards(
     if cfg.get("forbid_cross_module_field_mutation") and cfg.get("encapsulated_types"):
         cfg["encapsulated_member_names"] = discover_encapsulated_member_names(cpp_files, tuple(cfg["encapsulated_types"]))
     findings: list[StandardsFinding] = []
-    findings.extend(_check_unscanned_src_entrypoints(config.source_root, cpp_files, cfg))
+    findings.extend(_check_unscanned_src_entrypoints(config.source_root, cpp_files, cfg, config))
     if cfg["fail_on_empty_inventory"]:
         for key, files, label in (("python_roots", py_files, "Python"), ("cpp_roots", cpp_files, "C++")):
             if cfg[key] and not files:

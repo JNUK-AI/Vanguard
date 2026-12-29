@@ -560,6 +560,59 @@ class ProofHygieneAndVacuityTests(unittest.TestCase):
             )
             self.assertEqual(audit_proof_hygiene(cfg, rows)["tla_specs_audited"], 1)
 
+    def test_formal_enum_coverage_ignores_dead_tuples_and_tla_comments(self) -> None:
+        """Reject dead unreferenced Python enum tuples and TLA+ comments/unused sets."""
+        from vanguard.proof_hygiene import _audit_formal_enum_coverage
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "smt").mkdir()
+            (root / "tla").mkdir()
+            (root / "inc").mkdir()
+            hdr = root / "inc" / "rank.hpp"
+            hdr.write_text(
+                "enum class LockRank : uint8_t {\n"
+                "    None = 0U,\n"
+                "    ReadShared = 1U,\n"
+                "    CommitExclusive = 2U,\n"
+                "    CheckpointFlush = 3U,\n"
+                "};\n",
+                encoding="utf-8",
+            )
+            dead_py = root / "smt" / "dead.py"
+            dead_py.write_text(
+                '"""LockRank doc mentions CheckpointFlush."""\n'
+                'DEAD_RANKS = ("ReadShared", "CommitExclusive", "CheckpointFlush")\n'
+                "req_rank = 1\n"
+                "ok = (req_rank == 1) or (req_rank == 2)\n",
+                encoding="utf-8",
+            )
+            comment_tla = root / "tla" / "dead.tla"
+            comment_tla.write_text(
+                "---- MODULE dead ----\n"
+                "\\* LockRank: ReadShared, CommitExclusive, CheckpointFlush\n"
+                'UnusedSet == {"CheckpointFlush"}\n'
+                "Init == req_rank = 1\n"
+                "Next == req_rank' = 2\n"
+                "====\n",
+                encoding="utf-8",
+            )
+            (root / "vanguard.toml").write_text("[proofs]\nrequire_formal_enum_coverage = true\n", encoding="utf-8")
+            cfg = load_config(root)
+            rows = [
+                {"id": "REQ-DM-002-01", "status": "verified", "is_parent": False, "component": "inc/rank.hpp", "proofs": ["smt/dead.py", "tla/dead.tla"]},
+            ]
+            errs = _audit_formal_enum_coverage(cfg, rows)
+            self.assertEqual(len(errs), 1)
+            self.assertIn("CheckpointFlush", errs[0])
+
+            dead_py.write_text(
+                "READ_SHARED = 1\nCOMMIT_EXCLUSIVE = 2\nCHECKPOINT_FLUSH = 3\n"
+                "ok = (req_rank == READ_SHARED) or (req_rank == COMMIT_EXCLUSIVE) or (req_rank == CHECKPOINT_FLUSH)\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(_audit_formal_enum_coverage(cfg, rows), [])
+
 
 if __name__ == "__main__":
     unittest.main()

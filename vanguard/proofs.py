@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import pathlib
 import re
@@ -546,3 +547,67 @@ def check_smt_coverage(rows: list[dict[str, Any]], results: list[dict[str, Any]]
             raise RuntimeError(f"{row['id']}: missing or mismatched SMT obligation")
     if pending:
         raise RuntimeError(f"Unassigned SMT obligations: {sorted(pending)}")
+
+
+_TLA_BLOCK_COMMENT_RE = re.compile(r"\(\*.*?\*\)", re.DOTALL)
+_TLA_LINE_COMMENT_RE = re.compile(r"\\\*[^\n]*")
+_TLA_TOP_DEF_RE = re.compile(
+    r"^([A-Za-z_][A-Za-z0-9_]*)\s*(?:\([^)]*\))?\s*==[^\n]*(?:\n[ \t]+[^\n]*)*",
+    re.MULTILINE,
+)
+
+
+def _extract_active_py_text(path: pathlib.Path) -> str:
+    """Return unparsed Python AST excluding docstrings and unreferenced module assignments.
+
+    @satisfies REQ-VG-005-03
+    """
+    raw = path.read_text(encoding="utf-8", errors="ignore")
+    try:
+        tree = ast.parse(raw, filename=str(path))
+    except SyntaxError:
+        return raw
+    loaded: set[str] = {
+        node.id for node in ast.walk(tree) if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)
+    }
+    kept: list[ast.stmt] = []
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
+            continue
+        if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
+            if stmt.targets[0].id not in loaded and isinstance(stmt.value, (ast.Constant, ast.Tuple, ast.List, ast.Set, ast.Dict)):
+                continue
+        kept.append(stmt)
+    return "\n".join(ast.unparse(stmt) for stmt in kept)
+
+
+def _extract_active_tla_text(path: pathlib.Path) -> str:
+    """Return TLA+ specification text excluding comments and unreferenced operator definitions.
+
+    @satisfies REQ-VG-005-03
+    """
+    raw = path.read_text(encoding="utf-8", errors="ignore")
+    cleaned = _TLA_LINE_COMMENT_RE.sub("", _TLA_BLOCK_COMMENT_RE.sub("", raw))
+    kept_parts: list[str] = []
+    pos = 0
+    for match in _TLA_TOP_DEF_RE.finditer(cleaned):
+        kept_parts.append(cleaned[pos : match.start()])
+        name = match.group(1)
+        occurrences = len(re.findall(rf"\b{re.escape(name)}\b", cleaned))
+        if occurrences > 1 or name in {"Init", "Next", "Spec", "TypeOK"}:
+            kept_parts.append(match.group(0))
+        pos = match.end()
+    kept_parts.append(cleaned[pos:])
+    return "".join(kept_parts)
+
+
+def _extract_active_formal_text(path: pathlib.Path) -> str:
+    """Extract active solver-visible content from a Python SMT script or TLA+ spec.
+
+    @satisfies REQ-VG-005-03
+    """
+    if path.suffix == ".py":
+        return _extract_active_py_text(path)
+    if path.suffix == ".tla":
+        return _extract_active_tla_text(path)
+    return path.read_text(encoding="utf-8", errors="ignore")

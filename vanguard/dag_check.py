@@ -83,13 +83,92 @@ def _check_file_dependencies(
     return violations
 
 
+_PART_DEF_BLOCK_RE = re.compile(r"\bpart\s+def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{([^{}]*)\}", re.DOTALL)
+_PART_PORT_RE = re.compile(r"\bport\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(~?[A-Za-z_][A-Za-z0-9_]*)\s*;")
+_PART_INST_RE = re.compile(r"\bpart\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([A-Za-z_][A-Za-z0-9_]*)\s*;")
+_PORT_LINK_RE = re.compile(
+    r"\b(?:connect|flow|interface)\s+([A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*)"
+    r"\s+(?:to|from)\s+([A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*)\s*;"
+)
+
+
+def _strip_sysml_comments(text: str) -> str:
+    """Strip SysML line and block comments before structural port parsing.
+
+    @satisfies REQ-VG-007
+    """
+    return re.sub(r"//[^\n]*|/\*.*?\*/", "", text, flags=re.DOTALL)
+
+
+def _check_composition_bindings(
+    sysml_rel: str,
+    comp_name: str,
+    body: str,
+    part_ports: dict[str, dict[str, str]],
+) -> list[str]:
+    """Check one composition block for undefined, mismatched, or unconnected ports.
+
+    @satisfies REQ-VG-007
+    """
+    inst_types = {m.group(1): m.group(2) for m in _PART_INST_RE.finditer(body)}
+    bound: set[str] = set()
+    findings: list[str] = []
+    for link in _PORT_LINK_RE.finditer(body):
+        ep_a, ep_b = link.group(1), link.group(2)
+        bound.update((ep_a, ep_b))
+        inst_a, port_a = ep_a.split(".", 1)
+        inst_b, port_b = ep_b.split(".", 1)
+        type_a = part_ports.get(inst_types.get(inst_a, ""), {}).get(port_a)
+        type_b = part_ports.get(inst_types.get(inst_b, ""), {}).get(port_b)
+        if type_a is None or type_b is None:
+            findings.append(f"UNCONNECTED_PORTS: {sysml_rel}: {comp_name} binds unknown port '{ep_a}' -> '{ep_b}'")
+        elif type_a.lstrip("~") != type_b.lstrip("~"):
+            findings.append(
+                f"UNCONNECTED_PORTS: {sysml_rel}: {comp_name} port type mismatch "
+                f"'{ep_a}' ({type_a}) vs '{ep_b}' ({type_b})"
+            )
+    for inst, def_name in sorted(inst_types.items()):
+        for port_name in sorted(part_ports.get(def_name, {})):
+            ep = f"{inst}.{port_name}"
+            if ep not in bound:
+                findings.append(f"UNCONNECTED_PORTS: {sysml_rel}: {comp_name} leaves port '{ep}' unconnected")
+    return findings
+
+
+def _validate_port_bindings(sysml_rel: str, text: str) -> list[str]:
+    """Validate that every composed module port is bound with matching base port types.
+
+    @satisfies REQ-VG-007
+    """
+    clean = _strip_sysml_comments(text)
+    part_ports: dict[str, dict[str, str]] = {}
+    compositions: list[tuple[str, str]] = []
+    for match in _PART_DEF_BLOCK_RE.finditer(clean):
+        def_name, body = match.group(1), match.group(2)
+        ports = {m.group(1): m.group(2) for m in _PART_PORT_RE.finditer(body)}
+        if ports:
+            part_ports[def_name] = ports
+        if _PORT_LINK_RE.search(body):
+            compositions.append((def_name, body))
+    if not part_ports:
+        if not re.search(r"\b(?:connect|flow|interface)\b", clean):
+            return [f"UNCONNECTED_PORTS: {sysml_rel} declares port defs with zero connect/flow/interface bindings"]
+        return []
+    if not compositions:
+        return [f"UNCONNECTED_PORTS: {sysml_rel} declares port defs with zero connect/flow/interface bindings"]
+    findings: list[str] = []
+    for comp_name, body in compositions:
+        findings.extend(_check_composition_bindings(sysml_rel, comp_name, body, part_ports))
+    return findings
+
+
 def _check_dag_completeness(
     root: pathlib.Path,
     dag_cfg: dict[str, Any],
     allowed: dict[str, set[str]],
     observed: dict[str, set[str]],
 ) -> list[str]:
-    """Flag unused declared DAG edges and unconnected SysML port definitions when opted in.
+    """Flag unused declared DAG edges and unconnected or mismatched SysML ports when opted in.
 
     @satisfies REQ-VG-007
     """
@@ -103,11 +182,8 @@ def _check_dag_completeness(
         sysml_rel = str(dag_cfg["sysml_file"])
         text = (root / sysml_rel).read_text(encoding="utf-8")
         has_ports = bool(re.search(r"\bport\s+def\s+", text))
-        has_links = bool(re.search(r"\b(?:connect|flow|interface)\s+", text))
-        if has_ports and not has_links:
-            findings.append(
-                f"UNCONNECTED_PORTS: {sysml_rel} declares port defs with zero connect/flow/interface bindings"
-            )
+        if has_ports:
+            findings.extend(_validate_port_bindings(sysml_rel, text))
     return findings
 
 
