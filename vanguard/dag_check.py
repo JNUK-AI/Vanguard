@@ -95,7 +95,7 @@ _PORT_LINK_RE = re.compile(
 def _strip_sysml_comments(text: str) -> str:
     """Strip SysML line and block comments before structural port parsing.
 
-    @satisfies REQ-VG-007
+    @satisfies REQ-VG-041
     """
     return re.sub(r"//[^\n]*|/\*.*?\*/", "", text, flags=re.DOTALL)
 
@@ -108,7 +108,7 @@ def _check_composition_bindings(
 ) -> list[str]:
     """Check one composition block for undefined, mismatched, or unconnected ports.
 
-    @satisfies REQ-VG-007
+    @satisfies REQ-VG-041
     """
     inst_types = {m.group(1): m.group(2) for m in _PART_INST_RE.finditer(body)}
     bound: set[str] = set()
@@ -138,7 +138,7 @@ def _check_composition_bindings(
 def _validate_port_bindings(sysml_rel: str, text: str) -> list[str]:
     """Validate that every composed module port is bound with matching base port types.
 
-    @satisfies REQ-VG-007
+    @satisfies REQ-VG-041
     """
     clean = _strip_sysml_comments(text)
     part_ports: dict[str, dict[str, str]] = {}

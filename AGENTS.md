@@ -56,6 +56,8 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-038` | `REQ-VG-038-01`..`REQ-VG-038-04` | `scripts/migration/projects.py` | `runtime` |
 | `REQ-VG-039` | `REQ-VG-039-01`..`REQ-VG-039-07` | `scripts/local_agent/development.py`, `scripts/local_agent/delegate.py`, `tests/development_qualification.py` | `runtime` |
 | `REQ-VG-040` | `REQ-VG-040-01`..`REQ-VG-040-08` | `scripts/local_agent/compiler_tasks.py`, `scripts/local_agent/delegate.py`, `tests/compiler_qualification.py` | `runtime` |
+| `REQ-VG-042` | standalone leaf | `vanguard/code_standards.py` | `runtime` |
+| `REQ-VG-041` | standalone leaf | `vanguard/dag_check.py` | `runtime` |
 
 ## Mandatory Verification Commands
 

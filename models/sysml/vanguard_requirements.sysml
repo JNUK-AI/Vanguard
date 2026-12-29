@@ -3125,4 +3125,26 @@ package VanguardRequirements {
             uri = "data/local-agent/v4/README.md";
         }
     }
+
+    requirement def <'REQ-VG-041'> PortBindings {
+        doc /* Vanguard shall check port names, types and connections in composition blocks. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Architecture Isolation";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-042'> SourceCoverage {
+        doc /* Vanguard shall detect source entry points outside configured checks. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Source Coverage";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
 }

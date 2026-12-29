@@ -461,7 +461,7 @@ def _check_clean_allow_caps(
 def _path_in_configured_roots(path: pathlib.Path, source_root: pathlib.Path, roots: list[str]) -> bool:
     """Return True when path resides inside at least one configured relative root directory.
 
-    @satisfies REQ-VG-013-03
+    @satisfies REQ-VG-042
     """
     resolved = path.resolve()
     for root_rel in roots:
@@ -474,7 +474,7 @@ def _path_in_configured_roots(path: pathlib.Path, source_root: pathlib.Path, roo
 def _missing_src_gate_names(path: pathlib.Path, config: VanguardConfig) -> list[str]:
     """Return configured verification gates that omit a src/ entrypoint file.
 
-    @satisfies REQ-VG-013-03
+    @satisfies REQ-VG-042
     """
     missing: list[str] = []
     fmt_targets = [str(t.get("dir", "")) for t in config.format.get("targets", []) if isinstance(t, dict)]
@@ -497,7 +497,7 @@ def _check_unscanned_src_entrypoints(
 ) -> list[StandardsFinding]:
     """Flag C and C++ entrypoints under src/ excluded from code_standards or sibling gates.
 
-    @satisfies REQ-VG-013-03
+    @satisfies REQ-VG-042
     """
     if not bool(cfg.get("forbid_unscanned_src_entrypoints", False)):
         return []

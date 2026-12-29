@@ -63,3 +63,13 @@ xychart-beta
 | `tests/test_assurance_gates.py` | +56 | -0 | 56 |
 | `tests/test_proof_hygiene.py` | +53 | -0 | 53 |
 | `vanguard/proof_hygiene.py` | +2 | -2 | 4 |
+
+## 5. Verification Evidence
+
+The assurance tests check valid and invalid port bindings and source coverage.
+The proof hygiene tests compare valid proofs with defective controls.
+Run both suites with the following command.
+
+```sh
+python3 -m unittest tests.test_assurance_gates tests.test_proof_hygiene
+```

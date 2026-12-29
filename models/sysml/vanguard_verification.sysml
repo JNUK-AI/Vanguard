@@ -5073,4 +5073,38 @@ package VanguardVerification {
             testTargets = "unit_core";
         }
     }
+
+    verification def VerifyPortBindings {
+        doc /* Exercise PortBindings with valid and adverse cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-041";
+            subsystem = "Architecture";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/dag_check.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_assurance_gates.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifySourceCoverage {
+        doc /* Exercise SourceCoverage with valid and adverse cases. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-042";
+            subsystem = "Standards";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/code_standards.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_assurance_gates.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
 }
