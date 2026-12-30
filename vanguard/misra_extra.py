@@ -31,6 +31,11 @@ _TERMINAL_KIND_NAMES = frozenset({"BreakStmt", "ReturnStmt", "CXXThrowExpr"})
 _VOID_CAST_CALL_RE = re.compile(
     r"(?:\(\s*void\s*\)|static_cast\s*<\s*void\s*>\s*\()\s*[A-Za-z_][A-Za-z0-9_:]*\s*\("
 )
+_MAYBE_UNUSED_DECL_RE = re.compile(r"^\s*\[\[\s*maybe_unused\s*\]\]\s+[^;,()=\n]+=\s*(.*)$")
+_MAYBE_UNUSED_CALL_RHS_RE = re.compile(
+    r"^\s*(?:!\s*)?(?:::|[A-Za-z_][A-Za-z0-9_]*::)*[A-Za-z_][A-Za-z0-9_]*"
+    r"(?:(?:\.|->)[A-Za-z_][A-Za-z0-9_]*)*\s*(?:<[^;()]+>\s*)?\("
+)
 _CEIL_DIV_OVERFLOW_RE = re.compile(
     r"\(\s*[A-Za-z0-9_.\->]+\s*\+\s*\(?\s*[A-Za-z0-9_.\->]+\s*-\s*1[uUlL]*\s*\)?\s*\)\s*/"
 )
@@ -62,6 +67,30 @@ def check_discarded_void_calls(masked_lines: list[str]) -> list[tuple[int, str, 
         if _VOID_CAST_CALL_RE.search(line):
             findings.append(
                 (lineno, "MISRA-M23-039", "Discarded function return value via void cast; handle status explicitly.")
+            )
+    return findings
+
+
+def check_maybe_unused_discarded_calls(masked_lines: list[str]) -> list[tuple[int, str, str]]:
+    """Flag local maybe_unused declarations initialised directly from function calls.
+
+    @satisfies REQ-VG-013-26
+    """
+    findings: list[tuple[int, str, str]] = []
+    total = len(masked_lines)
+    for idx, line in enumerate(masked_lines):
+        match = _MAYBE_UNUSED_DECL_RE.match(line)
+        if match is None:
+            continue
+        rhs = match.group(1).strip()
+        candidate = rhs if rhs else (masked_lines[idx + 1] if idx + 1 < total else "")
+        if _MAYBE_UNUSED_CALL_RHS_RE.match(candidate):
+            findings.append(
+                (
+                    idx + 1,
+                    "MISRA-M23-044",
+                    "Discarded function return value via maybe_unused local; handle status explicitly.",
+                )
             )
     return findings
 

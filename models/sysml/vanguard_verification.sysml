@@ -1915,6 +1915,42 @@ package VanguardVerification {
         }
     }
 
+    verification def VerifyMaybeUnusedCallDiscardRule {
+        doc /* Traces maybe_unused discarded call detection to unit and rule corpus tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-26";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/misra_extra.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards_misra.py";
+            testCategories = "unit, coverage";
+            testTargets = "unit_core, coverage_python";
+        }
+    }
+
+    verification def VerifyClangThreadSafetyEnforcement {
+        doc /* Traces optional Clang thread-safety lock-ownership diagnostics to unit and rule corpus tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-27";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/libclang_ast.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards_misra.py";
+            testCategories = "unit, coverage";
+            testTargets = "unit_core, coverage_python";
+        }
+    }
+
     verification def VerifyProjectOnboardingScaffolding {
         doc /* Parent trace for uniform new-project bootstrapping across C++23 and Python repositories. */
         @VerificationTrace {

@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "escape_id": "ESC-2026-007",
+  "project": "vanguard",
+  "observed_revision": "106aa350a93e2ac5280321aa3263fc2344ae8f6e",
+  "vanguard_revision": "106aa350a93e2ac5280321aa3263fc2344ae8f6e",
+  "environment": "native-linux-x86_64",
+  "expected_behaviour": "Consumer code-standards checks flag discarded function return values assigned to [[maybe_unused]] local declarations unless explicitly exempted.",
+  "actual_behaviour": "During consumer Active-Standby failover verification, [[maybe_unused]] const bool locals initialised from fallible revoke, insert, unlink, and wake calls bypassed forbid_void_cast_calls (MISRA-M23-039).",
+  "reproduction": "Run python3 vanguard.py rule-test . --rule MISRA-M23-044 and python3 -m unittest tests.test_code_standards_misra to verify negative fixtures trigger MISRA-M23-044.",
+  "severity": "medium",
+  "violated_obligation": "REQ-VG-013-26",
+  "primary_cause": "ESC-ENFORCE",
+  "secondary_causes": ["ESC-TEST"],
+  "exposure_class": "pre_release",
+  "state": "validated",
+  "disposition": "prevented",
+  "disposition_rationale": "misra_extra.py now implements opt-in MISRA-M23-044 (forbid_maybe_unused_call_discard) with paired positive and negative fixtures.",
+  "correction_ref": "vanguard/misra_extra.py",
+  "verification_link": "tests/test_code_standards_misra.py",
+  "evidence_refs": [
+    "tests/test_code_standards_misra.py",
+    "tests/rule_corpus/maybe_unused_call_bad.cpp",
+    "tests/rule_corpus/maybe_unused_call_ok.cpp"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "escape_id": "ESC-2026-008",
+  "project": "vanguard",
+  "observed_revision": "106aa350a93e2ac5280321aa3263fc2344ae8f6e",
+  "vanguard_revision": "106aa350a93e2ac5280321aa3263fc2344ae8f6e",
+  "environment": "native-linux-x86_64",
+  "expected_behaviour": "When enforce_clang_thread_safety is enabled, code-standards reports Clang -Wthread-safety lock-ownership diagnostics on project C++ files.",
+  "actual_behaviour": "During consumer SMP failover verification, wrong-lock endpoint unlinking and unguarded cross-CPU field accesses passed code-standards because no static lock-ownership gate existed.",
+  "reproduction": "Run python3 vanguard.py rule-test . --rule CPP-TS-001 and python3 -m unittest tests.test_code_standards_misra to verify negative fixtures trigger CPP-TS-001.",
+  "severity": "high",
+  "violated_obligation": "REQ-VG-013-27",
+  "primary_cause": "ESC-ENFORCE",
+  "secondary_causes": ["ESC-MODEL"],
+  "exposure_class": "pre_release",
+  "state": "validated",
+  "disposition": "prevented",
+  "disposition_rationale": "libclang_ast.py and clang_ast.py now implement opt-in CPP-TS-001 (enforce_clang_thread_safety) forwarding Clang -Wthread-safety diagnostics with source provenance and paired fixtures.",
+  "correction_ref": "vanguard/libclang_ast.py",
+  "verification_link": "tests/test_code_standards_misra.py",
+  "evidence_refs": [
+    "tests/test_code_standards_misra.py",
+    "tests/rule_corpus/thread_safety_bad.cpp",
+    "tests/rule_corpus/thread_safety_ok.cpp"
+  ]
+}

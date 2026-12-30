@@ -13,7 +13,10 @@ from typing import Any
 
 from .config import VanguardConfig
 from .config_schema import ManifestSchemaError, _validate_doxygen_ast_profiles
+from .cpp_parser import parse_cpp_source
 from .escape_registry import _is_ephemeral_evidence_path
+from .libclang_ast import check_clang_thread_safety_file
+from .misra_extra import check_maybe_unused_discarded_calls
 from .proof_hygiene import _audit_bmc_source_linkage, _is_implication_tautology
 from .test_matrix import _check_python_runtime_test_targets
 
@@ -103,6 +106,12 @@ def _default_detector(rule_id: str, fixture_path: pathlib.Path) -> list[dict[str
             {"rule_id": "MISSING_MANDATORY_GATE", "file": fixture_path.name, "line": 1}
             for _gate in sorted(expected - executed)
         ]
+    if rule_id == "MISRA-M23-044":
+        unit = parse_cpp_source(text)
+        hits = check_maybe_unused_discarded_calls(list(unit.masked_lines))
+        return [{"rule_id": rid, "file": fixture_path.name, "line": line} for line, rid, _msg in hits]
+    if rule_id == "CPP-TS-001":
+        return check_clang_thread_safety_file(fixture_path)
     return _detect_extended_rule(rule_id, text, fixture_path.name)
 
 

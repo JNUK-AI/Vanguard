@@ -486,6 +486,8 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "clang_max_memory_mb": "int",
         "require_clang_ast": "bool",
         "forbid_void_cast_calls": "bool",
+        "forbid_maybe_unused_call_discard": "bool",
+        "enforce_clang_thread_safety": "bool",
         "forbid_overflow_prone_ceil_div": "bool",
         "forbid_lossy_status_collapse": "bool",
         "status_collapse_enums": "list_str",

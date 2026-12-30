@@ -26,6 +26,7 @@ from .misra_extra import (
     check_discarded_void_calls,
     check_inclusive_span_overflow,
     check_lossy_status_collapse,
+    check_maybe_unused_discarded_calls,
     check_misra_extra_lexical,
     check_overflow_prone_ceil_div,
     discover_encapsulated_member_names,
@@ -263,6 +264,7 @@ def _collect_opt_misra_hits(
     """
     opt_specs = (
         ("forbid_void_cast_calls", check_discarded_void_calls, ()),
+        ("forbid_maybe_unused_call_discard", check_maybe_unused_discarded_calls, ()),
         ("forbid_overflow_prone_ceil_div", check_overflow_prone_ceil_div, ()),
         ("forbid_lossy_status_collapse", check_lossy_status_collapse, (tuple(cfg.get("status_collapse_enums", ())),)),
         ("forbid_inclusive_span_overflow", check_inclusive_span_overflow, ()),
@@ -579,6 +581,7 @@ def _build_clang_ast_options(cfg: dict[str, Any]) -> ClangAstOptions:
         ast_backend=str(cfg.get("clang_ast_backend", "auto")),
         libclang_path=str(cfg.get("libclang_path", "")),
         max_memory_mb=int(cfg.get("clang_max_memory_mb", 0)),
+        enforce_thread_safety=bool(cfg.get("enforce_clang_thread_safety", False)),
     )
 
 

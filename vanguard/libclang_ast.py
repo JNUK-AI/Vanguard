@@ -21,6 +21,7 @@ from .libclang_abi import (
     CXCursor_TranslationUnit,
     CXDiagnostic_Error,
     CXDiagnostic_Fatal,
+    CXDiagnostic_Warning,
     CXSourceLocation,
     CXSourceRange,
     CXString,
@@ -81,6 +82,64 @@ def _extract_first_error(api: LibClangApi, tu: ctypes.c_void_p) -> str | None:
             return text[:200]
         api.dispose_diagnostic(diag)
     return None
+
+
+def _collect_thread_safety_diagnostics(api: LibClangApi, tu: ctypes.c_void_p, ctx: dict[str, Any]) -> None:
+    """Collect Clang -Wthread-safety diagnostics mapped to project source locations.
+
+    @satisfies REQ-VG-013-27
+    """
+    if api.get_diag_option is None or api.get_diag_location is None:
+        return
+    count = int(api.num_diagnostics(tu))
+    for idx in range(count):
+        diag = api.get_diagnostic(tu, idx)
+        try:
+            if int(api.diag_severity(diag)) < CXDiagnostic_Warning:
+                continue
+            opt = api.to_str(api.get_diag_option(diag, None))
+            if not opt.startswith("-Wthread-safety"):
+                continue
+            prov = resolve_cursor_provenance(api, api.get_diag_location(diag), ctx)
+            if not prov.exp_in_project and not prov.spell_in_project:
+                continue
+            report_rel = ctx["project_files"][prov.report_file]
+            exemptions = ctx["exemptions_by_file"].get(report_rel, {})
+            if prov.report_line > 0 and not _is_exempt_line(prov.report_line, "CPP-TS-001", exemptions):
+                msg = api.to_str(api.format_diagnostic(diag, 0))[:240]
+                ctx["findings"].add((report_rel, prov.report_line, "CPP-TS-001", "thread_safety", msg))
+        finally:
+            api.dispose_diagnostic(diag)
+
+
+def check_clang_thread_safety_file(
+    target: pathlib.Path,
+    clang_bin: str = "clang++",
+    libclang_path: str = "",
+) -> list[dict[str, Any]]:
+    """Run CPP-TS-001 Clang thread-safety analysis against one standalone C++ file.
+
+    @satisfies REQ-VG-013-27
+    """
+    resolved = target.resolve()
+    job: dict[str, Any] = {
+        "target": str(resolved),
+        "is_header": resolved.suffix in (".h", ".hh", ".hpp", ".hxx"),
+        "flags": ["-std=c++23", "-Wthread-safety"],
+        "source_root": str(resolved.parent),
+        "project_files": {str(resolved): resolved.name},
+        "exemptions_by_file": {},
+        "libclang_path": libclang_path,
+        "clang_bin": clang_bin,
+        "max_memory_mb": 0,
+        "enforce_thread_safety": True,
+    }
+    result = analyse_tu_with_libclang(job)
+    return [
+        {"rule_id": item[2], "file": item[0], "line": int(item[1]), "message": item[4]}
+        for item in result.get("findings", [])
+        if item[2] == "CPP-TS-001"
+    ]
 
 
 def _is_exempt_line(line_no: int, rule_id: str, exemptions: dict[int, set[str]]) -> bool:
@@ -199,6 +258,8 @@ def analyse_tu_with_libclang(job: dict[str, Any]) -> dict[str, Any]:
             "nodes_visited": 0,
         }
         _walk_project_cursors(api, api.get_tu_cursor(tu), ctx, evaluate_cursor_rules)
+        if bool(job.get("enforce_thread_safety", False)):
+            _collect_thread_safety_diagnostics(api, tu, ctx)
         rss_kb = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
         return {
             "visited": sorted(ctx["visited"]),

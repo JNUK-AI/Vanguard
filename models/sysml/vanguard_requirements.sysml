@@ -1190,6 +1190,28 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-013-26'> MaybeUnusedCallDiscardRule :> CodeStandardsEnforcement {
+        doc /* Vanguard shall detect maybe_unused local declarations initialised from function calls in C++ sources. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Discarded Call Return Values";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-27'> ClangThreadSafetyEnforcement :> CodeStandardsEnforcement {
+        doc /* Vanguard shall collect Clang thread-safety lock-ownership diagnostics for project C++ files when enabled. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Static Lock Ownership";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
     requirement def <'REQ-VG-014'> ProjectOnboardingScaffolding {
         doc /* Vanguard shall bootstrap new C++23 and Python repositories with uniform development standards, test matrices, and verification gates. */
         @NormativeRef {

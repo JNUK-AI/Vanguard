@@ -28,7 +28,7 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-010` | `REQ-VG-010-01`..`REQ-VG-010-03` | `vanguard/hooks.py`, `vanguard/__init__.py` | `audited_tcb` |
 | `REQ-VG-011` | `REQ-VG-011-01`..`REQ-VG-011-15` | `vanguard/test_matrix.py`, `vanguard/test_matrix_drivers.py`, `vanguard/test_matrix_audit.py`, `vanguard/test_matrix_runtime.py`, `vanguard/assurance_drivers.py`, `vanguard/mutation_control.py`, `vanguard/svg_accessibility.py`, `vanguard/python_coverage.py` | `verified` |
 | `REQ-VG-012` | `REQ-VG-012-01`..`REQ-VG-012-05` | `vanguard/commit_report.py`, `vanguard/commit_report_validate.py`, `vanguard/commit_report_scaffold.py` | `verified` |
-| `REQ-VG-013` | `REQ-VG-013-01`..`REQ-VG-013-25` | `vanguard/code_standards.py`, `vanguard/code_standards_misra.py`, `vanguard/code_standards_const.py`, `vanguard/cpp_parser.py`, `vanguard/clang_ast.py`, `vanguard/misra_extra.py`, `vanguard/libclang_abi.py`, `vanguard/libclang_ast.py`, `vanguard/libclang_rules.py` | `verified` |
+| `REQ-VG-013` | `REQ-VG-013-01`..`REQ-VG-013-27` | `vanguard/code_standards.py`, `vanguard/code_standards_misra.py`, `vanguard/code_standards_const.py`, `vanguard/cpp_parser.py`, `vanguard/clang_ast.py`, `vanguard/misra_extra.py`, `vanguard/libclang_abi.py`, `vanguard/libclang_ast.py`, `vanguard/libclang_rules.py` | `verified` |
 | `REQ-VG-014` | `REQ-VG-014-01`..`REQ-VG-014-03` | `vanguard/project_init.py`, `vanguard/project_init_templates.py` | `verified` |
 | `REQ-VG-015` | `REQ-VG-015-01`..`REQ-VG-015-18` | `vanguard/workbench_*.py`, `vanguard/workbench_assets/*` | `verified` / `runtime` |
 | `REQ-VG-016` | `REQ-VG-016-01`..`REQ-VG-016-06` | `vanguard/evidence_schema.py`, `vanguard/evidence_identity.py` | `verified` |

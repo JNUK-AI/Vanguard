@@ -405,6 +405,36 @@
       "limitations": "Checks module target membership rather than individual test method coverage.",
       "status": "enforced",
       "origin": "ESC-2026-005"
+    },
+    {
+      "rule_id": "MISRA-M23-044",
+      "purpose": "Reject local maybe_unused declarations initialised directly from function calls unless exempted.",
+      "severity": "error",
+      "applicability": "cpp23",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/misra_extra.py",
+      "requirements": ["REQ-VG-013-26"],
+      "escapes": ["ESC-2026-007"],
+      "positive_fixtures": ["tests/test_code_standards_misra.py", "tests/rule_corpus/maybe_unused_call_ok.cpp"],
+      "negative_fixtures": ["tests/test_code_standards_misra.py", "tests/rule_corpus/maybe_unused_call_bad.cpp"],
+      "limitations": "Matches single-line and trailing-equals lexical patterns without dataflow tracking.",
+      "status": "enforced",
+      "origin": "ESC-2026-007"
+    },
+    {
+      "rule_id": "CPP-TS-001",
+      "purpose": "Forward Clang -Wthread-safety lock-ownership diagnostics for project C++ files when enabled.",
+      "severity": "error",
+      "applicability": "cpp23",
+      "owner": "vanguard-maintainers",
+      "implementation": "vanguard/libclang_ast.py",
+      "requirements": ["REQ-VG-013-27"],
+      "escapes": ["ESC-2026-008"],
+      "positive_fixtures": ["tests/test_code_standards_misra.py", "tests/rule_corpus/thread_safety_ok.cpp"],
+      "negative_fixtures": ["tests/test_code_standards_misra.py", "tests/rule_corpus/thread_safety_bad.cpp"],
+      "limitations": "Requires Clang capability annotations and the libclang AST backend.",
+      "status": "enforced",
+      "origin": "ESC-2026-008"
     }
   ]
 }

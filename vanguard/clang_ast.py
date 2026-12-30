@@ -62,6 +62,7 @@ class ClangAstOptions:
     ast_backend: str = "auto"
     libclang_path: str = ""
     max_memory_mb: int = 0
+    enforce_thread_safety: bool = False
 
 
 @dataclass
@@ -160,6 +161,8 @@ def build_base_clang_flags(source_root: pathlib.Path, opts: ClangAstOptions) -> 
     for sys_inc in opts.system_include_dirs:
         flags.extend(("-isystem", _normalise_flag_path(sys_inc, source_root)))
     flags.extend(f"-D{define}" for define in opts.cpp_defines)
+    if opts.enforce_thread_safety and "-Wthread-safety" not in opts.extra_clang_args:
+        flags.append("-Wthread-safety")
     flags.extend(opts.extra_clang_args)
     return flags
 
@@ -438,6 +441,7 @@ def _analyse_tu_libclang_worker(
         "source_root": str(shared["source_root"]), "project_files": {k: v[0] for k, v in project_files.items()},
         "exemptions_by_file": exempt_ser, "libclang_path": opts.libclang_path,
         "clang_bin": shared["clang_bin"], "max_memory_mb": opts.max_memory_mb,
+        "enforce_thread_safety": opts.enforce_thread_safety,
     }
     stdout_b, stderr_b, timed_out, rc = _run_libclang_subprocess(shared, json.dumps(job).encode("utf-8"), opts.timeout_s)
     outcome.output_bytes = len(stdout_b)
