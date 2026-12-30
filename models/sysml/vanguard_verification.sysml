@@ -268,7 +268,7 @@ package VanguardVerification {
     }
 
     verification def VerifyProofRunnerClosureAndVacuity {
-        doc /* Traces proof runner execution closure and BMC vacuity probes to SMT and TLA+. */
+        doc /* Traces bounded parallel proof pools, execution closure, and BMC vacuity probes to SMT and TLA+. */
         @VerificationTrace {
             requirementId = "REQ-VG-005-01";
             parentRequirementId = "REQ-VG-005";
@@ -894,7 +894,7 @@ package VanguardVerification {
     }
 
     verification def AuditDoxygenAstCoverageGate {
-        doc /* Audits Doxygen generation and Clang JSON-AST comment coverage verification. */
+        doc /* Audits Doxygen generation and parallel Clang JSON-AST comment coverage verification. */
         @VerificationTrace {
             requirementId = "REQ-VG-009-02";
             parentRequirementId = "REQ-VG-009";
@@ -912,7 +912,7 @@ package VanguardVerification {
     }
 
     verification def AuditGcovBranchCoverageGate {
-        doc /* Audits aggregate and per-file gcov line, function, and branch threshold verification with timeouts. */
+        doc /* Audits parallel gcov line, function, and branch threshold verification with timeouts. */
         @VerificationTrace {
             requirementId = "REQ-VG-009-03";
             parentRequirementId = "REQ-VG-009";
@@ -930,7 +930,7 @@ package VanguardVerification {
     }
 
     verification def AuditSanitiserAndFuzzGate {
-        doc /* Audits sanitiser suite completeness, non-empty ASan/UBSan suites, and bounded libFuzzer execution with timeouts. */
+        doc /* Audits suite completeness, parallel per-TU ASan/UBSan compilation, and bounded libFuzzer execution. */
         @VerificationTrace {
             requirementId = "REQ-VG-009-04";
             parentRequirementId = "REQ-VG-009";
@@ -1090,7 +1090,7 @@ package VanguardVerification {
     }
 
     verification def VerifyExecutionAndCoverageDrivers {
-        doc /* Traces command, CTest, C++, coverage, and fuzz drivers to integration and system tests. */
+        doc /* Traces command, CTest, coverage, and gate-isolated sanitiser drivers to integration and system tests. */
         @VerificationTrace {
             requirementId = "REQ-VG-011-02";
             parentRequirementId = "REQ-VG-011";
@@ -2453,7 +2453,7 @@ package VanguardVerification {
     }
 
     verification def VerifyRunManifestBinding {
-        doc /* Traces run manifest creation, artefact hashing, and stale rerun rejection. */
+        doc /* Traces run manifest creation, artefact hashing, provenance-verified matrix reuse, and stale rerun rejection. */
         @VerificationTrace {
             requirementId = "REQ-VG-016-05";
             parentRequirementId = "REQ-VG-016";

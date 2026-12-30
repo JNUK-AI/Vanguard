@@ -117,6 +117,7 @@ def create_run_manifest(
         "config_digest": ctx["config_digest"],
         "toolchain_identity": ctx["toolchain_identity"],
         "vanguard_revision": resolve_vanguard_revision(),
+        "vanguard_source_digest": compute_source_digest(VANGUARD_ROOT),
         "artefacts": {},
     }
     target = ver_dir / RUN_MANIFEST_FILENAME
@@ -196,6 +197,19 @@ def verify_run_manifest(
     return issues
 
 
+def _check_vanguard_source_digest(manifest: dict[str, Any], issues: list[tuple[str, str, str]]) -> None:
+    """Verify recorded or required Vanguard source digest inside a run manifest.
+
+    @satisfies REQ-VG-016-05
+    """
+    vg_digest = manifest.get("vanguard_source_digest")
+    if vg_digest is not None:
+        if vg_digest != compute_source_digest(VANGUARD_ROOT):
+            issues.append(("STALE_PROVENANCE", "run_manifest.vanguard_source_digest", "Run manifest Vanguard source digest mismatch."))
+    elif resolve_vanguard_revision().get("dirty"):
+        issues.append(("STALE_PROVENANCE", "run_manifest.vanguard_source_digest", "Dirty Vanguard lacks vanguard_source_digest."))
+
+
 def _check_manifest_digests(
     manifest: dict[str, Any],
     config: VanguardConfig,
@@ -225,6 +239,7 @@ def _check_manifest_digests(
         issues.append(("STALE_PROVENANCE", "run_manifest.config_digest", "Run manifest config digest mismatch."))
     if manifest.get("toolchain_identity") != expected["toolchain_identity"]:
         issues.append(("STALE_PROVENANCE", "run_manifest.toolchain_identity", "Run manifest toolchain mismatch."))
+    _check_vanguard_source_digest(manifest, issues)
     artefacts = manifest.get("artefacts", {})
     if isinstance(artefacts, dict):
         ver_dir = build_dir.resolve() / "verification"
@@ -235,6 +250,58 @@ def _check_manifest_digests(
             elif compute_file_sha256(path) != exp_sha:
                 issues.append(("RUN_MANIFEST_MISMATCH", f"run_manifest.artefacts.{label}", f"Artefact digest mismatch: {label}."))
     return issues
+
+
+def _report_passes_gates(report: Any, expected_profile: str, expected_gate_ids: list[str]) -> bool:
+    """Return True when a parsed matrix report passes profile, revision, and gate checks.
+
+    @satisfies REQ-VG-016-05
+    """
+    if not isinstance(report, dict):
+        return False
+    header_ok = (
+        report.get("status") == "PASS"
+        and report.get("profile") == expected_profile
+        and report.get("vanguard_revision") == resolve_vanguard_revision()
+    )
+    gates = report.get("gates")
+    if not header_ok or not isinstance(gates, list):
+        return False
+    seen_ids: set[str] = set()
+    for gate in gates:
+        if not isinstance(gate, dict) or gate.get("status") != "PASS":
+            return False
+        gid = str(gate.get("id", "")).strip()
+        if not gid or gid in seen_ids:
+            return False
+        seen_ids.add(gid)
+    return seen_ids == set(expected_gate_ids)
+
+
+def load_verified_test_matrix_report(
+    config: VanguardConfig,
+    build_dir: pathlib.Path | None,
+    expected_profile: str,
+    expected_gate_ids: list[str],
+) -> dict[str, Any] | None:
+    """Return a cached test matrix report only when provenance and manifest checks pass.
+
+    @satisfies REQ-VG-016-05
+    """
+    if build_dir is None:
+        return None
+    report_path = build_dir.resolve() / "verification" / "test_matrix_report.json"
+    if not report_path.is_file():
+        return None
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not _report_passes_gates(report, expected_profile, expected_gate_ids):
+        return None
+    if verify_build_context(config, report, build_dir) or verify_run_manifest(build_dir, config, report):
+        return None
+    return report
 
 
 _VOLATILE_KEYS: frozenset[str] = frozenset({

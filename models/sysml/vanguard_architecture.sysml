@@ -30,6 +30,7 @@ package VanguardArchitecture {
 
     part def ProofOrchestrator {
         doc /* Runs Z3 SMT proofs, TLA+ model checks, and ESBMC harnesses with vacuity probes.
+            Uses bounded parallel worker pools (workers) with synchronised logging.
             Enforces SMT, BMC, and TLA+ specification hygiene plus traced header linkage.
             In per-requirement mode, matches each obligation to its declared scope and records
             replayable queries for counterexamples, reachable witnesses, and faulty variants. */
@@ -38,12 +39,12 @@ package VanguardArchitecture {
     }
 
     part def StyleAndQualityGateRunner {
-        doc /* Executes formatting, Doxygen AST, ASD-STE100, British English, metric SI unit, coverage, sanitiser, and DAG gates. */
+        doc /* Executes formatting, parallel Clang AST Doxygen, ASD-STE100, British English, SI unit, parallel gcov coverage, parallel per-TU sanitiser, disjoint libFuzzer, and DAG gates. */
         port reportOut : VerificationReportPort;
     }
 
     part def TestMatrixRunner {
-        doc /* Executes domain-profile testing gates, ten standard-library drivers including cpp_coverage and cpp_sanitisers, resource budgets, and executed-test closure across all disciplines. */
+        doc /* Executes domain-profile testing gates, ten standard-library drivers including cpp_coverage and gate-isolated cpp_sanitisers (sanitisers_<gid>), resource budgets, and executed-test closure across all disciplines. */
         port reportIn : VerificationReportPort;
         port reportOut : VerificationReportPort;
     }
@@ -91,12 +92,12 @@ package VanguardArchitecture {
     }
 
     part def CliDispatcher {
-        doc /* Validates vanguard.toml against the manifest schema and dispatches fail-closed verification subcommands. */
+        doc /* Validates vanguard.toml against the manifest schema, supports opt-in --reuse-verified-matrix in sysml-verify, and dispatches fail-closed verification subcommands. */
         port reportIn : VerificationReportPort;
     }
 
     part def ReleaseAssuranceEvaluator {
-        doc /* Reconciles matrix plans, typed evidence, provenance digests, and run manifests before authorising release bundles. */
+        doc /* Reconciles matrix plans, typed evidence, provenance digests, and run manifests before authorising release bundles or cached test_matrix_report.json reuse. */
         port reportIn : VerificationReportPort;
         port reportOut : VerificationReportPort;
     }

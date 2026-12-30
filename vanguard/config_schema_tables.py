@@ -108,6 +108,7 @@ GATE_SCHEMA: dict[str, str] = {
     "max_wall_s": "float",
     "max_wall_sec": "float",  # si-compat
     "max_rss_kb": "int",
+    "workers": "int",
     "cmd": "list_str",
     "cwd": "str",
     "env": "dict_str",
@@ -231,6 +232,7 @@ SANITISER_SECTION_SCHEMA: dict[str, str] = {
     "required_stateful_fuzz_modules": "list_str",
     "timeout_s": "float",
     "timeout_sec": "float",  # si-compat
+    "workers": "int",
     "fuzz_targets": "table_list:fuzz_targets",
     "test_suites": "table_list:test_suites",
 }
@@ -311,6 +313,7 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "bmc_timeout_sec": "float",  # si-compat
         "timeout_s": "float",
         "timeout_sec": "float",  # si-compat
+        "workers": "int",
         "per_requirement": "bool",
         "vacuity_macro": "str",
         "vacuity_probe_id": "str",
@@ -354,6 +357,7 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "doxyfile": "str",
         "doxygen_bin": "str",
         "compiler": "str",
+        "workers": "int",
         "project_roots": "list_str",
         "ast_profiles": "table_list:ast_profiles",
     },
@@ -391,6 +395,7 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "min_file_branch_pct": "float",
         "timeout_s": "float",
         "timeout_sec": "float",  # si-compat
+        "workers": "int",
     },
     "sanitisers": SANITISER_SECTION_SCHEMA,
     "sanitizers": SANITISER_SECTION_SCHEMA,  # uk-compat

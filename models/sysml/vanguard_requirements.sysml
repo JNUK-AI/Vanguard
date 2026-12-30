@@ -168,7 +168,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-005-01'> ProofRunnerClosureAndVacuity :> ProofClosureAndVacuity {
-        doc /* Vanguard shall bound solver memory, verify proof execution closure, and fail vacuous BMC harnesses. */
+        doc /* Vanguard shall execute bounded parallel proof pools, enforce memory caps, verify closure, and fail vacuous BMC harnesses. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -190,7 +190,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-005-03'> ProofSubprocessHelpers :> ProofClosureAndVacuity {
-        doc /* Vanguard shall execute bounded SMT, TLA+, and BMC subprocesses with vacuity probe checks. */
+        doc /* Vanguard shall execute isolated SMT, TLA+, and BMC proof items with synchronised logging and vacuity probe checks. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -278,7 +278,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-006-01'> CliSubcommandOrchestration :> FailClosedCliAndConfig {
-        doc /* Vanguard shall dispatch verification subcommands in sequence and exit non-zero on failure. */
+        doc /* Vanguard shall dispatch verification subcommands, support provenance-verified matrix reuse, and exit non-zero on failure. */
         @NormativeRef {
             'standard' = "DO-330";
             volume = "1";
@@ -388,7 +388,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-006-11'> ConfigSchemaTableDefinitions :> FailClosedCliAndConfig {
-        doc /* The schema table module shall declare typed manifest sections, nested tables, and mutation expectation keys. */
+        doc /* The schema table module shall declare typed manifest sections, worker limits, nested tables, and mutation expectation keys. */
         @NormativeRef {
             'standard' = "DO-330";
             volume = "1";
@@ -564,7 +564,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-009-02'> DoxygenAstCoverageGate :> CppQualityGateWrappers {
-        doc /* Vanguard shall verify complete Clang AST comment coverage after generating Doxygen XML. */
+        doc /* Vanguard shall verify complete Clang AST comment coverage using bounded parallel workers after generating Doxygen XML. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -575,7 +575,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-009-03'> GcovBranchCoverageGate :> CppQualityGateWrappers {
-        doc /* Vanguard shall enforce aggregate and per-file gcov line, function, and branch thresholds with timeouts. */
+        doc /* Vanguard shall compile and measure gcov line, function, and branch thresholds using bounded parallel workers with timeouts. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -586,7 +586,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-009-04'> SanitiserAndFuzzGate :> CppQualityGateWrappers {
-        doc /* Vanguard shall verify sanitiser suite completeness, reject empty suites, and run bounded libFuzzer targets. */
+        doc /* Vanguard shall verify suite completeness, compile sanitiser units in parallel, reject empty suites, and run bounded libFuzzer targets. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -685,7 +685,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-011-02'> ExecutionAndCoverageDrivers :> FullSpectrumTestTaxonomyAndExecution {
-        doc /* Vanguard shall execute bounded command, CTest, C++, coverage, and fuzz matrix drivers. */
+        doc /* Vanguard shall execute bounded command, CTest, coverage, and gate-isolated sanitiser matrix drivers. */
         @NormativeRef {
             'standard' = "ISO/IEC/IEEE 29119";
             volume = "1";
@@ -1521,7 +1521,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-016-05'> RunManifestBinding :> ReleaseEvidenceIntegrity {
-        doc /* The run manifest checker shall bind gate artefacts to one run identifier and reject stale or interrupted outputs. */
+        doc /* The run manifest checker shall bind artefacts to one run identifier, authorise verified matrix reuse, and reject stale outputs. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";

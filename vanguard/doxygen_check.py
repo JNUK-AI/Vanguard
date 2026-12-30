@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -50,6 +52,7 @@ class _AstCoverageState:
     seen: set[tuple[str, int, str, str]]
     counts: dict[str, int]
     missing: list[str]
+    workers: int = 1
 
 
 def _extract_explicit_file(node: dict[str, Any]) -> str | None:
@@ -257,42 +260,45 @@ def _run_ast_profile(
     @satisfies REQ-VG-009-02
     """
     resolved_flags: list[str] = []
-    for flag in list(profile.get("flags", [])):
+    for flag in profile.get("flags", []):
         if "{clang_resource_dir}" in flag:
             if not clang_res_cache:
-                clang_res_cache.append(
-                    subprocess.run([clang_bin, "-print-resource-dir"], text=True, capture_output=True, check=True).stdout.strip()
-                )
+                clang_res_cache.append(subprocess.run([clang_bin, "-print-resource-dir"], text=True, capture_output=True, check=True).stdout.strip())
             flag = flag.replace("{clang_resource_dir}", clang_res_cache[0])
         resolved_flags.append(flag.replace("{source_root}", str(state.root)))
 
     tu_files: list[pathlib.Path] = []
     umbrella_dirs = list(profile.get("umbrella_header_dirs", []))
     if umbrella_dirs:
-        headers: list[pathlib.Path] = []
-        for hdir in umbrella_dirs:
-            base = state.root / hdir
-            if base.exists():
-                headers.extend(sorted(base.rglob("*.hpp")))
+        headers = [h for hdir in umbrella_dirs for h in sorted((state.root / hdir).rglob("*.hpp"))]
         prof_name = profile.get("name", "core")
-        umbrella_name = "doxygen_umbrella.cpp" if prof_name == "core" else f"doxygen_umbrella_{prof_name}.cpp"
-        umbrella_path = build_dir / umbrella_name
+        umbrella_path = build_dir / ("doxygen_umbrella.cpp" if prof_name == "core" else f"doxygen_umbrella_{prof_name}.cpp")
         umbrella_path.write_text("".join(f'#include "{h.resolve()}"\n' for h in headers), encoding="utf-8")
         tu_files.append(umbrella_path)
+    tu_files.extend(t for tdir in profile.get("tu_dirs", []) for t in sorted((state.root / tdir).rglob("*.cpp")))
 
-    for tdir in profile.get("tu_dirs", []):
-        base = state.root / tdir
-        if base.exists():
-            tu_files.extend(sorted(base.rglob("*.cpp")))
+    def _dump_tu(tu: pathlib.Path) -> subprocess.CompletedProcess[str]:
+        return subprocess.run([clang_bin, *resolved_flags, "-Xclang", "-ast-dump=json", "-fsyntax-only", str(tu)], capture_output=True, text=True)
 
-    for tu in tu_files:
-        ast_cmd = [clang_bin, *resolved_flags, "-Xclang", "-ast-dump=json", "-fsyntax-only", str(tu)]
-        ast_proc = subprocess.run(ast_cmd, capture_output=True, text=True)
-        if ast_proc.returncode != 0:
-            sys.stderr.write(ast_proc.stderr)
-            return ast_proc.returncode
-        _collect_ast_coverage(json.loads(ast_proc.stdout), state, str(tu))
-    return 0
+    it = iter(tu_files)
+    limit = max(1, min(state.workers, len(tu_files)))
+    pool = ThreadPoolExecutor(max_workers=limit)
+    try:
+        pending = {pool.submit(_dump_tu, tu): tu for _, tu in zip(range(limit), it)}
+        while pending:
+            done, _ = wait(pending, return_when=FIRST_COMPLETED)
+            for fut in done:
+                tu = pending.pop(fut)
+                ast_proc = fut.result()
+                if ast_proc.returncode != 0:
+                    sys.stderr.write(ast_proc.stderr)
+                    return ast_proc.returncode
+                _collect_ast_coverage(json.loads(ast_proc.stdout), state, str(tu))
+                if (nxt := next(it, None)) is not None:
+                    pending[pool.submit(_dump_tu, nxt)] = nxt
+        return 0
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
 
 
 def run_doxygen_check(config: VanguardConfig, build_dir: pathlib.Path) -> int:
@@ -312,7 +318,9 @@ def run_doxygen_check(config: VanguardConfig, build_dir: pathlib.Path) -> int:
     if rc != 0:
         return rc
 
-    state = _AstCoverageState(root, list(dox_cfg.get("project_roots", [])), set(), {}, [])
+    raw_workers = int(dox_cfg.get("workers", 0))
+    workers = raw_workers if raw_workers > 0 else max(1, min(4, os.cpu_count() or 1))
+    state = _AstCoverageState(root, list(dox_cfg.get("project_roots", [])), set(), {}, [], workers)
     clang_bin = str(dox_cfg.get("compiler", "/usr/bin/clang++"))
     clang_res_cache: list[str] = []
     for profile in dox_cfg.get("ast_profiles", []):

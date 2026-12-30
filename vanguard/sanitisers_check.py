@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
 import pathlib
 import re
 import subprocess
 import sys
+import threading
 from typing import Any
 
 from .config import VanguardConfig
+
+_SAN_OUTPUT_LOCK = threading.Lock()
 
 _FUZZ_ASSERT_RE = re.compile(r"\b(?:assert\s*\(|__builtin_trap\s*\(|abort\s*\(|throw\b)")
 _FUZZ_DONE_RE = re.compile(r"Done\s+(\d+)\s+runs")
@@ -316,27 +320,33 @@ def _run_step(
             cmd, capture_output=True, text=True, env=cfg.get("env"), cwd=cfg.get("cwd"), timeout=timeout_s
         )
     except subprocess.TimeoutExpired:
-        print(f"[FAIL] {label}: timed out after {timeout_s} s", file=sys.stderr)
+        with _SAN_OUTPUT_LOCK:
+            print(f"[FAIL] {label}: timed out after {timeout_s} s", file=sys.stderr)
         return False
     if proc.returncode != 0:
-        print(f"[FAIL] {label}", file=sys.stderr)
-        sys.stderr.write(proc.stdout)
-        sys.stderr.write(proc.stderr)
+        with _SAN_OUTPUT_LOCK:
+            print(f"[FAIL] {label}", file=sys.stderr)
+            sys.stderr.write(proc.stdout)
+            sys.stderr.write(proc.stderr)
         return False
     combined = proc.stdout + "\n" + proc.stderr
     done_match = _FUZZ_DONE_RE.search(combined)
     if done_match is not None and int(done_match.group(1)) < 1:
-        print(f"[FAIL] {label}: libFuzzer executed zero runs", file=sys.stderr)
+        with _SAN_OUTPUT_LOCK:
+            print(f"[FAIL] {label}: libFuzzer executed zero runs", file=sys.stderr)
         return False
     cov_values = [int(v) for v in _FUZZ_COV_RE.findall(combined)]
     min_cov_edges = int(cfg.get("min_cov_edges", 0))
     if cov_values and max(cov_values) <= 0:
-        print(f"[FAIL] {label}: libFuzzer reported zero edge coverage", file=sys.stderr)
+        with _SAN_OUTPUT_LOCK:
+            print(f"[FAIL] {label}: libFuzzer reported zero edge coverage", file=sys.stderr)
         return False
     if cov_values and min_cov_edges > 0 and max(cov_values) < min_cov_edges:
-        print(f"[FAIL] {label}: libFuzzer edge coverage {max(cov_values)} below required {min_cov_edges}", file=sys.stderr)
+        with _SAN_OUTPUT_LOCK:
+            print(f"[FAIL] {label}: libFuzzer edge coverage {max(cov_values)} below required {min_cov_edges}", file=sys.stderr)
         return False
-    print(f"[PASS] {label}")
+    with _SAN_OUTPUT_LOCK:
+        print(f"[PASS] {label}")
     return True
 
 
@@ -378,6 +388,30 @@ def _check_suite_completeness(
     return True
 
 
+def _resolve_sanitiser_workers(san_cfg: dict[str, Any]) -> int:
+    """Resolve the bounded worker count for ASan/UBSan and fuzz target execution.
+
+    @satisfies REQ-VG-009-06
+    """
+    raw = int(san_cfg.get("workers", 0))
+    return raw if raw > 0 else max(1, min(4, os.cpu_count() or 1))
+
+
+def _can_parallelise_entries(entries: list[dict[str, Any]], check_corpus: bool = False) -> bool:
+    """Return True when configured entries have unique names and disjoint corpus directories.
+
+    @satisfies REQ-VG-009-06
+    """
+    names = [str(e.get("name", "")) for e in entries]
+    if len(names) <= 1 or len(set(names)) != len(names):
+        return False
+    if check_corpus:
+        corpora = [str(e.get("corpus_dir", "")).strip() for e in entries if str(e.get("corpus_dir", "")).strip()]
+        if len(set(corpora)) != len(corpora):
+            return False
+    return True
+
+
 def _run_fuzz_targets(
     config: VanguardConfig, build_dir: pathlib.Path, default_incs: list[str], timeout_s: float
 ) -> bool:
@@ -390,30 +424,38 @@ def _run_fuzz_targets(
     compiler = str(san_cfg.get("compiler", "/usr/bin/clang++"))
     require_assertions = bool(san_cfg.get("require_fuzz_assertions", False))
     min_cov = int(san_cfg.get("min_fuzz_cov_edges", 0))
+    targets = list(san_cfg.get("fuzz_targets", []))
+    for ft in targets:
+        if not _check_fuzz_target_hygiene(root / ft["source"], require_assertions):
+            return False
     ignore_flag = _write_unsigned_ignorelist(build_dir, san_cfg)
     extra_flags = [ignore_flag] if ignore_flag is not None else []
-    for ft in san_cfg.get("fuzz_targets", []):
+
+    def _run_one(ft: dict[str, Any]) -> bool:
         name = str(ft.get("name", "fuzz_target"))
         out_bin = build_dir / name
+        fuzz_cwd = build_dir / f"{name}_work"
+        fuzz_cwd.mkdir(parents=True, exist_ok=True)
         flags = [*list(ft.get("flags", ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined"])), *extra_flags]
         src = root / ft["source"]
-        if not _check_fuzz_target_hygiene(src, require_assertions):
-            return False
-        if not _run_step(
-            f"build {name} (libFuzzer+ASan+UBSan)",
-            [compiler, *flags, *default_incs, str(src), "-o", str(out_bin)],
-            timeout_s,
-        ):
+        if not _run_step(f"build {name} (libFuzzer+ASan+UBSan)", [compiler, *flags, *default_incs, str(src), "-o", str(out_bin)], timeout_s):
             return False
         run_args = [*_prepare_corpus_arg(config, build_dir, ft), *list(ft.get("run_args", ["-runs=5000", "-max_len=512", "-close_fd_mask=3"]))]
-        if not _run_step(
-            f"run {name} ({' '.join(run_args)})",
-            [str(out_bin), *run_args],
-            timeout_s,
-            {"cwd": build_dir, "min_cov_edges": min_cov},
-        ):
-            return False
-    return True
+        return _run_step(f"run {name} ({' '.join(run_args)})", [str(out_bin), *run_args], timeout_s, {"cwd": fuzz_cwd, "min_cov_edges": min_cov})
+
+    workers = min(_resolve_sanitiser_workers(san_cfg), len(targets)) if targets else 1
+    if workers <= 1 or not _can_parallelise_entries(targets, check_corpus=True):
+        return all(_run_one(ft) for ft in targets)
+    pool = ThreadPoolExecutor(max_workers=workers)
+    try:
+        futures = [pool.submit(_run_one, ft) for ft in targets]
+        for fut in as_completed(futures):
+            if not fut.result():
+                pool.shutdown(wait=True, cancel_futures=True)
+                return False
+        return True
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
 
 
 def _run_test_suites(
@@ -423,27 +465,46 @@ def _run_test_suites(
 
     @satisfies REQ-VG-009-04
     """
-    root = config.source_root
     san_cfg = config.sanitisers
     compiler = str(san_cfg.get("compiler", "/usr/bin/clang++"))
+    workers = _resolve_sanitiser_workers(san_cfg)
     ignore_flag = _write_unsigned_ignorelist(build_dir, san_cfg)
     extra_flags = [ignore_flag] if ignore_flag is not None else []
+    two_tok = frozenset({"-I", "-D", "-U", "-isystem", "-include", "-iquote", "-x"})
+    skip_pfx = ("-std=", "-I", "-D", "-U", "-isystem", "-include", "-iquote", "-fsanitize-ignorelist=", "-W", "-c")
+
+    def _link_flags(raw: list[str]) -> list[str]:
+        kept, skip = [], False
+        for flag in raw:
+            if skip or flag in two_tok:
+                skip = not skip
+                continue
+            if not flag.startswith(skip_pfx):
+                kept.append(flag)
+        return kept
+
     for suite in san_cfg.get("test_suites", []):
         name = str(suite.get("name", "sanitiser_host_tests"))
         out_bin = build_dir / name
         flags = [*list(suite.get("flags", ["-std=c++23", "-O1", "-g", "-fsanitize=address,undefined"])), *extra_flags]
-        sources = [str(root / s) for s in suite.get("sources", [])]
+        sources = [str(config.source_root / s) for s in suite.get("sources", [])]
         libs = list(suite.get("libs", ["-lgtest", "-lgtest_main", "-lpthread"]))
-        if not _run_step(
-            f"build {name} (ASan+UBSan)",
-            [compiler, *flags, *default_incs, *sources, *libs, "-o", str(out_bin)],
-            timeout_s,
-        ):
-            return False
-        env = os.environ.copy()
-        for k, v in suite.get("env", {}).items():
-            env[str(k)] = str(v)
-        if not _run_step(f"run {name} (ASan+UBSan)", [str(out_bin)], timeout_s, {"env": env}):
+        if workers > 1 and len(sources) > 1:
+            obj_dir = build_dir / f"{name}_objs"
+            obj_dir.mkdir(parents=True, exist_ok=True)
+            pairs = [(src, obj_dir / f"{idx}_{pathlib.Path(src).stem}.o") for idx, src in enumerate(sources)]
+            pool = ThreadPoolExecutor(max_workers=min(workers, len(pairs)))
+            try:
+                futs = [pool.submit(_run_step, f"compile {name}/{obj.name} (ASan+UBSan)", [compiler, *flags, *default_incs, "-c", src, "-o", str(obj)], timeout_s) for src, obj in pairs]
+                if not all(fut.result() for fut in as_completed(futs)):
+                    return False
+            finally:
+                pool.shutdown(wait=True, cancel_futures=True)
+            build_cmd = [compiler, *_link_flags(flags), *[str(obj) for _, obj in pairs], *libs, "-o", str(out_bin)]
+        else:
+            build_cmd = [compiler, *flags, *default_incs, *sources, *libs, "-o", str(out_bin)]
+        env = {**os.environ, **{str(k): str(v) for k, v in suite.get("env", {}).items()}}
+        if not _run_step(f"build {name} (ASan+UBSan)", build_cmd, timeout_s) or not _run_step(f"run {name} (ASan+UBSan)", [str(out_bin)], timeout_s, {"env": env}):
             return False
     return True
 

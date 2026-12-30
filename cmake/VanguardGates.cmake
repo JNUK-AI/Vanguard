@@ -31,6 +31,7 @@ function(vanguard_register_gates)
         NAME ste100_style_check
         COMMAND "${Python3_EXECUTABLE}" "${_VG_CLI}" ste100 "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}" --config "${VG_CONFIG}"
     )
+    set_property(TEST ste100_style_check APPEND PROPERTY DEPENDS doxygen_coverage_check)
 
     add_custom_target(
         verify_all
@@ -44,10 +45,16 @@ function(vanguard_register_gates)
         COMMAND "${Python3_EXECUTABLE}" "${_VG_CLI}" coverage "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}" --config "${VG_CONFIG}"
     )
 
+    set(_VG_SYSML_VERIFY_ARGS)
+    if(VG_ENABLE_TEST_MATRIX)
+        list(APPEND _VG_SYSML_VERIFY_ARGS "--reuse-verified-matrix")
+    endif()
+
     add_test(
         NAME sysml_verify
-        COMMAND "${Python3_EXECUTABLE}" "${_VG_CLI}" sysml-verify "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}" --config "${VG_CONFIG}"
+        COMMAND "${Python3_EXECUTABLE}" "${_VG_CLI}" sysml-verify "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}" --config "${VG_CONFIG}" ${_VG_SYSML_VERIFY_ARGS}
     )
+    set_property(TEST sysml_verify APPEND PROPERTY DEPENDS doxygen_coverage_check)
 
     add_test(
         NAME host_sanitisers_and_fuzz_check
@@ -66,6 +73,7 @@ function(vanguard_register_gates)
             NAME test_matrix_check
             COMMAND "${Python3_EXECUTABLE}" "${_VG_CLI}" test-matrix "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}" --config "${VG_CONFIG}"
         )
+        set_property(TEST sysml_verify APPEND PROPERTY DEPENDS test_matrix_check)
     endif()
 
     if(VG_ENABLE_COMMIT_REPORT)

@@ -2,14 +2,28 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from decimal import Decimal, InvalidOperation
 import json
+import os
 import pathlib
 import shutil
 import subprocess
 import sys
+import threading
 
 from .config import VanguardConfig
+
+_COV_OUTPUT_LOCK = threading.Lock()
+
+
+def _resolve_coverage_workers(cov_cfg: dict[str, object]) -> int:
+    """Resolve the bounded worker count for coverage builds and gcov runs.
+
+    @satisfies REQ-VG-009-03
+    """
+    raw = int(cov_cfg.get("workers", 0))  # type: ignore[arg-type]
+    return raw if raw > 0 else max(1, min(4, os.cpu_count() or 1))
 
 
 def _pct(covered: int, total: int) -> float | None:
@@ -90,7 +104,8 @@ def _run_checked(cmd: list[str], timeout_s: float) -> subprocess.CompletedProces
     try:
         return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
     except subprocess.TimeoutExpired:
-        print(f"Coverage subprocess timed out after {timeout_s} s: {cmd[0]}", file=sys.stderr)
+        with _COV_OUTPUT_LOCK:
+            print(f"Coverage subprocess timed out after {timeout_s} s: {cmd[0]}", file=sys.stderr)
         return None
 
 
@@ -107,9 +122,10 @@ def _run_step(
     if proc is None:
         return 1, None
     if proc.returncode != 0:
-        if write_stdout:
-            sys.stderr.write(proc.stdout)
-        sys.stderr.write(proc.stderr)
+        with _COV_OUTPUT_LOCK:
+            if write_stdout:
+                sys.stderr.write(proc.stdout)
+            sys.stderr.write(proc.stderr)
         return proc.returncode, None
     return 0, proc
 
@@ -137,13 +153,28 @@ def _build_and_run_tests(
     libs = list(cov_cfg.get("libs", ["-lgtest", "-lgtest_main", "-lpthread"]))
     bin_name = str(cov_cfg.get("binary_name", f"{config.project_name}_host_cov"))
 
-    obj_files: list[pathlib.Path] = []
-    for tf in test_files:
-        obj = cov_dir / f"{tf.stem}.o"
-        obj_files.append(obj)
-        rc, _ = _run_step([compiler, *flags, *inc_flags, "-c", str(tf), "-o", str(obj)], timeout_s)
-        if rc != 0:
-            return rc, []
+    obj_files = [cov_dir / f"{idx}_{tf.stem}.o" for idx, tf in enumerate(test_files)]
+    compile_cmds = [
+        [compiler, *flags, *inc_flags, "-c", str(tf), "-o", str(obj)]
+        for tf, obj in zip(test_files, obj_files)
+    ]
+    workers = min(_resolve_coverage_workers(cov_cfg), len(compile_cmds))
+    if workers > 1 and len(compile_cmds) > 1:
+        pool = ThreadPoolExecutor(max_workers=workers)
+        try:
+            futs = [pool.submit(_run_step, cmd, timeout_s) for cmd in compile_cmds]
+            for fut in as_completed(futs):
+                rc, _ = fut.result()
+                if rc != 0:
+                    pool.shutdown(wait=True, cancel_futures=True)
+                    return rc, []
+        finally:
+            pool.shutdown(wait=True, cancel_futures=True)
+    else:
+        for cmd in compile_cmds:
+            rc, _ = _run_step(cmd, timeout_s)
+            if rc != 0:
+                return rc, []
 
     cov_bin = cov_dir / bin_name
     rc, _ = _run_step([compiler, "--coverage", *[str(o) for o in obj_files], *libs, "-o", str(cov_bin)], timeout_s)
@@ -215,8 +246,24 @@ def _collect_gcov_counters(
     branch_counts: dict[tuple[str, int, int], int] = {}
     counters = (line_counts, func_counts, branch_counts)
 
-    for obj in obj_files:
-        rc, gcov_proc = _run_step([gcov_bin, "-b", "-j", "-t", str(obj)], timeout_s, write_stdout=False)
+    gcov_cmds = [[gcov_bin, "-b", "-j", "-t", str(obj)] for obj in obj_files]
+    workers = min(_resolve_coverage_workers(cov_cfg), len(gcov_cmds))
+    if workers > 1 and len(gcov_cmds) > 1:
+        pool = ThreadPoolExecutor(max_workers=workers)
+        try:
+            futs = [pool.submit(_run_step, cmd, timeout_s, False) for cmd in gcov_cmds]
+            for fut in as_completed(futs):
+                rc, proc = fut.result()
+                if rc != 0 or proc is None:
+                    pool.shutdown(wait=True, cancel_futures=True)
+                    return rc, line_counts, func_counts, branch_counts
+            gcov_results = [fut.result() for fut in futs]
+        finally:
+            pool.shutdown(wait=True, cancel_futures=True)
+    else:
+        gcov_results = [_run_step(cmd, timeout_s, write_stdout=False) for cmd in gcov_cmds]
+
+    for rc, gcov_proc in gcov_results:
         if rc != 0 or gcov_proc is None:
             return rc, line_counts, func_counts, branch_counts
         for raw_line in gcov_proc.stdout.splitlines():

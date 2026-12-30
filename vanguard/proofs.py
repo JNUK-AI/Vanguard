@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import ast
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
+import os
 import pathlib
 import re
 try:
     import resource
 except ImportError:  # pragma: no cover - non-POSIX platforms
     resource = None  # type: ignore[assignment]
+import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from typing import Any, Callable
 
@@ -24,6 +28,7 @@ DEFAULT_TLA_MAX_HEAP = "2g"  # si-compat
 DEFAULT_BMC_MAX_MEM_MB = 6144
 DEFAULT_PROOF_TIMEOUT_S = 120.0
 DEFAULT_VACUITY_PROBE_ID = "VANGUARD_VACUITY_PROBE"
+_PROOF_OUTPUT_LOCK = threading.Lock()
 _ESBMC_INCONCLUSIVE_MARKERS: tuple[str, ...] = (
     "Timed out",
     "VERIFICATION UNKNOWN",
@@ -92,28 +97,34 @@ def _run_proof_cmd(
     max_mem_mb: int = 0,
     cwd: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Execute one formal proof subprocess with timeout and optional RLIMIT_AS cap.
+    """Execute one formal proof subprocess with timeout and thread-safe RLIMIT_AS cap.
 
     @satisfies REQ-VG-005-01
     """
     timeout = timeout_s if timeout_s > 0 else None
-    preexec = _make_rlimit_as_preexec(max_mem_mb)
+    run_cmd = cmd
+    preexec: Callable[[], None] | None = None
+    has_rlimit = max_mem_mb > 0 and resource is not None and hasattr(resource, "RLIMIT_AS")
+    if has_rlimit:
+        if threading.current_thread() is threading.main_thread():
+            preexec = _make_rlimit_as_preexec(max_mem_mb)
+        else:
+            limit_bytes = max_mem_mb * 1024 * 1024
+            _soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+            new_hard = limit_bytes if hard == resource.RLIM_INFINITY else min(limit_bytes, hard)
+            new_soft = min(limit_bytes, new_hard)
+            prlimit_bin = shutil.which("prlimit")
+            run_cmd = (
+                [prlimit_bin, f"--as={new_soft}:{new_hard}", "--", *cmd]
+                if prlimit_bin
+                else ["/bin/sh", "-c", f'ulimit -v {max(1, new_soft // 1024)} && exec "$@"', "_", *cmd]
+            )
     try:
-        return subprocess.run(
-            cmd,
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            preexec_fn=preexec,
-        )
+        return subprocess.run(run_cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, preexec_fn=preexec)
     except subprocess.TimeoutExpired as exc:
-        out = exc.stdout.decode("utf-8", errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
-        err = exc.stderr.decode("utf-8", errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
-        if out:
-            sys.stderr.write(out)
-        if err:
-            sys.stderr.write(err)
+        with _PROOF_OUTPUT_LOCK:
+            for stream in (exc.stdout, exc.stderr):
+                sys.stderr.write(stream.decode("utf-8", errors="replace") if isinstance(stream, bytes) else (stream or ""))
         raise RuntimeError(f"{label} timed out after {timeout_s} s") from exc
 
 
@@ -360,7 +371,8 @@ def _run_single_bmc_harness(
     )
     normal_out = normal_proc.stdout + "\n" + normal_proc.stderr
     if normal_proc.returncode != 0 or "VERIFICATION SUCCESSFUL" not in normal_out:
-        sys.stderr.write(normal_out)
+        with _PROOF_OUTPUT_LOCK:
+            sys.stderr.write(normal_out)
         if max_mem_mb > 0 and (
             "Out of memory" in normal_out or "std::bad_alloc" in normal_out or normal_proc.returncode < 0
         ):
@@ -374,14 +386,115 @@ def _run_single_bmc_harness(
     try:
         violated_property, counterexample = _verify_bmc_vacuity_output(vac_proc, vac_out, probe_id, rel)
     except RuntimeError:
-        sys.stderr.write(vac_out)
+        with _PROOF_OUTPUT_LOCK:
+            sys.stderr.write(vac_out)
         raise
     elapsed = round(time.monotonic() - start, 3)
-    print(f"[PASS] BMC {rel} + vacuity probe '{probe_id}' ({elapsed} s)")
+    with _PROOF_OUTPUT_LOCK:
+        print(f"[PASS] BMC {rel} + vacuity probe '{probe_id}' ({elapsed} s)")
     return {
         "file": rel, "seconds": elapsed, "status": "PASS", "vacuity_probe": "FAILED_AS_EXPECTED",
         "vacuity_probe_id": probe_id, "violated_property": violated_property, "counterexample": counterexample,
     }
+
+
+def _resolve_proof_workers(proofs_cfg: dict[str, Any]) -> int:
+    """Resolve the bounded worker count for formal proof runners.
+
+    @satisfies REQ-VG-005-01
+    """
+    raw = int(proofs_cfg.get("workers", 0))
+    return raw if raw > 0 else max(1, min(4, os.cpu_count() or 1))
+
+
+def _run_pool_fail_fast(fn: Callable[[Any], Any], items: list[Any], workers: int) -> list[Any]:
+    """Execute items in parallel, cancel remaining work on failure, and preserve order.
+
+    @satisfies REQ-VG-005-01
+    """
+    if workers <= 1 or len(items) <= 1:
+        return [fn(item) for item in items]
+    pool = ThreadPoolExecutor(max_workers=workers)
+    try:
+        futures = [pool.submit(fn, item) for item in items]
+        for fut in as_completed(futures):
+            fut.result()
+        return [fut.result() for fut in futures]
+    except BaseException:
+        pool.shutdown(wait=True, cancel_futures=True)
+        raise
+    else:
+        pool.shutdown(wait=True)
+
+
+def _run_single_smt_script(
+    script: pathlib.Path,
+    z3_py: pathlib.Path,
+    config: VanguardConfig,
+    timeout_s: float,
+    max_mem_mb: int,
+) -> dict[str, Any]:
+    """Execute one Z3 SMT proof script and validate optional obligation evidence.
+
+    @satisfies REQ-VG-005-03
+    """
+    rel = str(script.relative_to(config.source_root))
+    scoped = bool(config.proofs.get("per_requirement", False))
+    start = time.monotonic()
+    command = [str(z3_py)]
+    if scoped:
+        command.append(str(VANGUARD_ROOT / "verification" / "check_obligation.py"))
+    proc = _run_proof_cmd([*command, str(script)], f"SMT proof {rel}", timeout_s, max_mem_mb=max_mem_mb)
+    elapsed = round(time.monotonic() - start, 3)
+    if proc.returncode != 0:
+        with _PROOF_OUTPUT_LOCK:
+            sys.stderr.write(proc.stdout)
+            sys.stderr.write(proc.stderr)
+        combined = proc.stdout + "\n" + proc.stderr
+        if max_mem_mb > 0 and ("MemoryError" in combined or proc.returncode < 0):
+            raise RuntimeError(f"SMT proof exceeded memory limit ({max_mem_mb} MB): {rel}")
+        raise RuntimeError(f"SMT proof failed: {rel}")
+    evidence = _parse_smt_evidence(proc.stdout, rel) if scoped else {}
+    with _PROOF_OUTPUT_LOCK:
+        print(f"[PASS] SMT {rel} ({elapsed} s)")
+    return {**evidence, "file": rel, "seconds": elapsed, "status": "PASS"}
+
+
+def _run_single_tla_spec(
+    spec: pathlib.Path,
+    tlc_paths: tuple[pathlib.Path, pathlib.Path],
+    config: VanguardConfig,
+    timeout_s: float,
+    max_heap: str,
+) -> dict[str, Any]:
+    """Execute TLC on one TLA+ specification and reject degenerate state spaces.
+
+    @satisfies REQ-VG-005-03
+    """
+    java_path, jar_path = tlc_paths
+    rel = str(spec.relative_to(config.source_root))
+    start = time.monotonic()
+    with tempfile.TemporaryDirectory(prefix="vanguard-tlc-") as tmpdir:
+        cmd = _build_tlc_command(java_path, jar_path, spec, tmpdir, max_heap)
+        # OpenJDK reserves multi-GB virtual address space; cap heap with -Xmx instead of RLIMIT_AS.
+        proc = _run_proof_cmd(cmd, f"TLA+ model check {rel}", timeout_s, max_mem_mb=0, cwd=tmpdir)
+    elapsed = round(time.monotonic() - start, 3)
+    combined = proc.stdout + "\n" + proc.stderr
+    if proc.returncode != 0 or "No error has been found." not in combined:
+        with _PROOF_OUTPUT_LOCK:
+            sys.stderr.write(combined)
+        raise RuntimeError(f"TLA+ model check failed: {rel}")
+    states_match = re.search(r"(\d+)\s+distinct states found", combined)
+    if states_match is not None:
+        distinct_states = int(states_match.group(1))
+        min_states = int(config.proofs.get("min_tla_distinct_states", 2))
+        if distinct_states < min_states:
+            raise RuntimeError(
+                f"TLA+ model check explored degenerate state space ({distinct_states} distinct states): {rel}"
+            )
+    with _PROOF_OUTPUT_LOCK:
+        print(f"[PASS] TLA+ {rel} ({elapsed} s)")
+    return {"file": rel, "seconds": elapsed, "status": "PASS"}
 
 
 def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[str, Any]]:
@@ -404,27 +517,8 @@ def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
             raise RuntimeError(f"No SMT proofs found in {proofs_cfg.get('smt_dirs')}")
         return []
     z3_py = resolve_tool_path(config.source_root, tools["z3"]["python"])
-    results: list[dict[str, Any]] = []
-    scoped = proofs_cfg.get("per_requirement", False)
-    for script in scripts:
-        rel = str(script.relative_to(config.source_root))
-        start = time.monotonic()
-        command = [str(z3_py)]
-        if scoped:
-            command.append(str(VANGUARD_ROOT / "verification" / "check_obligation.py"))
-        proc = _run_proof_cmd([*command, str(script)], f"SMT proof {rel}", timeout_s, max_mem_mb=max_mem_mb)
-        elapsed = round(time.monotonic() - start, 3)
-        if proc.returncode != 0:
-            sys.stderr.write(proc.stdout)
-            sys.stderr.write(proc.stderr)
-            combined = proc.stdout + "\n" + proc.stderr
-            if max_mem_mb > 0 and ("MemoryError" in combined or proc.returncode < 0):
-                raise RuntimeError(f"SMT proof exceeded memory limit ({max_mem_mb} MB): {rel}")
-            raise RuntimeError(f"SMT proof failed: {rel}")
-        evidence = _parse_smt_evidence(proc.stdout, rel) if scoped else {}
-        print(f"[PASS] SMT {rel} ({elapsed} s)")
-        results.append({**evidence, "file": rel, "seconds": elapsed, "status": "PASS"})
-    return results
+    workers = min(_resolve_proof_workers(proofs_cfg), len(scripts))
+    return _run_pool_fail_fast(lambda s: _run_single_smt_script(s, z3_py, config, timeout_s, max_mem_mb), scripts, workers)
 
 
 def run_tla_checks(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[str, Any]]:
@@ -446,34 +540,15 @@ def run_tla_checks(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
         if proofs_cfg.get("tla_dirs"):
             raise RuntimeError(f"No TLA+ specs found in {proofs_cfg.get('tla_dirs')}")
         return []
-    java_path = resolve_tool_path(config.source_root, tools["tlc"]["java"])
-    jar_path = resolve_tool_path(config.source_root, tools["tlc"]["jar"])
-    results: list[dict[str, Any]] = []
-    for spec in specs:
-        if not spec.with_suffix(".cfg").exists():
-            continue
-        rel = str(spec.relative_to(config.source_root))
-        start = time.monotonic()
-        with tempfile.TemporaryDirectory(prefix="vanguard-tlc-") as tmpdir:
-            cmd = _build_tlc_command(java_path, jar_path, spec, tmpdir, max_heap)
-            # OpenJDK reserves multi-GB virtual address space; cap heap with -Xmx instead of RLIMIT_AS.
-            proc = _run_proof_cmd(cmd, f"TLA+ model check {rel}", timeout_s, max_mem_mb=0, cwd=tmpdir)
-        elapsed = round(time.monotonic() - start, 3)
-        combined = proc.stdout + "\n" + proc.stderr
-        if proc.returncode != 0 or "No error has been found." not in combined:
-            sys.stderr.write(combined)
-            raise RuntimeError(f"TLA+ model check failed: {rel}")
-        states_match = re.search(r"(\d+)\s+distinct states found", combined)
-        if states_match is not None:
-            distinct_states = int(states_match.group(1))
-            min_states = int(proofs_cfg.get("min_tla_distinct_states", 2))
-            if distinct_states < min_states:
-                raise RuntimeError(
-                    f"TLA+ model check explored degenerate state space ({distinct_states} distinct states): {rel}"
-                )
-        print(f"[PASS] TLA+ {rel} ({elapsed} s)")
-        results.append({"file": rel, "seconds": elapsed, "status": "PASS"})
-    return results
+    cfg_specs = [spec for spec in specs if spec.with_suffix(".cfg").exists()]
+    if not cfg_specs:
+        return []
+    tlc_paths = (
+        resolve_tool_path(config.source_root, tools["tlc"]["java"]),
+        resolve_tool_path(config.source_root, tools["tlc"]["jar"]),
+    )
+    workers = min(_resolve_proof_workers(proofs_cfg), len(cfg_specs))
+    return _run_pool_fail_fast(lambda s: _run_single_tla_spec(s, tlc_paths, config, timeout_s, max_heap), cfg_specs, workers)
 
 
 def run_bmc_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[str, Any]]:
@@ -496,10 +571,10 @@ def run_bmc_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
             raise RuntimeError(f"No BMC harnesses found in {proofs_cfg.get('bmc_dirs')}")
         return []
     esbmc_bin = resolve_tool_path(config.source_root, tools["esbmc"]["executable"])
-    return [
-        _run_single_bmc_harness(harness, esbmc_bin, config, bmc_timeout_s, max_mem_mb)
-        for harness in harnesses
-    ]
+    workers = min(_resolve_proof_workers(proofs_cfg), len(harnesses))
+    return _run_pool_fail_fast(
+        lambda h: _run_single_bmc_harness(h, esbmc_bin, config, bmc_timeout_s, max_mem_mb), harnesses, workers
+    )
 
 
 def verify_executed_proofs(

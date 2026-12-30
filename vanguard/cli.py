@@ -17,6 +17,7 @@ from .coverage_check import run_coverage_check
 from .dag_check import run_dag_check
 from .doxygen_check import run_doxygen_check
 from .escape_registry import run_escape_check_cli
+from .evidence_identity import load_verified_test_matrix_report
 from .format_check import run_format_check
 from .hooks import HookRunContext, install_pre_commit_hook, load_hook_module, run_hook_gates
 from .project_init import InitOptions, format_init_summary, init_project
@@ -28,7 +29,7 @@ from .rule_registry import run_rule_audit_cli
 from .sanitisers_check import run_sanitisers_check
 from .ste100_check import run_ste100_check
 from .sysml import validate_sysml_models
-from .test_matrix import run_test_matrix, verify_executed_test_closure
+from .test_matrix import resolve_test_matrix_plan, run_test_matrix, verify_executed_test_closure
 from .toolchain import verify_toolchain_lock
 from .traceability import (
     audit_requirements_and_traceability,
@@ -82,6 +83,7 @@ def _run_sysml_proofs_and_gates(
     tools: dict[str, Any],
     trace_rows: list[dict[str, Any]],
     build_dir: pathlib.Path | None,
+    reuse_verified_matrix: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], dict[str, Any] | None]:
     """Execute SMT, TLA+, BMC proofs and optional verification gates for sysml-verify.
 
@@ -103,7 +105,14 @@ def _run_sysml_proofs_and_gates(
 
     test_matrix_report: dict[str, Any] | None = None
     if config.testing or any(r.get("test_categories") or r.get("test_targets") for r in trace_rows):
-        test_matrix_report = run_test_matrix(config, build_dir)
+        if reuse_verified_matrix and build_dir is not None:
+            profile, plan_gates, _ = resolve_test_matrix_plan(config)
+            expected_ids = [str(g["id"]) for g in plan_gates]
+            test_matrix_report = load_verified_test_matrix_report(config, build_dir, profile, expected_ids)
+        if test_matrix_report is not None:
+            print(f"[PASS] Reused provenance-verified test matrix report (run_id={test_matrix_report.get('run_id', '')})")
+        else:
+            test_matrix_report = run_test_matrix(config, build_dir)
         verify_executed_test_closure(trace_rows, test_matrix_report)
 
     if bool(config.code_standards.get("enforce_in_sysml_verify", False)):
@@ -141,7 +150,8 @@ def _cmd_sysml_verify(args: argparse.Namespace) -> int:
         requirements, trace_rows = audit_requirements_and_traceability(config, sysml_files)
         orphan_audit = audit_zero_orphan_code(config, trace_rows, doxygen_xml)
         extra_report = _run_post_trace_hooks(hook_mod, config.source_root, trace_rows, orphan_audit)
-        smt_res, tla_res, bmc_res, tm_rep = _run_sysml_proofs_and_gates(config, tools, trace_rows, build_dir)
+        reuse_matrix = bool(getattr(args, "reuse_verified_matrix", False))
+        smt_res, tla_res, bmc_res, tm_rep = _run_sysml_proofs_and_gates(config, tools, trace_rows, build_dir, reuse_matrix)
         counts = print_traceability_summary(trace_rows)
         report: dict[str, Any] = {
             "status": "PASS",
@@ -718,6 +728,8 @@ def build_parser() -> argparse.ArgumentParser:
         p_opt.add_argument("--config", type=pathlib.Path, default=None)
         if cmd_name in {"sysml-verify", "ste100"}:
             p_opt.add_argument("--doxygen-xml", type=pathlib.Path, default=None)
+        if cmd_name == "sysml-verify":
+            p_opt.add_argument("--reuse-verified-matrix", action="store_true", help="Reuse verified test matrix report")
         if has_ctr:
             p_opt.add_argument("--container", action="store_true", help="Execute inside the configured OCI container")
 

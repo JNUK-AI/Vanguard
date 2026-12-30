@@ -315,7 +315,8 @@ def _run_cpp_sanitisers_driver(
     """
     gid = str(gate["id"])
     target_build = build_dir.resolve() if build_dir is not None else (config.source_root / "build").resolve()
-    target_build.mkdir(parents=True, exist_ok=True)
+    san_build = target_build / "verification" / f"sanitisers_{gid}"
+    san_build.mkdir(parents=True, exist_ok=True)
     overrides = dict(gate)
     overrides["timeout_s"] = timeout_s
     overrides["allow_empty"] = False
@@ -328,7 +329,7 @@ def _run_cpp_sanitisers_driver(
     )
     if target_count < 1:
         raise RuntimeError(f"Gate '{gid}' (cpp_sanitisers) configured zero fuzz targets or test suites")
-    rc, elapsed, peak_rss, tail = _run_gate_in_supervisor("sanitisers", overlaid, target_build, timeout_s)
+    rc, elapsed, peak_rss, tail = _run_gate_in_supervisor("sanitisers", overlaid, san_build, timeout_s)
     if rc != 0:
         raise RuntimeError(f"Gate '{gid}' (cpp_sanitisers) failed with exit code {rc}:\n{tail}")
     _validate_gate_budgets(gate, elapsed, peak_rss)
