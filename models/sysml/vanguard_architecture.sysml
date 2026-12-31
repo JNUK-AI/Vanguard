@@ -191,13 +191,14 @@ package VanguardArchitecture {
         attribute change_impactDeps : String = "config, dag_check, sysml, traceability, traceability_granularity";
         attribute mutation_controlDeps : String = "config";
         attribute clang_astDeps : String = "libclang_abi";
-        attribute cliDeps : String = "abi, assurance_debt, assurance_history, code_standards, commit_report, config, consumer_portfolio, coverage_check, dag_check, doxygen_check, environment_identity, environment_runner, escape_registry, evidence_identity, evidence_schema, format_check, hooks, incident_eval, incident_policy, incident_reconcile, project_init, proof_hygiene, proofs, release_assurance, rule_corpus, rule_registry, sanitisers_check, ste100_check, sysml, test_matrix, toolchain, traceability, workbench_server";
+        attribute cliDeps : String = "abi, ctest_evidence, assurance_debt, assurance_history, code_standards, commit_report, config, consumer_portfolio, coverage_check, dag_check, doxygen_check, environment_identity, environment_runner, escape_registry, evidence_identity, evidence_schema, format_check, hooks, incident_eval, incident_policy, incident_reconcile, project_init, proof_hygiene, proofs, release_assurance, rule_corpus, rule_registry, sanitisers_check, ste100_check, sysml, test_matrix, toolchain, traceability, workbench_server";
         attribute code_standardsDeps : String = "clang_ast, code_standards_const, code_standards_misra, config, cpp_parser";
         attribute code_standards_constDeps : String = "";
         attribute code_standards_misraDeps : String = "clang_ast, code_standards_const, cpp_parser, misra_extra";
         attribute commit_reportDeps : String = "commit_report_scaffold, commit_report_validate, config";
         attribute commit_report_scaffoldDeps : String = "commit_report_validate, config";
         attribute commit_report_validateDeps : String = "config, ste100_check";
+        attribute ctest_evidenceDeps : String = "config, test_matrix_runtime";
         attribute configDeps : String = "config_schema";
         attribute config_schemaDeps : String = "config_schema_tables";
         attribute config_schema_tablesDeps : String = "";
@@ -241,7 +242,7 @@ package VanguardArchitecture {
         attribute ste100_uk_siDeps : String = "";
         attribute svg_accessibilityDeps : String = "config, test_matrix_runtime";
         attribute sysmlDeps : String = "config, toolchain";
-        attribute test_matrixDeps : String = "assurance_drivers, config, evidence_identity, svg_accessibility, test_matrix_audit, test_matrix_drivers, test_matrix_runtime";
+        attribute test_matrixDeps : String = "assurance_drivers, ctest_evidence, config, evidence_identity, svg_accessibility, test_matrix_audit, test_matrix_drivers, test_matrix_runtime";
         attribute test_matrix_auditDeps : String = "config, ste100_check, test_matrix_runtime";
         attribute test_matrix_driversDeps : String = "config, coverage_check, test_matrix_runtime";
         attribute test_matrix_runtimeDeps : String = "config";

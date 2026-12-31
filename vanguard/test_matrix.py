@@ -9,6 +9,7 @@ from typing import Any, Callable
 
 from .assurance_drivers import _run_cpp_stack_budget_driver, _run_source_mutation_driver
 from .config import VanguardConfig
+from .ctest_evidence import current, verified
 from .evidence_identity import (
     compute_expected_context,
     create_run_manifest,
@@ -229,6 +230,7 @@ def _execute_matrix_gates(
     gates: list[dict[str, Any]],
     build_dir: pathlib.Path | None,
     default_timeout: float,
+    evidence: dict,
 ) -> list[dict[str, Any]]:
     """Execute each configured matrix gate sequentially and emit progress lines.
 
@@ -241,7 +243,11 @@ def _execute_matrix_gates(
         handler = _DRIVER_DISPATCH.get(driver)
         if handler is None:
             raise RuntimeError(f"Gate '{gate['id']}' uses unsupported driver: '{driver}'")
-        res = handler(config, gate, build_dir, timeout_s)
+        res = evidence.get(gate["id"])
+        if res is None:
+            res = handler(config, gate, build_dir, timeout_s)
+        else:
+            print(f"[REUSE] {gate['id']} verified CTest evidence ({res['details']['original_seconds']} s)")
         rss_txt = "n/a RSS" if res["max_rss_kb"] is None else f"{res['max_rss_kb']} kB RSS"
         print(
             f"[PASS] TEST [{res['category']}] {res['id']} "
@@ -277,7 +283,7 @@ def _finalise_matrix_run(
     print(f"Wrote test matrix report to {report_path}")
 
 
-def run_test_matrix(config: VanguardConfig, build_dir: pathlib.Path | None = None) -> dict[str, Any]:
+def run_test_matrix(config: VanguardConfig, build_dir: pathlib.Path | None = None, *, ctest_receipt: str = "") -> dict[str, Any]:
     """Execute all configured testing-matrix gates and emit a structured summary report.
 
     @satisfies REQ-VG-011-01
@@ -290,7 +296,12 @@ def run_test_matrix(config: VanguardConfig, build_dir: pathlib.Path | None = Non
     pre_ctx = compute_expected_context(config, build_dir)
     manifest = create_run_manifest(build_dir, config) if build_dir is not None else None
     try:
-        results = _execute_matrix_gates(config, gates, build_dir, default_timeout)
+        evidence = verified(config, build_dir, ctest_receipt)
+        if ctest_receipt and not evidence:
+            print("[INFO] No matching CTest evidence. Running all matrix drivers.")
+        results = _execute_matrix_gates(config, gates, build_dir, default_timeout, evidence)
+        if not current(config, build_dir, results):
+            raise RuntimeError("CTest inputs or evidence changed during matrix execution")
     except Exception:
         if build_dir is not None and manifest is not None:
             finalise_run_manifest(build_dir, manifest, {}, status="FAILED")

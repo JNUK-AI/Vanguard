@@ -4,7 +4,7 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 
 ## Executive Summary
 
-- Total traced requirements: **286**.
+- Total traced requirements: **288**.
 - `verified` requirements backed only by `VanguardGatePipeline.tla` (no `SMT` or `BMC` proof): `REQ-VG-002`, `REQ-VG-002-01`, `REQ-VG-002-02`, `REQ-VG-002-03`, `REQ-VG-006-01`, `REQ-VG-006-02`, `REQ-VG-006-05`.
 - `vanguard.toml` runs aggregate `SMT` scripts rather than `per_requirement = true` (`verification/check_obligation.py`).
 - Every `SMT` script verifies symbolic invariants; it does not prove Python runtime equivalence.
@@ -74,7 +74,7 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 | `REQ-VG-010-01` | `vanguard/hooks.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_self_verification.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-010-02` | `vanguard/__init__.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_self_verification.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-010-03` | `vanguard/hooks.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_vanguard.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
-| `REQ-VG-011` | `vanguard/test_matrix.py, vanguard/test_matrix_drivers.py, vanguard/test_matrix_audit.py, vanguard/test_matrix_runtime.py, vanguard/assurance_drivers.py, vanguard/mutation_control.py, vanguard/svg_accessibility.py, vanguard/python_coverage.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_integration_gates.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
+| `REQ-VG-011` | `vanguard/test_matrix.py, vanguard/ctest_evidence.py, vanguard/test_matrix_drivers.py, vanguard/test_matrix_audit.py, vanguard/test_matrix_runtime.py, vanguard/assurance_drivers.py, vanguard/mutation_control.py, vanguard/svg_accessibility.py, vanguard/python_coverage.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_integration_gates.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-011-01` | `vanguard/test_matrix.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_integration_gates.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-011-02` | `vanguard/test_matrix_drivers.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_cpp_consumer.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-011-03` | `vanguard/test_matrix_audit.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_integration_gates.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
@@ -90,6 +90,8 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 | `REQ-VG-011-13` | `vanguard/mutation_control.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_assurance_gates.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-011-14` | `vanguard/test_matrix_drivers.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_coverage_validation.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
 | `REQ-VG-011-15` | `vanguard/test_matrix.py` | `SMT`, runtime test | `verification/smt/test_taxonomy_soundness.py` | Symbolic invariant checked in Z3; runtime behaviour checked by automated tests. | `tests/test_assurance_gates.py` | `Python` 3.11+, `Z3`, `OS`, `Git` | `verified` |
+| `REQ-VG-011-16` | `vanguard/ctest_evidence.py` | runtime test | none | The integration tests check input identity. | `tests/test_integration_gates.py` | `Python` 3.11+, `CTest`, `Git` | `runtime` |
+| `REQ-VG-011-17` | `vanguard/ctest_evidence.py` | runtime test | none | The integration tests check receipt rejection. | `tests/test_integration_gates.py` | `Python` 3.11+, `CTest`, `Git` | `runtime` |
 | `REQ-VG-012` | `vanguard/commit_report.py, vanguard/commit_report_validate.py, vanguard/commit_report_scaffold.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_commit_report.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-012-01` | `vanguard/commit_report_scaffold.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_commit_report.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-012-02` | `vanguard/commit_report_validate.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_commit_report.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
