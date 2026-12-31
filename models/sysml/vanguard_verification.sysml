@@ -257,7 +257,7 @@ package VanguardVerification {
             subsystem = "Proofs";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/proofs.py, vanguard/proof_hygiene.py, vanguard/smt_hygiene.py, verification/check_obligation.py";
+            component = "vanguard/proofs.py, vanguard/proof_cache.py, vanguard/proof_hygiene.py, vanguard/smt_hygiene.py, verification/check_obligation.py";
             smtProof = "verification/smt/proof_vacuity_soundness.py";
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";
@@ -426,6 +426,24 @@ package VanguardVerification {
             runtimeTest = "tests/test_proof_hygiene.py";
             testCategories = "unit, integration, resilience";
             testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
+    verification def VerifyProofContentCache {
+        doc /* Traces content-addressed proof result caching and fail-closed invalidation to SMT, TLA+, and tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-005-10";
+            parentRequirementId = "REQ-VG-005";
+            subsystem = "Proofs";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/proof_cache.py";
+            smtProof = "verification/smt/proof_vacuity_soundness.py";
+            bmcProof = "";
+            tlaModel = "verification/tla/VanguardGatePipeline.tla";
+            runtimeTest = "tests/test_proof_cache.py";
+            testCategories = "unit, resilience";
+            testTargets = "unit_core, resilience_faults";
         }
     }
 
@@ -865,7 +883,7 @@ package VanguardVerification {
             subsystem = "Quality";
             status = "audited_tcb";
             targetPhase = "Phase 1";
-            component = "vanguard/format_check.py, vanguard/doxygen_check.py, vanguard/coverage_check.py, vanguard/sanitisers_check.py";
+            component = "vanguard/format_check.py, vanguard/doxygen_check.py, vanguard/coverage_check.py, vanguard/sanitisers_check.py, vanguard/build_cache.py";
             smtProof = "";
             bmcProof = "";
             tlaModel = "";
@@ -978,6 +996,24 @@ package VanguardVerification {
             bmcProof = "";
             tlaModel = "";
             runtimeTest = "tests/test_assurance_gates.py";
+            testCategories = "unit, coverage";
+            testTargets = "unit_core, coverage_python";
+        }
+    }
+
+    verification def AuditIncrementalCppObjectCache {
+        doc /* Audits incremental C++ object reuse through dependency files and command digests inside the TCB. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-009-07";
+            parentRequirementId = "REQ-VG-009";
+            subsystem = "Quality";
+            status = "audited_tcb";
+            targetPhase = "Phase 1";
+            component = "vanguard/build_cache.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_build_cache.py";
             testCategories = "unit, coverage";
             testTargets = "unit_core, coverage_python";
         }

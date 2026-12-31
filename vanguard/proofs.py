@@ -21,6 +21,14 @@ import time
 from typing import Any, Callable
 
 from .config import VANGUARD_ROOT, VanguardConfig
+from .proof_cache import (
+    compute_proof_cache_key,
+    is_proof_cache_enabled,
+    load_proof_cache,
+    lookup_cached_proof,
+    save_proof_cache,
+    store_cached_proof,
+)
 from .toolchain import resolve_tool_path
 
 DEFAULT_SMT_MAX_MEM_MB = 4096
@@ -497,7 +505,11 @@ def _run_single_tla_spec(
     return {"file": rel, "seconds": elapsed, "status": "PASS"}
 
 
-def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[str, Any]]:
+def run_smt_proofs(
+    config: VanguardConfig,
+    tools: dict[str, Any],
+    build_dir: pathlib.Path | None = None,
+) -> list[dict[str, Any]]:
     """Run all configured Z3 SMT proof scripts.
 
     @satisfies REQ-VG-005-01
@@ -506,22 +518,40 @@ def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
     default_timeout_s = float(proofs_cfg.get("timeout_s", proofs_cfg.get("timeout_sec", DEFAULT_PROOF_TIMEOUT_S)))  # si-compat
     timeout_s = float(proofs_cfg.get("smt_timeout_s", proofs_cfg.get("smt_timeout_sec", default_timeout_s)))  # si-compat
     max_mem_mb = int(proofs_cfg.get("smt_max_mem_mb", DEFAULT_SMT_MAX_MEM_MB))
-    scripts = _collect_files(
-        config.source_root,
-        list(proofs_cfg.get("smt_dirs", [])),
-        list(proofs_cfg.get("smt_globs", [])),
-        ".py",
-    )
+    scripts = _collect_files(config.source_root, list(proofs_cfg.get("smt_dirs", [])), list(proofs_cfg.get("smt_globs", [])), ".py")
     if not scripts:
         if proofs_cfg.get("smt_dirs"):
             raise RuntimeError(f"No SMT proofs found in {proofs_cfg.get('smt_dirs')}")
         return []
     z3_py = resolve_tool_path(config.source_root, tools["z3"]["python"])
-    workers = min(_resolve_proof_workers(proofs_cfg), len(scripts))
-    return _run_pool_fail_fast(lambda s: _run_single_smt_script(s, z3_py, config, timeout_s, max_mem_mb), scripts, workers)
+    use_cache = build_dir is not None and is_proof_cache_enabled(proofs_cfg)
+    cache = load_proof_cache(build_dir) if use_cache else {}
+
+    def _exec(script: pathlib.Path) -> dict[str, Any]:
+        rel = str(script.relative_to(config.source_root))
+        key = compute_proof_cache_key("smt", script, config) if use_cache else None
+        hit = lookup_cached_proof(cache, rel, key) if use_cache else None
+        if hit is not None:
+            with _PROOF_OUTPUT_LOCK:
+                print(f"[PASS] SMT {rel} (cached)")
+            return hit
+        res = _run_single_smt_script(script, z3_py, config, timeout_s, max_mem_mb)
+        if use_cache:
+            with _PROOF_OUTPUT_LOCK:
+                store_cached_proof(cache, rel, key, res)
+        return res
+
+    results = _run_pool_fail_fast(_exec, scripts, min(_resolve_proof_workers(proofs_cfg), len(scripts)))
+    if use_cache:
+        save_proof_cache(build_dir, cache)
+    return results
 
 
-def run_tla_checks(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[str, Any]]:
+def run_tla_checks(
+    config: VanguardConfig,
+    tools: dict[str, Any],
+    build_dir: pathlib.Path | None = None,
+) -> list[dict[str, Any]]:
     """Run TLC model checking on all configured TLA+ specs with sibling .cfg files.
 
     @satisfies REQ-VG-005-01
@@ -530,12 +560,7 @@ def run_tla_checks(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
     default_timeout_s = float(proofs_cfg.get("timeout_s", proofs_cfg.get("timeout_sec", DEFAULT_PROOF_TIMEOUT_S)))  # si-compat
     timeout_s = float(proofs_cfg.get("tla_timeout_s", proofs_cfg.get("tla_timeout_sec", default_timeout_s)))  # si-compat
     max_heap = str(proofs_cfg.get("tla_max_heap", DEFAULT_TLA_MAX_HEAP)).strip()
-    specs = _collect_files(
-        config.source_root,
-        list(proofs_cfg.get("tla_dirs", [])),
-        list(proofs_cfg.get("tla_globs", [])),
-        ".tla",
-    )
+    specs = _collect_files(config.source_root, list(proofs_cfg.get("tla_dirs", [])), list(proofs_cfg.get("tla_globs", [])), ".tla")
     if not specs:
         if proofs_cfg.get("tla_dirs"):
             raise RuntimeError(f"No TLA+ specs found in {proofs_cfg.get('tla_dirs')}")
@@ -543,15 +568,35 @@ def run_tla_checks(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
     cfg_specs = [spec for spec in specs if spec.with_suffix(".cfg").exists()]
     if not cfg_specs:
         return []
-    tlc_paths = (
-        resolve_tool_path(config.source_root, tools["tlc"]["java"]),
-        resolve_tool_path(config.source_root, tools["tlc"]["jar"]),
-    )
-    workers = min(_resolve_proof_workers(proofs_cfg), len(cfg_specs))
-    return _run_pool_fail_fast(lambda s: _run_single_tla_spec(s, tlc_paths, config, timeout_s, max_heap), cfg_specs, workers)
+    tlc_paths = (resolve_tool_path(config.source_root, tools["tlc"]["java"]), resolve_tool_path(config.source_root, tools["tlc"]["jar"]))
+    use_cache = build_dir is not None and is_proof_cache_enabled(proofs_cfg)
+    cache = load_proof_cache(build_dir) if use_cache else {}
+
+    def _exec(spec: pathlib.Path) -> dict[str, Any]:
+        rel = str(spec.relative_to(config.source_root))
+        key = compute_proof_cache_key("tla", spec, config) if use_cache else None
+        hit = lookup_cached_proof(cache, rel, key) if use_cache else None
+        if hit is not None:
+            with _PROOF_OUTPUT_LOCK:
+                print(f"[PASS] TLA+ {rel} (cached)")
+            return hit
+        res = _run_single_tla_spec(spec, tlc_paths, config, timeout_s, max_heap)
+        if use_cache:
+            with _PROOF_OUTPUT_LOCK:
+                store_cached_proof(cache, rel, key, res)
+        return res
+
+    results = _run_pool_fail_fast(_exec, cfg_specs, min(_resolve_proof_workers(proofs_cfg), len(cfg_specs)))
+    if use_cache:
+        save_proof_cache(build_dir, cache)
+    return results
 
 
-def run_bmc_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[str, Any]]:
+def run_bmc_proofs(
+    config: VanguardConfig,
+    tools: dict[str, Any],
+    build_dir: pathlib.Path | None = None,
+) -> list[dict[str, Any]]:
     """Run ESBMC harnesses with mandatory vacuity probes.
 
     @satisfies REQ-VG-005-01
@@ -560,21 +605,34 @@ def run_bmc_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
     default_timeout_s = float(proofs_cfg.get("timeout_s", proofs_cfg.get("timeout_sec", DEFAULT_PROOF_TIMEOUT_S)))  # si-compat
     bmc_timeout_s = float(proofs_cfg.get("bmc_timeout_s", proofs_cfg.get("bmc_timeout_sec", default_timeout_s)))  # si-compat
     max_mem_mb = int(proofs_cfg.get("bmc_max_mem_mb", DEFAULT_BMC_MAX_MEM_MB))
-    harnesses = _collect_files(
-        config.source_root,
-        list(proofs_cfg.get("bmc_dirs", [])),
-        list(proofs_cfg.get("bmc_globs", [])),
-        ".cpp",
-    )
+    harnesses = _collect_files(config.source_root, list(proofs_cfg.get("bmc_dirs", [])), list(proofs_cfg.get("bmc_globs", [])), ".cpp")
     if not harnesses:
         if proofs_cfg.get("bmc_dirs"):
             raise RuntimeError(f"No BMC harnesses found in {proofs_cfg.get('bmc_dirs')}")
         return []
     esbmc_bin = resolve_tool_path(config.source_root, tools["esbmc"]["executable"])
-    workers = min(_resolve_proof_workers(proofs_cfg), len(harnesses))
-    return _run_pool_fail_fast(
-        lambda h: _run_single_bmc_harness(h, esbmc_bin, config, bmc_timeout_s, max_mem_mb), harnesses, workers
-    )
+    use_cache = build_dir is not None and is_proof_cache_enabled(proofs_cfg)
+    cache = load_proof_cache(build_dir) if use_cache else {}
+
+    def _exec(harness: pathlib.Path) -> dict[str, Any]:
+        rel = str(harness.relative_to(config.source_root))
+        extra_src = _parse_bmc_directives(harness, config.source_root)[2] if use_cache else []
+        key = compute_proof_cache_key("bmc", harness, config, tuple(extra_src)) if use_cache else None
+        hit = lookup_cached_proof(cache, rel, key) if use_cache else None
+        if hit is not None:
+            with _PROOF_OUTPUT_LOCK:
+                print(f"[PASS] BMC {rel} (cached)")
+            return hit
+        res = _run_single_bmc_harness(harness, esbmc_bin, config, bmc_timeout_s, max_mem_mb)
+        if use_cache:
+            with _PROOF_OUTPUT_LOCK:
+                store_cached_proof(cache, rel, key, res)
+        return res
+
+    results = _run_pool_fail_fast(_exec, harnesses, min(_resolve_proof_workers(proofs_cfg), len(harnesses)))
+    if use_cache:
+        save_proof_cache(build_dir, cache)
+    return results
 
 
 def verify_executed_proofs(

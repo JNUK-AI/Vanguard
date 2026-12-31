@@ -12,6 +12,12 @@ import subprocess
 import sys
 import threading
 
+from .build_cache import (
+    compile_cached_batch,
+    is_build_cache_enabled,
+    link_cached_binary,
+    prune_stale_cache_files,
+)
 from .config import VanguardConfig
 
 _COV_OUTPUT_LOCK = threading.Lock()
@@ -154,36 +160,24 @@ def _build_and_run_tests(
     bin_name = str(cov_cfg.get("binary_name", f"{config.project_name}_host_cov"))
 
     obj_files = [cov_dir / f"{idx}_{tf.stem}.o" for idx, tf in enumerate(test_files)]
-    compile_cmds = [
-        [compiler, *flags, *inc_flags, "-c", str(tf), "-o", str(obj)]
+    use_cache = is_build_cache_enabled(cov_cfg)
+    if use_cache:
+        prune_stale_cache_files(cov_dir, {o.stem for o in obj_files}, (".gcda",))
+    jobs = [
+        ([compiler, *flags, *inc_flags, "-c", str(tf), "-o", str(obj)], obj,
+         {"enabled": use_cache, "required_siblings": (obj.with_suffix(".gcno"),), "label": obj.name, "timeout_s": timeout_s})
         for tf, obj in zip(test_files, obj_files)
     ]
-    workers = min(_resolve_coverage_workers(cov_cfg), len(compile_cmds))
-    if workers > 1 and len(compile_cmds) > 1:
-        pool = ThreadPoolExecutor(max_workers=workers)
-        try:
-            futs = [pool.submit(_run_step, cmd, timeout_s) for cmd in compile_cmds]
-            for fut in as_completed(futs):
-                rc, _ = fut.result()
-                if rc != 0:
-                    pool.shutdown(wait=True, cancel_futures=True)
-                    return rc, []
-        finally:
-            pool.shutdown(wait=True, cancel_futures=True)
-    else:
-        for cmd in compile_cmds:
-            rc, _ = _run_step(cmd, timeout_s)
-            if rc != 0:
-                return rc, []
-
+    runner = lambda _lbl, cmd, tmo: _run_step(cmd, tmo)[0] == 0
+    ok, rebuilt_any = compile_cached_batch(jobs, _resolve_coverage_workers(cov_cfg), runner)
+    if not ok:
+        return 1, []
     cov_bin = cov_dir / bin_name
-    rc, _ = _run_step([compiler, "--coverage", *[str(o) for o in obj_files], *libs, "-o", str(cov_bin)], timeout_s)
-    if rc != 0:
-        return rc, []
+    link_cmd = [compiler, "--coverage", *[str(o) for o in obj_files], *libs, "-o", str(cov_bin)]
+    if not link_cached_binary(link_cmd, cov_bin, {"enabled": use_cache, "rebuilt_any": rebuilt_any, "label": bin_name, "timeout_s": timeout_s}, runner):
+        return 1, []
     rc, _ = _run_step([str(cov_bin)], timeout_s)
-    if rc != 0:
-        return rc, []
-    return 0, obj_files
+    return (0, obj_files) if rc == 0 else (rc, [])
 
 
 def _merge_gcov_file_entry(
@@ -362,9 +356,10 @@ def run_coverage_check(config: VanguardConfig, build_dir: pathlib.Path) -> int:
     cov_cfg = config.coverage
     timeout_s = float(cov_cfg.get("timeout_s", cov_cfg.get("timeout_sec", 120.0)))  # si-compat
     cov_dir = build_dir / "coverage"
-    if cov_dir.exists():
+    if not is_build_cache_enabled(cov_cfg) and cov_dir.exists():
         shutil.rmtree(cov_dir)
     cov_dir.mkdir(parents=True, exist_ok=True)
+    (cov_dir / "coverage_summary.json").unlink(missing_ok=True)
 
     rc, obj_files = _build_and_run_tests(config, cov_dir, timeout_s)
     if rc != 0:

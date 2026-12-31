@@ -233,6 +233,7 @@ SANITISER_SECTION_SCHEMA: dict[str, str] = {
     "timeout_s": "float",
     "timeout_sec": "float",  # si-compat
     "workers": "int",
+    "cache": "bool",
     "fuzz_targets": "table_list:fuzz_targets",
     "test_suites": "table_list:test_suites",
 }
@@ -314,6 +315,7 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "timeout_s": "float",
         "timeout_sec": "float",  # si-compat
         "workers": "int",
+        "cache": "bool",
         "per_requirement": "bool",
         "vacuity_macro": "str",
         "vacuity_probe_id": "str",
@@ -396,6 +398,7 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "timeout_s": "float",
         "timeout_sec": "float",  # si-compat
         "workers": "int",
+        "cache": "bool",
     },
     "sanitisers": SANITISER_SECTION_SCHEMA,
     "sanitizers": SANITISER_SECTION_SCHEMA,  # uk-compat

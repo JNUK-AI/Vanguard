@@ -20,11 +20,11 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-002` | `REQ-VG-002-01`..`REQ-VG-002-03` | `vanguard/sysml.py` | `verified` |
 | `REQ-VG-003` | `REQ-VG-003-01`..`REQ-VG-003-05` | `vanguard/traceability.py`, `vanguard/traceability_audit.py`, `vanguard/traceability_granularity.py` | `verified` |
 | `REQ-VG-004` | standalone leaf | `vanguard/abi.py` | `verified` |
-| `REQ-VG-005` | `REQ-VG-005-01`..`REQ-VG-005-09` | `vanguard/proofs.py`, `vanguard/proof_hygiene.py`, `vanguard/smt_hygiene.py`, `verification/check_obligation.py` | `verified` |
+| `REQ-VG-005` | `REQ-VG-005-01`..`REQ-VG-005-10` | `vanguard/proofs.py`, `vanguard/proof_cache.py`, `vanguard/proof_hygiene.py`, `vanguard/smt_hygiene.py`, `verification/check_obligation.py` | `verified` |
 | `REQ-VG-006` | `REQ-VG-006-01`..`REQ-VG-006-17` | `vanguard/cli.py`, `vanguard.py`, `vanguard/config.py`, `vanguard/config_schema.py`, `vanguard/config_schema_tables.py`, `vanguard/release_assurance.py` | `verified` / `runtime` |
 | `REQ-VG-007` | standalone leaf | `vanguard/dag_check.py` | `verified` |
 | `REQ-VG-008` | `REQ-VG-008-01`..`REQ-VG-008-05` | `vanguard/ste100_check.py`, `vanguard/ste100_prose.py`, `vanguard/ste100_uk_si.py` | `audited_tcb` |
-| `REQ-VG-009` | `REQ-VG-009-01`..`REQ-VG-009-06` | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py` | `audited_tcb` |
+| `REQ-VG-009` | `REQ-VG-009-01`..`REQ-VG-009-07` | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py`, `vanguard/build_cache.py` | `audited_tcb` |
 | `REQ-VG-010` | `REQ-VG-010-01`..`REQ-VG-010-03` | `vanguard/hooks.py`, `vanguard/__init__.py` | `audited_tcb` |
 | `REQ-VG-011` | `REQ-VG-011-01`..`REQ-VG-011-15` | `vanguard/test_matrix.py`, `vanguard/test_matrix_drivers.py`, `vanguard/test_matrix_audit.py`, `vanguard/test_matrix_runtime.py`, `vanguard/assurance_drivers.py`, `vanguard/mutation_control.py`, `vanguard/svg_accessibility.py`, `vanguard/python_coverage.py` | `verified` |
 | `REQ-VG-012` | `REQ-VG-012-01`..`REQ-VG-012-05` | `vanguard/commit_report.py`, `vanguard/commit_report_validate.py`, `vanguard/commit_report_scaffold.py` | `verified` |

@@ -266,6 +266,17 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-005-10'> ProofContentCache :> ProofClosureAndVacuity {
+        doc /* Vanguard shall cache passed proof results by toolchain, configuration, and transitive input digests, bypassing cache when disabled. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Proof Content Cache";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-006'> FailClosedCliAndConfig {
         doc /* Vanguard shall load TOML configuration deterministically and fail closed on verification errors. */
         @NormativeRef {
@@ -613,6 +624,17 @@ package VanguardRequirements {
             'standard' = "Vanguard Rules";
             volume = "1";
             clause = "Stateful Fuzz and Overflow Policies";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-009-07'> IncrementalCppObjectCache :> CppQualityGateWrappers {
+        doc /* Vanguard shall reuse unchanged compiled object files using dependency files and command digests, rebuilding when cache is disabled. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incremental C++ Object Cache";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }

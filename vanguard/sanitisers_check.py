@@ -11,6 +11,13 @@ import sys
 import threading
 from typing import Any
 
+from .build_cache import (
+    build_cached_object,
+    compile_cached_batch,
+    is_build_cache_enabled,
+    link_cached_binary,
+    prune_stale_cache_files,
+)
 from .config import VanguardConfig
 
 _SAN_OUTPUT_LOCK = threading.Lock()
@@ -68,7 +75,9 @@ def _write_unsigned_ignorelist(build_dir: pathlib.Path, san_cfg: dict[str, Any])
     build_dir.mkdir(parents=True, exist_ok=True)
     out = build_dir / "vanguard_ubsan_unsigned_ignorelist.txt"
     body = ["[unsigned-integer-overflow]", *(f"src:{pat}" for pat in entries), ""]
-    out.write_text("\n".join(body), encoding="utf-8")
+    content = "\n".join(body)
+    if not out.is_file() or out.read_text(encoding="utf-8") != content:
+        out.write_text(content, encoding="utf-8")
     return f"-fsanitize-ignorelist={out}"
 
 
@@ -430,6 +439,8 @@ def _run_fuzz_targets(
             return False
     ignore_flag = _write_unsigned_ignorelist(build_dir, san_cfg)
     extra_flags = [ignore_flag] if ignore_flag is not None else []
+    extra_files = (pathlib.Path(ignore_flag.split("=", 1)[1]),) if ignore_flag else ()
+    use_cache = is_build_cache_enabled(san_cfg)
 
     def _run_one(ft: dict[str, Any]) -> bool:
         name = str(ft.get("name", "fuzz_target"))
@@ -438,7 +449,10 @@ def _run_fuzz_targets(
         fuzz_cwd.mkdir(parents=True, exist_ok=True)
         flags = [*list(ft.get("flags", ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined"])), *extra_flags]
         src = root / ft["source"]
-        if not _run_step(f"build {name} (libFuzzer+ASan+UBSan)", [compiler, *flags, *default_incs, str(src), "-o", str(out_bin)], timeout_s):
+        build_cmd = [compiler, *flags, *default_incs, str(src), "-o", str(out_bin)]
+        build_opts = {"enabled": use_cache, "extra_files": extra_files, "label": f"build {name} (libFuzzer+ASan+UBSan)", "timeout_s": timeout_s}
+        ok, _ = build_cached_object(build_cmd, out_bin, build_opts, _run_step)
+        if not ok:
             return False
         run_args = [*_prepare_corpus_arg(config, build_dir, ft), *list(ft.get("run_args", ["-runs=5000", "-max_len=512", "-close_fd_mask=3"]))]
         return _run_step(f"run {name} ({' '.join(run_args)})", [str(out_bin), *run_args], timeout_s, {"cwd": fuzz_cwd, "min_cov_edges": min_cov})
@@ -470,6 +484,8 @@ def _run_test_suites(
     workers = _resolve_sanitiser_workers(san_cfg)
     ignore_flag = _write_unsigned_ignorelist(build_dir, san_cfg)
     extra_flags = [ignore_flag] if ignore_flag is not None else []
+    extra_files = (pathlib.Path(ignore_flag.split("=", 1)[1]),) if ignore_flag else ()
+    use_cache = is_build_cache_enabled(san_cfg)
     two_tok = frozenset({"-I", "-D", "-U", "-isystem", "-include", "-iquote", "-x"})
     skip_pfx = ("-std=", "-I", "-D", "-U", "-isystem", "-include", "-iquote", "-fsanitize-ignorelist=", "-W", "-c")
 
@@ -489,22 +505,23 @@ def _run_test_suites(
         flags = [*list(suite.get("flags", ["-std=c++23", "-O1", "-g", "-fsanitize=address,undefined"])), *extra_flags]
         sources = [str(config.source_root / s) for s in suite.get("sources", [])]
         libs = list(suite.get("libs", ["-lgtest", "-lgtest_main", "-lpthread"]))
-        if workers > 1 and len(sources) > 1:
-            obj_dir = build_dir / f"{name}_objs"
-            obj_dir.mkdir(parents=True, exist_ok=True)
-            pairs = [(src, obj_dir / f"{idx}_{pathlib.Path(src).stem}.o") for idx, src in enumerate(sources)]
-            pool = ThreadPoolExecutor(max_workers=min(workers, len(pairs)))
-            try:
-                futs = [pool.submit(_run_step, f"compile {name}/{obj.name} (ASan+UBSan)", [compiler, *flags, *default_incs, "-c", src, "-o", str(obj)], timeout_s) for src, obj in pairs]
-                if not all(fut.result() for fut in as_completed(futs)):
-                    return False
-            finally:
-                pool.shutdown(wait=True, cancel_futures=True)
-            build_cmd = [compiler, *_link_flags(flags), *[str(obj) for _, obj in pairs], *libs, "-o", str(out_bin)]
-        else:
-            build_cmd = [compiler, *flags, *default_incs, *sources, *libs, "-o", str(out_bin)]
+        obj_dir = build_dir / f"{name}_objs"
+        obj_dir.mkdir(parents=True, exist_ok=True)
+        pairs = [(src, obj_dir / f"{idx}_{pathlib.Path(src).stem}.o") for idx, src in enumerate(sources)]
+        if use_cache:
+            prune_stale_cache_files(obj_dir, {obj.stem for _, obj in pairs})
+        jobs = [
+            ([compiler, *flags, *default_incs, "-c", src, "-o", str(obj)], obj,
+             {"enabled": use_cache, "extra_files": extra_files, "label": f"compile {name}/{obj.name} (ASan+UBSan)", "timeout_s": timeout_s})
+            for src, obj in pairs
+        ]
+        ok, rebuilt_any = compile_cached_batch(jobs, workers, _run_step)
+        if not ok:
+            return False
+        build_cmd = [compiler, *_link_flags(flags), *[str(obj) for _, obj in pairs], *libs, "-o", str(out_bin)]
         env = {**os.environ, **{str(k): str(v) for k, v in suite.get("env", {}).items()}}
-        if not _run_step(f"build {name} (ASan+UBSan)", build_cmd, timeout_s) or not _run_step(f"run {name} (ASan+UBSan)", [str(out_bin)], timeout_s, {"env": env}):
+        link_opts = {"enabled": use_cache, "rebuilt_any": rebuilt_any, "label": f"build {name} (ASan+UBSan)", "timeout_s": timeout_s}
+        if not link_cached_binary(build_cmd, out_bin, link_opts, _run_step) or not _run_step(f"run {name} (ASan+UBSan)", [str(out_bin)], timeout_s, {"env": env}):
             return False
     return True
 

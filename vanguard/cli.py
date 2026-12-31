@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -90,11 +91,11 @@ def _run_sysml_proofs_and_gates(
     @satisfies REQ-VG-006-01
     """
     audit_proof_hygiene(config, trace_rows)
-    smt_results = run_smt_proofs(config, tools)
+    smt_results = run_smt_proofs(config, tools, build_dir)
     if config.proofs.get("per_requirement", False):
         check_smt_coverage(trace_rows, smt_results)
-    tla_results = run_tla_checks(config, tools)
-    bmc_results = run_bmc_proofs(config, tools)
+    tla_results = run_tla_checks(config, tools, build_dir)
+    bmc_results = run_bmc_proofs(config, tools, build_dir)
 
     executed_files = {r["file"] for r in (*smt_results, *tla_results, *bmc_results)}
     verify_executed_proofs(
@@ -315,12 +316,7 @@ def _dispatch_hook_gate(gate: str, config: VanguardConfig, context: HookRunConte
         return 0
     if gate == "sysml-verify":
         return _cmd_sysml_verify(
-            argparse.Namespace(
-                source_root=config.source_root,
-                build_dir=context.build_dir,
-                config=config.config_path,
-                doxygen_xml=None,
-            )
+            argparse.Namespace(source_root=config.source_root, build_dir=context.build_dir, config=config.config_path, doxygen_xml=None, reuse_verified_matrix=True)
         )
     handlers = {
         "format": lambda: run_format_check(config),
@@ -347,6 +343,8 @@ def _cmd_hook_run(args: argparse.Namespace) -> int:
     @satisfies REQ-VG-006-05
     """
     try:
+        if getattr(args, "no_cache", False):
+            os.environ["VANGUARD_NO_CACHE"] = "1"
         config = load_config(args.source_root, args.config)
         context = HookRunContext(hook_name=args.hook_name, build_dir=args.build_dir, commit_msg_file=args.commit_msg_file)
         return run_hook_gates(config, context, _dispatch_hook_gate)
@@ -368,6 +366,7 @@ def _register_hook_parsers(sub: argparse._SubParsersAction[argparse.ArgumentPars
     p_run.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
     p_run.add_argument("--config", type=pathlib.Path, default=None)
     p_run.add_argument("--commit-msg-file", type=pathlib.Path, default=None)
+    p_run.add_argument("--no-cache", action="store_true", help="Bypass proof and incremental object caches")
 
 
 def _cmd_workbench(args: argparse.Namespace) -> int:
@@ -376,6 +375,8 @@ def _cmd_workbench(args: argparse.Namespace) -> int:
     @satisfies REQ-VG-006-08
     """
     try:
+        if getattr(args, "no_cache", False):
+            os.environ["VANGUARD_NO_CACHE"] = "1"
         config = load_config(args.source_root, args.config)
         build_dir = args.build_dir.resolve() if args.build_dir else None
         opts = {"build_dir": build_dir, "read_only": bool(args.read_only), "no_browser": bool(args.no_browser)}
@@ -730,6 +731,8 @@ def build_parser() -> argparse.ArgumentParser:
             p_opt.add_argument("--doxygen-xml", type=pathlib.Path, default=None)
         if cmd_name == "sysml-verify":
             p_opt.add_argument("--reuse-verified-matrix", action="store_true", help="Reuse verified test matrix report")
+        if cmd_name in {"sysml-verify", "test-matrix"}:
+            p_opt.add_argument("--no-cache", action="store_true", help="Bypass proof and incremental object caches")
         if has_ctr:
             p_opt.add_argument("--container", action="store_true", help="Execute inside the configured OCI container")
 
@@ -742,8 +745,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_format.add_argument("--formatter", default="clang-format")
     p_format.add_argument("--file-list", type=pathlib.Path)
     add_common(sub.add_parser("doxygen", help="Run Doxygen and verify AST comment coverage"), need_build=True)
-    add_common(sub.add_parser("coverage", help="Run gcov host test coverage check"), need_build=True)
-    add_common(sub.add_parser("sanitisers", aliases=["sanitizers"], help="Run libFuzzer and ASan/UBSan host tests"), need_build=True)  # uk-compat
+    for cname, chelp in (("coverage", "Run gcov host test coverage check"), ("sanitisers", "Run libFuzzer and ASan/UBSan host tests")):
+        p_c = sub.add_parser(cname, aliases=["sanitizers"] if cname == "sanitisers" else [], help=chelp)  # uk-compat
+        add_common(p_c, need_build=True)
+        p_c.add_argument("--no-cache", action="store_true", help="Bypass incremental object cache")
     add_common(sub.add_parser("dag", help="Check module DAG and library isolation rules"))
     _register_report_and_init_parsers(sub)
     return parser
@@ -755,6 +760,8 @@ def main(argv: list[str] | None = None) -> int:
     @satisfies REQ-VG-006-01
     """
     args = build_parser().parse_args(argv)
+    if getattr(args, "no_cache", False):
+        os.environ["VANGUARD_NO_CACHE"] = "1"
     direct_handlers = {
         "sysml-verify": _cmd_sysml_verify, "install-hooks": lambda a: install_pre_commit_hook(a.source_root),
         "hook-run": _cmd_hook_run, "commit-report": _cmd_commit_report,
