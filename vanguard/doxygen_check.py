@@ -14,8 +14,8 @@ from xml.parsers import expat
 from typing import Any
 
 from .ast_cache import (
-    collect_transitive_includes,
-    extract_include_dirs,
+    compiler_dependencies,
+    digest_dependencies,
     file_identity_token,
     hash_ast_cache_key,
     is_ast_cache_enabled,
@@ -308,13 +308,12 @@ def run_doxygen_check(config: VanguardConfig, build_dir: pathlib.Path) -> int:
     use_cache = is_ast_cache_enabled(dox_cfg)
     cache = load_ast_cache(build_dir, "doxygen_ast_cache.json") if use_cache else {}
     memo: dict[pathlib.Path, tuple[str, list[str]]] = {}
-    rmemo: dict[tuple[pathlib.Path, str, tuple[pathlib.Path, ...]], pathlib.Path | None] = {}
     extra = {"source_root": str(root), "compiler": file_identity_token(shutil.which(clang_bin) or clang_bin), "project_roots": project_roots}
     keys: list[str | None] = []
     results: list[tuple[int, int, str, list[list[Any]], list[str]]] = []
     uncached: list[tuple[int, pathlib.Path, list[str], str, pathlib.Path, list[str]]] = []
     for idx, (tu, fl) in enumerate(jobs):
-        files = collect_transitive_includes(tu, extract_include_dirs(fl, root), memo, rmemo) if use_cache else None
+        files = digest_dependencies(compiler_dependencies(tu, fl, pathlib.Path.cwd(), clang_bin), memo) if use_cache else None
         key = hash_ast_cache_key("doxygen", fl, extra, files, memo)
         keys.append(key)
         hit = lookup_ast_entry(cache, str(tu), key)

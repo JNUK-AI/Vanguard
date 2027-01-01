@@ -1037,6 +1037,24 @@ package VanguardVerification {
         }
     }
 
+    verification def AuditCompilerDependencyDiscovery {
+        doc /* Checks dependency discovery and rejection of incomplete compiler scans. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-009-09";
+            parentRequirementId = "REQ-VG-009";
+            subsystem = "Quality";
+            status = "audited_tcb";
+            targetPhase = "Phase 1";
+            component = "vanguard/ast_cache.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_ast_cache.py";
+            testCategories = "unit, coverage";
+            testTargets = "unit_core, coverage_python";
+        }
+    }
+
     verification def AuditHookAndEntryPointTcb {
         doc /* Parent trace for package marker and dynamic hook loader TCB boundary. */
         @VerificationTrace {

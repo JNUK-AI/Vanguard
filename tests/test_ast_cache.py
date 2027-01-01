@@ -30,6 +30,64 @@ from vanguard.test_matrix_drivers import _run_ctest_driver
 class AstCacheTests(unittest.TestCase):
     """Verify AST caching, invalidation, persistent worker streaming, and parallel gate helpers."""
 
+    def test_angle_and_macro_dependency_changes(self) -> None:
+        """Track the active system header, including paths with spaces and nested macros."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            inc = root / "headers with spaces"
+            inc.mkdir()
+            src = root / "main.cpp"
+            src.write_text('#include <outer.hpp>\n')
+            (root / "outer.hpp").write_text('#error wrong search order\n')
+            (inc / "outer.hpp").write_text('#define NEXT <inner.hpp>\n#include NEXT\n')
+            inner = inc / "inner.hpp"
+            inner.write_text("#define VALUE 1\n")
+            def key():
+                return compute_ast_cache_key("clang_ast", src, ["-isystem", str(inc)], {"source_root": tmp}, {})
+            first = key()
+            self.assertIsNotNone(first)
+            self.assertEqual(first, key())
+            inner.write_text("#define VALUE 2\n")
+            self.assertNotEqual(first, key())
+            inner.unlink()
+            self.assertIsNone(key())
+
+    def test_angle_shadow_and_forced_include(self) -> None:
+        """Use the compiler search order and track forced includes."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "early").mkdir()
+            src = root / "main.cpp"
+            src.write_text('#include <value.hpp>\n')
+            (root / "value.hpp").write_text("int a;\n")
+            forced = root / "prefix.hpp"
+            forced.write_text("#define N 1\n")
+            flags = ["-Iearly", "-I.", "-include", "prefix.hpp"]
+            def key():
+                return compute_ast_cache_key("doxygen", src, flags, {"source_root": tmp}, {})
+            first = key()
+            self.assertIsNotNone(first)
+            (root / "early/value.hpp").write_text("int b;\n")
+            second = key()
+            self.assertIsNotNone(second)
+            self.assertNotEqual(first, second)
+            forced.write_text("#define N 2\n")
+            self.assertNotEqual(second, key())
+
+    def test_fail_closed_with_old_cache_or_failed_scan(self) -> None:
+        """Ignore quoted-only results and refuse partial compiler evidence."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            src = root / "main.cpp"
+            src.write_text("int a;\n")
+            save_ast_cache(root, "old.json", {"schema_version": 1, "entries": {"old": {}}})
+            self.assertEqual(load_ast_cache(root, "old.json")["entries"], {})
+            with mock.patch("vanguard.ast_cache.subprocess.run") as scan:
+                scan.return_value.stdout = "unexpected: other.cpp"
+                self.assertIsNone(compute_ast_cache_key("doxygen", src, [], {}, {}))
+                scan.side_effect = subprocess.TimeoutExpired("clang++", 30)
+                self.assertIsNone(compute_ast_cache_key("clang_ast", src, [], {}, {}))
+
     def test_enable_flag_and_env_bypass(self) -> None:
         """Honour cache flag and VANGUARD_NO_CACHE=1 override."""
         with mock.patch.dict(os.environ, {}, clear=False):

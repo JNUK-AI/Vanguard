@@ -16,7 +16,7 @@ import tempfile
 import threading
 from typing import Any, Callable
 
-from .ast_cache import collect_transitive_includes, extract_include_dirs, file_identity_token, hash_ast_cache_key, load_ast_cache, lookup_ast_entry, save_ast_cache, store_ast_entry
+from .ast_cache import compiler_dependencies, digest_dependencies, file_identity_token, hash_ast_cache_key, load_ast_cache, lookup_ast_entry, save_ast_cache, store_ast_entry
 from .libclang_abi import find_libclang_path, probe_resource_dir as _probe_resource_dir
 
 _VALUE_FLAGS = frozenset({"-I", "-isystem", "-iquote", "-idirafter", "-D", "-U", "-include", "-isysroot", "-F", "-iframework", "-target"})
@@ -494,10 +494,10 @@ def _compute_libclang_cache_key(
     """
     if not shared.get("use_cache"):
         return None
-    inc_dirs = extract_include_dirs(flags, shared["source_root"])
+    paths = compiler_dependencies(target, flags, pathlib.Path.cwd(), shared["clang_bin"])
     memo = shared["include_memo"]
     with shared["memo_lock"]:
-        inc_files = collect_transitive_includes(target, inc_dirs, memo, shared["resolve_memo"])
+        inc_files = digest_dependencies(paths, memo)
         if not inc_files:
             return None
         proj_map: dict[str, tuple[str, pathlib.Path]] = shared["project_files"]
@@ -565,7 +565,7 @@ def _analyse_tu_libclang_worker(
     outcome = ClangTuOutcome(rel=rel)
     res_dir = shared.get("resource_dir")
     eff_flags = [*flags, "-resource-dir", res_dir] if (res_dir and "-resource-dir" not in flags) else list(flags)
-    cache_key = _compute_libclang_cache_key(target, eff_flags, shared)
+    cache_key = _compute_libclang_cache_key(target, ["-x", "c++-header", *eff_flags] if is_header else eff_flags, shared)
     if cache_key is not None:
         with shared["cache_lock"]:
             hit = lookup_ast_entry(shared["ast_cache"], resolved, cache_key)
@@ -739,7 +739,7 @@ def _build_clang_ctx(
         shared, clang_bin=clang_bin, backend=backend, resource_dir=res_dir, source_root=source_root, build_dir=build_dir,
         project_files={str(p.resolve()): (p.relative_to(source_root).as_posix(), p) for p in cpp_files},
         use_cache=use_cache, ast_cache=ast_cache, cache_dirty=False, tool_id=file_identity_token(tool_path),
-        cache_lock=threading.Lock(), memo_lock=threading.Lock(), include_memo={}, resolve_memo={},
+        cache_lock=threading.Lock(), memo_lock=threading.Lock(), include_memo={},
         worker_local=threading.local(), worker_lock=threading.Lock(), worker_procs=[],
     )
 

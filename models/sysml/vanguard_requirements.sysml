@@ -641,11 +641,22 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-009-08'> IncrementalAstResultCache :> CppQualityGateWrappers {
-        doc /* Vanguard shall cache unchanged C++ AST analysis results using transitive include digests, bypassing cache when disabled. */
+        doc /* Vanguard shall reuse enabled AST results only when compiler input dependencies and analysis settings match. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
             clause = "Incremental AST Result Cache";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-009-09'> CompilerDependencyDiscovery :> CppQualityGateWrappers {
+        doc /* Vanguard shall bypass AST reuse unless it can hash every active dependency from the compiler scan. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Compiler Dependency Discovery";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }
