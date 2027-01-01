@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 630 160" role="img" aria-label="Prior matrix smoke durations in seconds">
+<rect width="630" height="160" fill="#f3f7fb"/>
+<g fill="#196572"><rect x="105" y="14" width="101" height="32"/><rect x="105" y="64" width="175" height="32"/><rect x="105" y="114" width="418" height="32"/></g>
+<g font-size="16" font-family="sans-serif" fill="#182e46"><text x="12" y="36">Ring 3</text><text x="218" y="36">112.005 s</text><text x="12" y="86">libc</text><text x="292" y="86">194.623 s</text><text x="12" y="136">Native</text><text x="535" y="136">464.039 s</text></g></svg>

@@ -126,7 +126,8 @@ Invoke subcommands directly through `python3 tools/vanguard/vanguard.py`:
 
 - `gtest-trace <source_root> <executables>...`: Check allocations and verification objectives against active suites in compiled GoogleTest executables.
 - `sysml-verify <source_root> [build_dir] [--container]`: Validate toolchain pins, `SysML` v2 models, ABI refinement, traceability, granularity, proofs, test matrices, and closure.
-- `test-matrix <source_root> [build_dir] [--container]`: Execute all configured domain-profile testing gates, explicit waivers, resource budgets, and executed-test closure.
+- `record-ctest <source_root> <build_dir> --exclude REGEX` runs CTest and prints a receipt for eligible smoke checks.
+- `test-matrix <source_root> [build_dir] [--container] [--ctest-receipt RECEIPT]`: Execute all configured domain-profile testing gates, explicit waivers, resource budgets, and executed-test closure.
 - `format <source_root>`: Verify WebKit formatting with `clang-format --dry-run --Werror`.
 - `doxygen <source_root> <build_dir>`: Run `doxygen` and verify 100% Clang JSON-AST declaration comment coverage.
 - `ste100 <source_root> [build_dir]`: Check `ASD-STE100`, British English, and metric SI unit rules across Markdown, `SysML`, Python, C++ `///` comments, and optional Doxygen XML.

@@ -9,6 +9,7 @@ import uuid
 from typing import Any
 
 from .config import VANGUARD_ROOT, VanguardConfig
+from .ctest_evidence import current
 from .test_matrix_runtime import (
     _collect_excluded_paths,
     compute_config_digest,
@@ -298,6 +299,8 @@ def load_verified_test_matrix_report(
     except (OSError, json.JSONDecodeError):
         return None
     if not _report_passes_gates(report, expected_profile, expected_gate_ids):
+        return None
+    if not current(config, build_dir, report["gates"]):
         return None
     if verify_build_context(config, report, build_dir) or verify_run_manifest(build_dir, config, report):
         return None

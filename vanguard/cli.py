@@ -14,6 +14,7 @@ from .abi import verify_abi_refinement
 from .code_standards import run_code_standards_check
 from .commit_report import run_commit_report_check, scaffold_commit_report
 from .config import VanguardConfig, load_config
+from .ctest_evidence import record_cli
 from .coverage_check import run_coverage_check
 from .dag_check import run_dag_check
 from .doxygen_check import run_doxygen_check
@@ -32,13 +33,8 @@ from .ste100_check import run_ste100_check
 from .sysml import validate_sysml_models
 from .test_matrix import resolve_test_matrix_plan, run_test_matrix, verify_executed_test_closure
 from .toolchain import verify_toolchain_lock
-from .traceability import (
-    audit_requirements_and_traceability,
-    audit_zero_orphan_code,
-    print_traceability_summary,
-    trace_gtest,
-    write_traceability_markdown,
-)
+from .traceability import audit_requirements_and_traceability, audit_zero_orphan_code
+from .traceability import print_traceability_summary, trace_gtest, write_traceability_markdown
 from .workbench_server import serve_workbench
 
 
@@ -727,6 +723,8 @@ def build_parser() -> argparse.ArgumentParser:
         p_opt.add_argument("source_root", type=pathlib.Path)
         p_opt.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
         p_opt.add_argument("--config", type=pathlib.Path, default=None)
+        if cmd_name == "test-matrix":
+            p_opt.add_argument("--ctest-receipt", default="", help="Check a receipt from the current standard test run")
         if cmd_name in {"sysml-verify", "ste100"}:
             p_opt.add_argument("--doxygen-xml", type=pathlib.Path, default=None)
         if cmd_name == "sysml-verify":
@@ -736,6 +734,9 @@ def build_parser() -> argparse.ArgumentParser:
         if has_ctr:
             p_opt.add_argument("--container", action="store_true", help="Execute inside the configured OCI container")
 
+    capture = sub.add_parser("record-ctest", help="Run CTest and bind smoke evidence to this invocation")
+    add_common(capture, need_build=True)
+    capture.add_argument("--exclude", required=True)
     p_trace = sub.add_parser("gtest-trace", help="Match SysML objectives to compiled GoogleTest suites")
     add_common(p_trace)
     p_trace.add_argument("executables", type=pathlib.Path, nargs="+")
@@ -777,13 +778,13 @@ def main(argv: list[str] | None = None) -> int:
         return direct(args)
     config = load_config(args.source_root, args.config)
     config_handlers = {
+        "record-ctest": record_cli,
         "gtest-trace": _cmd_gtest_trace, "format": lambda c, a: run_format_check(c, a.file_list, a.formatter),
         "doxygen": lambda c, a: run_doxygen_check(c, a.build_dir), "ste100": lambda c, a: run_ste100_check(c, a.build_dir, a.doxygen_xml),
         "coverage": lambda c, a: run_coverage_check(c, a.build_dir), "dag": lambda c, _a: run_dag_check(c),
         "sanitisers": lambda c, a: run_sanitisers_check(c, a.build_dir), "sanitizers": lambda c, a: run_sanitisers_check(c, a.build_dir),  # uk-compat
     }
-    handler = config_handlers.get(args.command)
-    if handler is not None:
+    if (handler := config_handlers.get(args.command)) is not None:
         return handler(config, args)
     if args.command == "test-matrix":
         bdir = args.build_dir.resolve() if args.build_dir else None
@@ -791,7 +792,7 @@ def main(argv: list[str] | None = None) -> int:
         if rc_ctr is not None:
             return rc_ctr
         try:
-            run_test_matrix(config, bdir)
+            run_test_matrix(config, bdir, ctest_receipt=args.ctest_receipt)
             return 0
         except RuntimeError as exc:
             print(f"test-matrix FAILED: {exc}", file=sys.stderr)

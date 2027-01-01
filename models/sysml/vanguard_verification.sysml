@@ -1097,7 +1097,7 @@ package VanguardVerification {
             subsystem = "Testing";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "vanguard/test_matrix.py, vanguard/test_matrix_drivers.py, vanguard/test_matrix_audit.py, vanguard/test_matrix_runtime.py, vanguard/assurance_drivers.py, vanguard/mutation_control.py, vanguard/svg_accessibility.py, vanguard/python_coverage.py";
+            component = "vanguard/test_matrix.py, vanguard/ctest_evidence.py, vanguard/object_evidence.py, vanguard/test_matrix_drivers.py, vanguard/test_matrix_audit.py, vanguard/test_matrix_runtime.py, vanguard/assurance_drivers.py, vanguard/mutation_control.py, vanguard/svg_accessibility.py, vanguard/python_coverage.py";
             smtProof = "verification/smt/test_taxonomy_soundness.py";
             bmcProof = "";
             tlaModel = "verification/tla/VanguardGatePipeline.tla";
@@ -1266,6 +1266,60 @@ package VanguardVerification {
             runtimeTest = "tests/test_assurance_gates.py";
             testCategories = "unit, coverage";
             testTargets = "unit_core, coverage_python";
+        }
+    }
+
+    verification def VerifyCTestProvenance {
+        doc /* Traces CTestProvenance to CTest integration tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-011-16";
+            parentRequirementId = "REQ-VG-011";
+            subsystem = "Testing";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/ctest_evidence.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_integration_gates.py";
+            testCategories = "integration, coverage";
+            testTargets = "integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyCTestReuse {
+        doc /* Traces CTestReuse to CTest integration tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-011-17";
+            parentRequirementId = "REQ-VG-011";
+            subsystem = "Testing";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/ctest_evidence.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_integration_gates.py";
+            testCategories = "integration, coverage";
+            testTargets = "integration_pipeline, coverage_python";
+        }
+    }
+
+    verification def VerifyBootstrapObjectEvidence {
+        doc /* Traces BootstrapObjectEvidence to dependency and artefact integrity tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-011-18";
+            parentRequirementId = "REQ-VG-011";
+            subsystem = "Testing";
+            status = "runtime";
+            targetPhase = "Phase 1";
+            component = "vanguard/object_evidence.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_integration_gates.py";
+            testCategories = "integration, coverage";
+            testTargets = "integration_pipeline, coverage_python";
         }
     }
 

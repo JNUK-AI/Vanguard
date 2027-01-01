@@ -860,6 +860,39 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-011-16'> CTestProvenance :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall bind selected CTest results to the source, configuration, tools, environment, test inventory and input files. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "CTestProvenance";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-17'> CTestReuse :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall run the original test gate when current evidence cannot prove a complete successful execution. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "CTestReuse";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-18'> BootstrapObjectEvidence :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall reuse a bootstrap object only when its content, dependencies, compiler and build settings match validated evidence. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "BootstrapObjectEvidence";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-012'> CommitEngineeringReportEnforcement {
         doc /* Vanguard shall enforce technical engineering reports with visual and mathematical analysis for substantive commits. */
         @NormativeRef {

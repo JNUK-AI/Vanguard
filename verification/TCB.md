@@ -8,6 +8,8 @@ Vanguard trusts these external components during verification runs:
 
 - The Python 3.11+ interpreter and standard library modules (`ast`, `ctypes`, `decimal`, `hashlib`, `importlib`, `json`, `re`, `resource`, `runpy`, `subprocess`, `tokenize`, `tomllib`, `xml.etree`).
 - The host `OS` kernel, filesystem semantics, and process exit codes.
+- The trusted runner passes a fresh session identifier and the original CTest receipt directly between processes.
+  Digests detect changes. They cannot authenticate an untrusted producer.
 - `Git` for commit diff classification and test-evidence source provenance digests.
 - `syster` (`0.5.1-alpha`) for `SysML` v2 parsing and syntax validation.
 - `Z3` (`4.13.4`) for `SMT` soundness and non-vacuity proofs.
