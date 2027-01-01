@@ -303,6 +303,7 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "tla_max_heap": "str",
         "tla_timeout_s": "float",
         "tla_timeout_sec": "float",  # si-compat
+        "tla_workers": "int",
         "bmc_dirs": "list_str",
         "bmc_globs": "list_str",
         "bmc_include_dirs": "list_str",
@@ -352,6 +353,7 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
     "format": {
         "style": "str",
         "formatter": "str",
+        "workers": "int",
         "forbid_using_namespace": "bool",
         "targets": "table_list:dir_targets",
     },
@@ -360,6 +362,7 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "doxygen_bin": "str",
         "compiler": "str",
         "workers": "int",
+        "cache": "bool",
         "project_roots": "list_str",
         "ast_profiles": "table_list:ast_profiles",
     },
@@ -489,6 +492,7 @@ SECTION_SCHEMAS: dict[str, dict[str, str]] = {
         "clang_timeout_s": "float",
         "clang_workers": "int",
         "clang_max_json_mb": "int",
+        "cache": "bool",
         "clang_ast_backend": "str",
         "libclang_path": "str",
         "clang_max_memory_mb": "int",

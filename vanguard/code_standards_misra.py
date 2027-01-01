@@ -582,6 +582,7 @@ def _build_clang_ast_options(cfg: dict[str, Any]) -> ClangAstOptions:
         libclang_path=str(cfg.get("libclang_path", "")),
         max_memory_mb=int(cfg.get("clang_max_memory_mb", 0)),
         enforce_thread_safety=bool(cfg.get("enforce_clang_thread_safety", False)),
+        cache=bool(cfg.get("cache", False)),
     )
 
 

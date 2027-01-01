@@ -640,6 +640,17 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-009-08'> IncrementalAstResultCache :> CppQualityGateWrappers {
+        doc /* Vanguard shall cache unchanged C++ AST analysis results using transitive include digests, bypassing cache when disabled. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incremental AST Result Cache";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-010'> HookAndEntryPointTcb {
         doc /* Vanguard shall isolate package markers and optional project hooks within the TCB. */
         @NormativeRef {

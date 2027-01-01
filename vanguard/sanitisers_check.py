@@ -16,7 +16,7 @@ from .build_cache import (
     compile_cached_batch,
     is_build_cache_enabled,
     link_cached_binary,
-    prune_stale_cache_files,
+    prepare_shared_object_jobs,
 )
 from .config import VanguardConfig
 
@@ -475,7 +475,7 @@ def _run_fuzz_targets(
 def _run_test_suites(
     config: VanguardConfig, build_dir: pathlib.Path, default_incs: list[str], timeout_s: float
 ) -> bool:
-    """Build and execute all configured ASan/UBSan host test suites.
+    """Build deduplicated shared objects and execute all ASan/UBSan host test suites.
 
     @satisfies REQ-VG-009-04
     """
@@ -490,40 +490,41 @@ def _run_test_suites(
     skip_pfx = ("-std=", "-I", "-D", "-U", "-isystem", "-include", "-iquote", "-fsanitize-ignorelist=", "-W", "-c")
 
     def _link_flags(raw: list[str]) -> list[str]:
-        kept, skip = [], False
-        for flag in raw:
-            if skip or flag in two_tok:
-                skip = not skip
-                continue
-            if not flag.startswith(skip_pfx):
-                kept.append(flag)
-        return kept
+        return [
+            flag for idx, flag in enumerate(raw)
+            if flag not in two_tok and (idx == 0 or raw[idx - 1] not in two_tok) and not flag.startswith(skip_pfx)
+        ]
 
-    for suite in san_cfg.get("test_suites", []):
+    suites = list(san_cfg.get("test_suites", []))
+    compile_meta = {"compiler": compiler, "source_root": config.source_root, "default_incs": default_incs, "extra_flags": extra_flags, "extra_files": extra_files, "use_cache": use_cache, "timeout_s": timeout_s}
+    unique_jobs, suite_plans = prepare_shared_object_jobs(suites, build_dir / ".sanitiser_objs", compile_meta)
+    rebuilt_objs: set[pathlib.Path] = set()
+    reb_lock = threading.Lock()
+
+    def _compile_and_track(label: str, cmd: list[str], tmo: float) -> bool:
+        ok = _run_step(label, cmd, tmo)
+        if ok and "-o" in cmd:
+            with reb_lock:
+                rebuilt_objs.add(pathlib.Path(cmd[cmd.index("-o") + 1]))
+        return ok
+
+    if not compile_cached_batch(unique_jobs, workers, _compile_and_track)[0]:
+        return False
+
+    def _link_and_run(plan: tuple[dict[str, Any], list[str], list[pathlib.Path]]) -> bool:
+        suite, flags, objs = plan
         name = str(suite.get("name", "sanitiser_host_tests"))
         out_bin = build_dir / name
-        flags = [*list(suite.get("flags", ["-std=c++23", "-O1", "-g", "-fsanitize=address,undefined"])), *extra_flags]
-        sources = [str(config.source_root / s) for s in suite.get("sources", [])]
         libs = list(suite.get("libs", ["-lgtest", "-lgtest_main", "-lpthread"]))
-        obj_dir = build_dir / f"{name}_objs"
-        obj_dir.mkdir(parents=True, exist_ok=True)
-        pairs = [(src, obj_dir / f"{idx}_{pathlib.Path(src).stem}.o") for idx, src in enumerate(sources)]
-        if use_cache:
-            prune_stale_cache_files(obj_dir, {obj.stem for _, obj in pairs})
-        jobs = [
-            ([compiler, *flags, *default_incs, "-c", src, "-o", str(obj)], obj,
-             {"enabled": use_cache, "extra_files": extra_files, "label": f"compile {name}/{obj.name} (ASan+UBSan)", "timeout_s": timeout_s})
-            for src, obj in pairs
-        ]
-        ok, rebuilt_any = compile_cached_batch(jobs, workers, _run_step)
-        if not ok:
-            return False
-        build_cmd = [compiler, *_link_flags(flags), *[str(obj) for _, obj in pairs], *libs, "-o", str(out_bin)]
+        build_cmd = [compiler, *_link_flags(flags), *[str(obj) for obj in objs], *libs, "-o", str(out_bin)]
         env = {**os.environ, **{str(k): str(v) for k, v in suite.get("env", {}).items()}}
-        link_opts = {"enabled": use_cache, "rebuilt_any": rebuilt_any, "label": f"build {name} (ASan+UBSan)", "timeout_s": timeout_s}
-        if not link_cached_binary(build_cmd, out_bin, link_opts, _run_step) or not _run_step(f"run {name} (ASan+UBSan)", [str(out_bin)], timeout_s, {"env": env}):
-            return False
-    return True
+        link_opts = {"enabled": use_cache, "rebuilt_any": any(o in rebuilt_objs for o in objs), "label": f"build {name} (ASan+UBSan)", "timeout_s": timeout_s}
+        return link_cached_binary(build_cmd, out_bin, link_opts, _run_step) and _run_step(f"run {name} (ASan+UBSan)", [str(out_bin)], timeout_s, {"env": env})
+
+    if workers <= 1 or not _can_parallelise_entries(suites):
+        return all(_link_and_run(plan) for plan in suite_plans)
+    with ThreadPoolExecutor(max_workers=min(workers, len(suite_plans))) as pool:
+        return all(fut.result() for fut in as_completed([pool.submit(_link_and_run, p) for p in suite_plans]))
 
 
 def run_sanitisers_check(config: VanguardConfig, build_dir: pathlib.Path) -> int:

@@ -306,7 +306,8 @@ class VanguardTests(unittest.TestCase):
         """Record ESBMC command flags and simulate pass/vacuity probe outputs."""
         seen_cmds.append(cmd)
         self.assertEqual(kwargs.get("timeout"), 60.0)
-        self.assertIsNotNone(kwargs.get("preexec_fn"))
+        has_prlimit = any("prlimit" in str(tok) for tok in cmd[:2]) or any(str(tok).startswith("--as=") for tok in cmd[:3])
+        self.assertTrue(kwargs.get("preexec_fn") is not None or has_prlimit)
         if "-DBMC_VACUITY_PROBE" in cmd:
             return subprocess.CompletedProcess(
                 cmd, 1,

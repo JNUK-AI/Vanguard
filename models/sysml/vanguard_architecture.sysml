@@ -191,7 +191,7 @@ package VanguardArchitecture {
         attribute assurance_debtDeps : String = "config, escape_registry, evidence_identity, rule_registry, traceability";
         attribute change_impactDeps : String = "config, dag_check, sysml, traceability, traceability_granularity";
         attribute mutation_controlDeps : String = "config";
-        attribute clang_astDeps : String = "libclang_abi";
+        attribute clang_astDeps : String = "ast_cache, libclang_abi";
         attribute cliDeps : String = "abi, ctest_evidence, assurance_debt, assurance_history, code_standards, commit_report, config, consumer_portfolio, coverage_check, dag_check, doxygen_check, environment_identity, environment_runner, escape_registry, evidence_identity, evidence_schema, format_check, hooks, incident_eval, incident_policy, incident_reconcile, project_init, proof_hygiene, proofs, release_assurance, rule_corpus, rule_registry, sanitisers_check, ste100_check, sysml, test_matrix, toolchain, traceability, workbench_server";
         attribute code_standardsDeps : String = "clang_ast, code_standards_const, code_standards_misra, config, cpp_parser";
         attribute code_standards_constDeps : String = "";
@@ -206,12 +206,13 @@ package VanguardArchitecture {
         attribute config_schema_tablesDeps : String = "";
         attribute consumer_portfolioDeps : String = "config, environment_runner, evidence_identity, rule_registry";
         attribute evidence_identityDeps : String = "config, ctest_evidence, test_matrix_runtime";
+        attribute ast_cacheDeps : String = "";
         attribute build_cacheDeps : String = "";
         attribute evidence_schemaDeps : String = "config, coverage_check";
         attribute coverage_checkDeps : String = "build_cache, config";
         attribute cpp_parserDeps : String = "";
         attribute dag_checkDeps : String = "config";
-        attribute doxygen_checkDeps : String = "config";
+        attribute doxygen_checkDeps : String = "ast_cache, config";
         attribute environment_compareDeps : String = "config, environment_identity, evidence_identity";
         attribute environment_identityDeps : String = "config, toolchain";
         attribute environment_runnerDeps : String = "config, environment_identity, environment_workspace, test_matrix_runtime";

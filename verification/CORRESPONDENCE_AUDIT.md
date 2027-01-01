@@ -4,7 +4,7 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 
 ## Executive Summary
 
-- Total traced requirements: **293**.
+- Total traced requirements: **294**.
 - `verified` requirements backed only by `VanguardGatePipeline.tla` (no `SMT` or `BMC` proof): `REQ-VG-002`, `REQ-VG-002-01`, `REQ-VG-002-02`, `REQ-VG-002-03`, `REQ-VG-006-01`, `REQ-VG-006-02`, `REQ-VG-006-05`.
 - `vanguard.toml` runs aggregate `SMT` scripts rather than `per_requirement = true` (`verification/check_obligation.py`).
 - Every `SMT` script verifies symbolic invariants; it does not prove Python runtime equivalence.
@@ -64,7 +64,7 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 | `REQ-VG-008-03` | `vanguard/ste100_check.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_cpp_consumer.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-008-04` | `vanguard/ste100_uk_si.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_integration_gates.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-008-05` | `vanguard/ste100_prose.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_vanguard.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
-| `REQ-VG-009` | `vanguard/format_check.py, vanguard/doxygen_check.py, vanguard/coverage_check.py, vanguard/sanitisers_check.py, vanguard/build_cache.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_cpp_consumer.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
+| `REQ-VG-009` | `vanguard/format_check.py, vanguard/doxygen_check.py, vanguard/coverage_check.py, vanguard/sanitisers_check.py, vanguard/build_cache.py, vanguard/ast_cache.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_cpp_consumer.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-009-01` | `vanguard/format_check.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_cpp_consumer.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-009-02` | `vanguard/doxygen_check.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_cpp_consumer.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-009-03` | `vanguard/coverage_check.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_cpp_consumer.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
@@ -72,6 +72,7 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 | `REQ-VG-009-05` | `vanguard/coverage_check.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_integration_gates.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-009-06` | `vanguard/sanitisers_check.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_assurance_gates.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-009-07` | `vanguard/build_cache.py` | runtime test, `TCB` audit | none | Incremental object cache helper audited via unit tests inside `TCB`. | `tests/test_build_cache.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
+| `REQ-VG-009-08` | `vanguard/ast_cache.py` | runtime test, `TCB` audit | none | Content-addressed AST cache helper audited via unit tests inside `TCB`. | `tests/test_ast_cache.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-010` | `vanguard/hooks.py, vanguard/__init__.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_self_verification.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-010-01` | `vanguard/hooks.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_self_verification.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-010-02` | `vanguard/__init__.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_self_verification.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |

@@ -883,7 +883,7 @@ package VanguardVerification {
             subsystem = "Quality";
             status = "audited_tcb";
             targetPhase = "Phase 1";
-            component = "vanguard/format_check.py, vanguard/doxygen_check.py, vanguard/coverage_check.py, vanguard/sanitisers_check.py, vanguard/build_cache.py";
+            component = "vanguard/format_check.py, vanguard/doxygen_check.py, vanguard/coverage_check.py, vanguard/sanitisers_check.py, vanguard/build_cache.py, vanguard/ast_cache.py";
             smtProof = "";
             bmcProof = "";
             tlaModel = "";
@@ -1014,6 +1014,24 @@ package VanguardVerification {
             bmcProof = "";
             tlaModel = "";
             runtimeTest = "tests/test_build_cache.py";
+            testCategories = "unit, coverage";
+            testTargets = "unit_core, coverage_python";
+        }
+    }
+
+    verification def AuditIncrementalAstResultCache {
+        doc /* Audits content-addressed C++ AST result caching through transitive include digests inside the TCB. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-009-08";
+            parentRequirementId = "REQ-VG-009";
+            subsystem = "Quality";
+            status = "audited_tcb";
+            targetPhase = "Phase 1";
+            component = "vanguard/ast_cache.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_ast_cache.py";
             testCategories = "unit, coverage";
             testTargets = "unit_core, coverage_python";
         }

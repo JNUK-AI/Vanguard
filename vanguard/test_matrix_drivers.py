@@ -183,38 +183,29 @@ def _run_ctest_driver(
 
     @satisfies REQ-VG-011-02
     """
-    target_dir = build_dir
-    if gate.get("build_dir"):
-        target_dir = (config.source_root / str(gate["build_dir"])).resolve()
+    target_dir = (config.source_root / str(gate["build_dir"])).resolve() if gate.get("build_dir") else build_dir
     if target_dir is None or not target_dir.is_dir():
         raise RuntimeError(f"Gate '{gate['id']}' (ctest) missing build directory: {target_dir}")
-    ctest_bin = str(gate.get("ctest_bin", "ctest"))
-    cmd = [ctest_bin, "--test-dir", str(target_dir), "--output-on-failure", "--timeout", str(max(1, int(timeout_s)))]
-    label = gate.get("label")
-    if label:
-        cmd.extend(["-L", str(label)])
+    cmd = [str(gate.get("ctest_bin", "ctest")), "--test-dir", str(target_dir), "--output-on-failure", "--timeout", str(max(1, int(timeout_s)))]
+    label = str(gate.get("label", ""))
+    workers = int(gate.get("workers", 0))
+    cmd.extend(["-j", str(workers)] if workers > 1 else [])
+    cmd.extend(["-L", label] if label else [])
     proc, elapsed, peak_rss = _run_bounded(cmd, cwd=config.source_root, timeout_s=timeout_s + 5.0)
     combined = proc.stdout + "\n" + proc.stderr
     if proc.returncode != 0:
         raise RuntimeError(f"Gate '{gate['id']}' (ctest) failed:\n{combined[:500]}")
     if "No tests were found" in combined:
         raise RuntimeError(f"Gate '{gate['id']}' (ctest) matched zero tests (vacuous pass rejected)")
-    total = 0
     match = _CTEST_TOTAL_RE.search(combined)
-    if match:
-        total = int(match.group(2) or match.group(3) or 0)
+    total = int(next(g for g in match.groups()[1:] if g)) if match else 0
     if total < int(gate.get("min_tests", 1)):
         raise RuntimeError(f"Gate '{gate['id']}' (ctest) ran {total} tests (min {int(gate.get('min_tests', 1))})")
     _validate_gate_budgets(gate, elapsed, peak_rss)
     return {
-        "id": str(gate["id"]),
-        "category": str(gate["category"]),
-        "driver": "ctest",
-        "status": "PASS",
-        "tests_run": total,
-        "seconds": elapsed,
-        "max_rss_kb": peak_rss,
-        "details": {"label": label or ""},
+        "id": str(gate["id"]), "category": str(gate["category"]), "driver": "ctest",
+        "status": "PASS", "tests_run": total, "seconds": elapsed, "max_rss_kb": peak_rss,
+        "details": {"label": label},
     }
 
 

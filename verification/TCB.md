@@ -27,10 +27,10 @@ These repository files form the thin I/O and bootstrap boundary:
 
 ## Audited Gate Modules
 
-Eight traced modules carry `audited_tcb` status in `models/sysml/vanguard_verification.sysml` rather than formal `SMT` or `TLA+` proofs:
+Nine traced modules carry `audited_tcb` status in `models/sysml/vanguard_verification.sysml` rather than formal `SMT` or `TLA+` proofs:
 
 - Style scanners (`REQ-VG-008`): `vanguard/ste100_check.py`, `vanguard/ste100_prose.py`, and `vanguard/ste100_uk_si.py`.
-- C++ gate wrappers (`REQ-VG-009`): `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py`, and `vanguard/build_cache.py`.
+- C++ gate wrappers (`REQ-VG-009`): `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py`, `vanguard/build_cache.py`, and `vanguard/ast_cache.py`.
 
 Vanguard audits these prose heuristics and subprocess wrappers through unit, integration, fuzz, and mutation test suites.
 

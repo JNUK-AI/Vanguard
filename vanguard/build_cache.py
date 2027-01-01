@@ -184,6 +184,44 @@ def link_cached_binary(
     return True
 
 
+def prepare_shared_object_jobs(
+    suites: list[dict[str, Any]],
+    shared_obj_dir: pathlib.Path,
+    compile_meta: dict[str, Any],
+) -> tuple[list[tuple[list[str], pathlib.Path, dict[str, Any]]], list[tuple[dict[str, Any], list[str], list[pathlib.Path]]]]:
+    """Deduplicate identical compile jobs across test suites inside shared_obj_dir.
+
+    @satisfies REQ-VG-009-07
+    """
+    shared_obj_dir.mkdir(parents=True, exist_ok=True)
+    compiler = str(compile_meta["compiler"])
+    source_root: pathlib.Path = compile_meta["source_root"]
+    default_incs: list[str] = list(compile_meta["default_incs"])
+    extra_flags: list[str] = list(compile_meta["extra_flags"])
+    extra_files = tuple(compile_meta["extra_files"])
+    use_cache = bool(compile_meta["use_cache"])
+    timeout_s = float(compile_meta["timeout_s"])
+    unique_jobs: dict[pathlib.Path, tuple[list[str], pathlib.Path, dict[str, Any]]] = {}
+    suite_plans: list[tuple[dict[str, Any], list[str], list[pathlib.Path]]] = []
+    for suite in suites:
+        flags = [*list(suite.get("flags", ["-std=c++23", "-O1", "-g", "-fsanitize=address,undefined"])), *extra_flags]
+        objs: list[pathlib.Path] = []
+        for rel_src in suite.get("sources", []):
+            src = str(source_root / rel_src)
+            key = hashlib.sha256(json.dumps([compiler, *flags, *default_incs, src]).encode("utf-8")).hexdigest()[:16]
+            obj = shared_obj_dir / f"{key}_{pathlib.Path(src).stem}.o"
+            objs.append(obj)
+            unique_jobs.setdefault(
+                obj,
+                ([compiler, *flags, *default_incs, "-c", src, "-o", str(obj)], obj,
+                 {"enabled": use_cache, "extra_files": extra_files, "label": f"compile {obj.name} (ASan+UBSan)", "timeout_s": timeout_s}),
+            )
+        suite_plans.append((suite, flags, objs))
+    if use_cache:
+        prune_stale_cache_files(shared_obj_dir, {obj.stem for obj in unique_jobs})
+    return list(unique_jobs.values()), suite_plans
+
+
 def compile_cached_batch(
     jobs: list[tuple[list[str], pathlib.Path, dict[str, Any]]],
     workers: int,

@@ -126,7 +126,7 @@ id = "unit_core"
 category = "unit"
 driver = "python_unittest"
 timeout_s = 120.0
-targets = ["tests.test_local_agent_corpus", "tests.test_local_savings", "tests.test_local_qualification", "tests.test_local_coding", "tests.test_local_delegate", "tests.test_local_packages", "tests.test_development", "tests.test_compiler_contracts", "tests.test_vanguard", "tests.test_config_schema", "tests.test_commit_report", "tests.test_code_standards", "tests.test_code_standards_misra", "tests.test_code_standards_libclang", "tests.test_cpp_performance", "tests.test_assurance_gates", "tests.test_svg_accessibility", "tests.test_coverage_validation", "tests.test_negative_verification", "tests.test_portability_reproducibility", "tests.test_release_assurance", "tests.test_environment_identity", "tests.test_environment_runner", "tests.test_environment_compare", "tests.test_escape_registry", "tests.test_rule_registry", "tests.test_rule_corpus", "tests.test_assurance_history", "tests.test_consumer_portfolio", "tests.test_change_impact", "tests.test_assurance_debt", "tests.test_agent_skills", "tests.test_incident_routing", "tests.test_incident_policy", "tests.test_incident_reconcile", "tests.test_incident_eval", "tests.test_incident_eval_privacy", "tests.test_proof_cache", "tests.test_build_cache", "tests.test_workbench_model", "tests.test_workbench_editor", "tests.test_workbench_server", "tests.test_workbench_ui", "tests.test_workbench_integration"]
+targets = ["tests.test_local_agent_corpus", "tests.test_local_savings", "tests.test_local_qualification", "tests.test_local_coding", "tests.test_local_delegate", "tests.test_local_packages", "tests.test_development", "tests.test_compiler_contracts", "tests.test_vanguard", "tests.test_config_schema", "tests.test_commit_report", "tests.test_code_standards", "tests.test_code_standards_misra", "tests.test_code_standards_libclang", "tests.test_cpp_performance", "tests.test_assurance_gates", "tests.test_svg_accessibility", "tests.test_coverage_validation", "tests.test_negative_verification", "tests.test_portability_reproducibility", "tests.test_release_assurance", "tests.test_environment_identity", "tests.test_environment_runner", "tests.test_environment_compare", "tests.test_escape_registry", "tests.test_rule_registry", "tests.test_rule_corpus", "tests.test_assurance_history", "tests.test_consumer_portfolio", "tests.test_change_impact", "tests.test_assurance_debt", "tests.test_agent_skills", "tests.test_incident_routing", "tests.test_incident_policy", "tests.test_incident_reconcile", "tests.test_incident_eval", "tests.test_incident_eval_privacy", "tests.test_proof_cache", "tests.test_build_cache", "tests.test_ast_cache", "tests.test_workbench_model", "tests.test_workbench_editor", "tests.test_workbench_server", "tests.test_workbench_ui", "tests.test_workbench_integration"]
 min_tests = 28
 
 [[testing.gates]]
@@ -168,6 +168,7 @@ targets = [
     "tests.test_proof_hygiene",
     "tests.test_proof_cache",
     "tests.test_build_cache",
+    "tests.test_ast_cache",
     "tests.test_integration_gates",
     "tests.test_integration_granularity",
     "tests.test_cpp_consumer",
