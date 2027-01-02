@@ -340,6 +340,7 @@ def _resolve_misra_extra_config(cfg: dict[str, Any]) -> dict[str, Any]:
     return {
         "forbid_void_cast_calls": bool(cfg.get("forbid_void_cast_calls", False)),
         "forbid_maybe_unused_call_discard": bool(cfg.get("forbid_maybe_unused_call_discard", False)),
+        "forbid_sentinel_only_enum_check": bool(cfg.get("forbid_sentinel_only_enum_check", False)),
         "enforce_clang_thread_safety": bool(cfg.get("enforce_clang_thread_safety", False)),
         "forbid_overflow_prone_ceil_div": bool(cfg.get("forbid_overflow_prone_ceil_div", False)),
         "forbid_lossy_status_collapse": bool(cfg.get("forbid_lossy_status_collapse", False)),

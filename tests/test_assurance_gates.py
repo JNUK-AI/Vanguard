@@ -277,6 +277,7 @@ class TestAssuranceDriversAndSchema(unittest.TestCase):
                     "forbid_lossy_status_collapse": True,
                     "status_collapse_enums": ["AllocStatus"],
                     "forbid_inclusive_span_overflow": True,
+                    "forbid_sentinel_only_enum_check": True,
                     "max_clean_allow_per_rule": {"MISRA-M23-039": 0},
                     "forbid_cross_module_field_mutation": True,
                     "encapsulated_types": ["ExtentAllocator"],
@@ -284,12 +285,15 @@ class TestAssuranceDriversAndSchema(unittest.TestCase):
                 "sanitisers": {
                     "require_stateful_observer_readback": True,
                     "forbid_unconditional_fuzz_error_accept": True,
+                    "forbid_unused_fuzz_includes": True,
                     "min_fuzz_cov_edges": 10,
                     "unsigned_overflow_ignorelist": ["*Blake3.hpp"],
                 },
                 "proofs": {
                     "bmc_mutator_coverage_mode": "all",
                     "bmc_mutator_symbol_waivers": ["A.hpp:foo"],
+                    "require_bmc_overflow_checks": True,
+                    "bmc_overflow_waivers": ["bmc/h.cpp"],
                 },
             }
         )
@@ -429,6 +433,24 @@ class TestAssuranceDriversAndSchema(unittest.TestCase):
             self.assertIn("format.targets", msgs)
             self.assertIn("ste100.comment_targets", msgs)
             self.assertIn("doxygen.project_roots", msgs)
+
+    def test_all_fuzz_includes_opt_in_check(self) -> None:
+        """Reject unused project includes across non-stateful fuzz targets when opted in."""
+        from vanguard.sanitisers_check import _check_all_fuzz_includes
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            inc = root / "include" / "demo"
+            inc.mkdir(parents=True)
+            (inc / "used.hpp").write_text("int usedFn();\n", encoding="utf-8")
+            (inc / "unused.hpp").write_text("int unusedFn();\n", encoding="utf-8")
+            fz = root / "fuzz.cpp"
+            fz.write_text('#include "demo/used.hpp"\n#include "demo/unused.hpp"\nint main() { return usedFn(); }\n', encoding="utf-8")
+            targets = [{"name": "fz", "source": "fuzz.cpp"}]
+            self.assertTrue(_check_all_fuzz_includes(root, {"include_dirs": ["include"]}, targets))
+            self.assertFalse(_check_all_fuzz_includes(root, {"include_dirs": ["include"], "forbid_unused_fuzz_includes": True}, targets))
+            fz.write_text('#include "demo/used.hpp"\nint main() { return usedFn(); }\n', encoding="utf-8")
+            self.assertTrue(_check_all_fuzz_includes(root, {"include_dirs": ["include"], "forbid_unused_fuzz_includes": True}, targets))
 
 
 if __name__ == "__main__":

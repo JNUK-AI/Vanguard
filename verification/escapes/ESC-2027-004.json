@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "escape_id": "ESC-2027-004",
+  "project": "vanguard",
+  "observed_revision": "8501c5468d192b678c891cf2e3359aaabddbb0b3",
+  "vanguard_revision": "8501c5468d192b678c891cf2e3359aaabddbb0b3",
+  "environment": "native-linux-x86_64",
+  "expected_behaviour": "Sanitiser policy checks flag fuzz targets that include project headers without referencing any declared symbol when forbid_unused_fuzz_includes is enabled.",
+  "actual_behaviour": "During Dreadnought auditing, non-stateful fuzz targets included headers without calling them because unused-include checking ran only on stateful_differential targets.",
+  "reproduction": "Run python3 vanguard.py rule-test . --rule FUZZ_UNUSED_PROJECT_INCLUDE and python3 -m unittest tests.test_assurance_gates to verify negative fixtures trigger FUZZ_UNUSED_PROJECT_INCLUDE.",
+  "severity": "medium",
+  "violated_obligation": "REQ-VG-009-10",
+  "primary_cause": "ESC-TEST",
+  "secondary_causes": ["ESC-ENFORCE"],
+  "exposure_class": "pre_release",
+  "state": "validated",
+  "disposition": "prevented",
+  "disposition_rationale": "sanitisers_check.py now implements opt-in forbid_unused_fuzz_includes across all configured fuzz targets with paired positive and negative fixtures.",
+  "correction_ref": "vanguard/sanitisers_check.py",
+  "verification_link": "tests/test_assurance_gates.py",
+  "evidence_refs": [
+    "tests/test_assurance_gates.py",
+    "tests/rule_corpus/fuzz_unused_inc_bad.json",
+    "tests/rule_corpus/fuzz_unused_inc_ok.json"
+  ]
+}

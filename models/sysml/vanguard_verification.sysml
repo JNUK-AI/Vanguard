@@ -447,6 +447,24 @@ package VanguardVerification {
         }
     }
 
+    verification def VerifyBmcOverflowCheckHygiene {
+        doc /* Traces opt-in BMC overflow flag hygiene checks and waiver enforcement to SMT and tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-005-11";
+            parentRequirementId = "REQ-VG-005";
+            subsystem = "Proofs";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/proof_hygiene.py";
+            smtProof = "verification/smt/proof_hygiene_soundness.py";
+            bmcProof = "";
+            tlaModel = "verification/tla/VanguardGatePipeline.tla";
+            runtimeTest = "tests/test_proof_hygiene.py";
+            testCategories = "unit, integration, resilience";
+            testTargets = "unit_core, integration_pipeline, resilience_faults";
+        }
+    }
+
     verification def VerifyCliAndConfig {
         doc /* Parent trace for fail-closed CLI orchestration and TOML config loading. */
         @VerificationTrace {
@@ -1050,6 +1068,24 @@ package VanguardVerification {
             bmcProof = "";
             tlaModel = "";
             runtimeTest = "tests/test_ast_cache.py";
+            testCategories = "unit, coverage";
+            testTargets = "unit_core, coverage_python";
+        }
+    }
+
+    verification def AuditFuzzIncludeUsageHygiene {
+        doc /* Audits opt-in unused project include checks across configured C++ fuzz targets. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-009-10";
+            parentRequirementId = "REQ-VG-009";
+            subsystem = "Quality";
+            status = "audited_tcb";
+            targetPhase = "Phase 1";
+            component = "vanguard/sanitisers_check.py";
+            smtProof = "";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_assurance_gates.py";
             testCategories = "unit, coverage";
             testTargets = "unit_core, coverage_python";
         }
@@ -2068,6 +2104,24 @@ package VanguardVerification {
             status = "verified";
             targetPhase = "Phase 1";
             component = "vanguard/libclang_ast.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards_misra.py";
+            testCategories = "unit, coverage";
+            testTargets = "unit_core, coverage_python";
+        }
+    }
+
+    verification def VerifySentinelOnlyEnumGuardRule {
+        doc /* Traces sentinel-only scoped enum comparison detection to unit and rule corpus tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-28";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/misra_extra.py";
             smtProof = "verification/smt/code_standards_soundness.py";
             bmcProof = "";
             tlaModel = "";

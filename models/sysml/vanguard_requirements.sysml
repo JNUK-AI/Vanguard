@@ -277,6 +277,17 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-005-11'> BmcOverflowCheckHygiene :> ProofClosureAndVacuity {
+        doc /* Vanguard shall reject unwaived BMC harnesses that omit arithmetic overflow flags under opt-in overflow hygiene policy. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "BMC Overflow Check Hygiene";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-006'> FailClosedCliAndConfig {
         doc /* Vanguard shall load TOML configuration deterministically and fail closed on verification errors. */
         @NormativeRef {
@@ -657,6 +668,17 @@ package VanguardRequirements {
             'standard' = "Vanguard Rules";
             volume = "1";
             clause = "Compiler Dependency Discovery";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-009-10'> FuzzIncludeUsageHygiene :> CppQualityGateWrappers {
+        doc /* Vanguard shall reject fuzz targets that include project headers without referencing any declared symbol under opt-in hygiene policy. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Fuzz Include Usage Hygiene";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }
@@ -1284,6 +1306,17 @@ package VanguardRequirements {
             'standard' = "MISRA C++:2023";
             volume = "1";
             clause = "Static Lock Ownership";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-28'> SentinelOnlyEnumGuardRule :> CodeStandardsEnforcement {
+        doc /* Vanguard shall detect sentinel-only Invalid comparisons on scoped enumerations without range bounds in C++ functions. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Scoped Enum Validation Bounds";
             normType = "shall";
             uri = "rules/CODING_STANDARDS.md";
         }

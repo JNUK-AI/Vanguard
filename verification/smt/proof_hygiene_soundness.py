@@ -14,6 +14,7 @@ def _build_hygiene_guards() -> list[tuple[str, z3.BoolRef]]:
         ("unwind_sound", z3.Bool("unwind_sound")),
         ("header_linked", z3.Bool("header_linked")),
         ("source_linked", z3.Bool("source_linked")),
+        ("overflow_sound", z3.Bool("overflow_sound")),
         ("tla_non_tautology", z3.Bool("tla_non_tautology")),
         ("tla_liveness_ok", z3.Bool("tla_liveness_ok")),
         ("smt_non_vacuous", z3.Bool("smt_non_vacuous")),

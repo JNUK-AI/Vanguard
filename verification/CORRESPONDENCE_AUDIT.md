@@ -4,7 +4,7 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 
 ## Executive Summary
 
-- Total traced requirements: **295**.
+- Total traced requirements: **298**.
 - `verified` requirements backed only by `VanguardGatePipeline.tla` (no `SMT` or `BMC` proof): `REQ-VG-002`, `REQ-VG-002-01`, `REQ-VG-002-02`, `REQ-VG-002-03`, `REQ-VG-006-01`, `REQ-VG-006-02`, `REQ-VG-006-05`.
 - `vanguard.toml` runs aggregate `SMT` scripts rather than `per_requirement = true` (`verification/check_obligation.py`).
 - Every `SMT` script verifies symbolic invariants; it does not prove Python runtime equivalence.
@@ -39,6 +39,7 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 | `REQ-VG-005-08` | `vanguard/proof_hygiene.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_proof_hygiene.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-005-09` | `vanguard/proof_hygiene.py` | `SMT`, runtime test | `verification/smt/proof_hygiene_soundness.py` | Symbolic invariant checked in Z3; runtime behaviour checked by automated tests. | `tests/test_proof_hygiene.py` | `Python` 3.11+, `Z3`, `OS`, `Git` | `verified` |
 | `REQ-VG-005-10` | `vanguard/proof_cache.py` | runtime test | none | Content-addressed proof cache verified directly through automated tests. | `tests/test_proof_cache.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
+| `REQ-VG-005-11` | `vanguard/proof_hygiene.py` | `SMT`, runtime test | `verification/smt/proof_hygiene_soundness.py` | Symbolic invariant checked in Z3; runtime behaviour checked by automated tests. | `tests/test_proof_hygiene.py` | `Python` 3.11+, `Z3`, `OS`, `Git` | `verified` |
 | `REQ-VG-006` | `vanguard/cli.py, vanguard/config.py, vanguard/config_schema.py, vanguard/config_schema_tables.py, vanguard.py, vanguard/release_assurance.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_self_verification.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-006-01` | `vanguard/cli.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_system_workflow.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-006-02` | `vanguard.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_system_workflow.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
@@ -74,6 +75,7 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 | `REQ-VG-009-07` | `vanguard/build_cache.py` | runtime test, `TCB` audit | none | Incremental object cache helper audited via unit tests inside `TCB`. | `tests/test_build_cache.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-009-08` | `vanguard/ast_cache.py` | runtime test, `TCB` audit | none | Content-addressed AST cache helper audited via unit tests inside `TCB`. | `tests/test_ast_cache.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-009-09` | `vanguard/ast_cache.py` | runtime test, `TCB` audit | none | Compiler scans cover active dependencies. Failed scans exclude cache hits. | `tests/test_ast_cache.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
+| `REQ-VG-009-10` | `vanguard/sanitisers_check.py` | runtime test, `TCB` audit | none | Opt-in unused fuzz include check audited via unit tests inside `TCB`. | `tests/test_assurance_gates.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-010` | `vanguard/hooks.py, vanguard/__init__.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_self_verification.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-010-01` | `vanguard/hooks.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_self_verification.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-010-02` | `vanguard/__init__.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_self_verification.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
@@ -131,6 +133,7 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 | `REQ-VG-013-25` | `vanguard/misra_extra.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_assurance_gates.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-013-26` | `vanguard/misra_extra.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_code_standards_misra.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-013-27` | `vanguard/libclang_ast.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_code_standards_misra.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
+| `REQ-VG-013-28` | `vanguard/misra_extra.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_code_standards_misra.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-014` | `vanguard/project_init.py, vanguard/project_init_templates.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_system_workflow.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-014-01` | `vanguard/project_init.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_code_standards.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-014-02` | `vanguard/project_init.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_system_workflow.py` | `Python` 3.11+, `OS`, `Git` | `verified` |

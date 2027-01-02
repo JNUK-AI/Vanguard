@@ -414,6 +414,53 @@ class CodeStandardsMisraTests(unittest.TestCase):
             on_res = evaluate_code_standards(VanguardConfig(root, root / "vanguard.toml", on_cfg))
             self.assertTrue(any(f["rule_id"] == "CPP-TS-001" for f in on_res["findings"]), on_res["findings"])
 
+    def test_misra_m23_045_sentinel_only_enum_guard(self) -> None:
+        from vanguard.code_standards import analyse_cpp_misra_lexical
+        from vanguard.misra_extra import check_sentinel_only_enum_guards
+
+        bad_src = (
+            "enum class Mode : unsigned char { Invalid = 0, Fast = 1, Safe = 2 };\n"
+            "struct Req { Mode mode; };\n"
+            "bool acceptDirect(const Mode mode) {\n"
+            "    if (mode == Mode::Invalid) { return false; }\n"
+            "    return true;\n"
+            "}\n"
+            "bool acceptField(const Req& req) {\n"
+            "    if (req.mode != Mode::Invalid) { return true; }\n"
+            "    return false;\n"
+            "}\n"
+        )
+        ok_src = (
+            "enum class Mode : unsigned char { Invalid = 0, Fast = 1, Safe = 2 };\n"
+            "Mode queryMode(); bool isValidMode(const Mode m);\n"
+            "bool okRange(const Mode m) { return (m != Mode::Invalid) && (m <= Mode::Safe); }\n"
+            "bool okAlias(const Mode m) { const auto r = static_cast<unsigned char>(m); return (m != Mode::Invalid) && (r <= static_cast<unsigned char>(Mode::Safe)); }\n"
+            "bool okSwitch(const Mode m) { if (m == Mode::Invalid) { return false; } switch (m) { case Mode::Fast: return true; default: return false; } }\n"
+            "bool okValidator(const Mode m) { return (m != Mode::Invalid) && isValidMode(m); }\n"
+            "bool okLocal() { const Mode m = queryMode(); return m != Mode::Invalid; }\n"
+        )
+        exempt_src = (
+            "enum class Mode : unsigned char { Invalid = 0, Fast = 1 };\n"
+            "bool acceptExempt(const Mode mode) {\n"
+            "    // misra-cpp23-exempt: MISRA-M23-045 (legacy-enum-check) - bounded at caller boundary\n"
+            "    return mode != Mode::Invalid;\n"
+            "}\n"
+        )
+        hits = check_sentinel_only_enum_guards(bad_src.splitlines())
+        self.assertEqual([(ln, rid) for ln, rid, _ in hits], [(4, "MISRA-M23-045"), (8, "MISRA-M23-045")])
+        self.assertEqual(check_sentinel_only_enum_guards(ok_src.splitlines()), [])
+
+        with tempfile.TemporaryDirectory() as td:
+            p_bad, p_ex = pathlib.Path(td) / "bad.cpp", pathlib.Path(td) / "exempt.cpp"
+            p_bad.write_text(bad_src, encoding="utf-8")
+            p_ex.write_text(exempt_src, encoding="utf-8")
+            off_hits, _, _ = analyse_cpp_misra_lexical(p_bad, pathlib.Path(td), {"forbid_sentinel_only_enum_check": False})
+            on_hits, _, _ = analyse_cpp_misra_lexical(p_bad, pathlib.Path(td), {"forbid_sentinel_only_enum_check": True})
+            ex_hits, _, _ = analyse_cpp_misra_lexical(p_ex, pathlib.Path(td), {"forbid_sentinel_only_enum_check": True, "extra_cpp23_features": ["legacy-enum-check"]})
+            self.assertEqual([f.rule_id for f in off_hits if f.rule_id == "MISRA-M23-045"], [])
+            self.assertEqual([f.rule_id for f in on_hits if f.rule_id == "MISRA-M23-045"], ["MISRA-M23-045", "MISRA-M23-045"])
+            self.assertEqual([f.rule_id for f in ex_hits if f.rule_id == "MISRA-M23-045"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

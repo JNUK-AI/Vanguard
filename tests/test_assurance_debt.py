@@ -57,6 +57,7 @@ class AssuranceDebtTests(unittest.TestCase):
                 '[project]\nname = "demo"\n'
                 '[proofs]\nbmc_mutator_symbol_waivers = ["A.hpp:foo"]\n'
                 'bmc_mutator_waivers = ["B.hpp"]\nunwinding_waivers = ["bmc/h.cpp"]\n'
+                'bmc_overflow_waivers = ["bmc/ov.cpp"]\n'
                 "require_owned_proof_waivers = true\n"
                 '[code_standards]\nmax_clean_allow_per_rule = { "MISRA-M23-039" = 4 }\n'
                 '[sanitisers]\nunsigned_overflow_ignorelist = ["*/include/c++/*", "*Hash.hpp"]\n',
@@ -69,6 +70,7 @@ class AssuranceDebtTests(unittest.TestCase):
             self.assertIn("BMC_SYM_WAIVER:A.hpp:foo", ids)
             self.assertIn("BMC_WAIVER:B.hpp", ids)
             self.assertIn("UNWIND_WAIVER:bmc/h.cpp", ids)
+            self.assertIn("BMC_OVERFLOW_WAIVER:bmc/ov.cpp", ids)
             self.assertIn("CLEAN_ALLOW_CAP:MISRA-M23-039=4", ids)
             self.assertIn("OVERFLOW_IGNORE:*Hash.hpp", ids)
             self.assertFalse(any("/include/c++/" in iid for iid in ids))

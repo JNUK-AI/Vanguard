@@ -263,6 +263,28 @@ def _check_required_stateful_modules(
     return ok
 
 
+def _check_all_fuzz_includes(
+    root: pathlib.Path,
+    san_cfg: dict[str, Any],
+    fuzz_targets: list[dict[str, Any]],
+) -> bool:
+    """Reject configured fuzz targets with unused project header includes when enabled.
+
+    @satisfies REQ-VG-009-10
+    """
+    if not bool(san_cfg.get("forbid_unused_fuzz_includes", False)):
+        return True
+    unused_all: list[str] = []
+    for ft in fuzz_targets:
+        src = root / str(ft.get("source", ""))
+        if src.is_file():
+            _, unused = _check_target_module_calls(root, san_cfg, src)
+            unused_all.extend(unused)
+    for msg in unused_all:
+        print(f"[FAIL] FUZZ_UNUSED_PROJECT_INCLUDE: {msg}", file=sys.stderr)
+    return len(unused_all) == 0
+
+
 def _check_stateful_differential_policy(
     root: pathlib.Path, san_cfg: dict[str, Any], fuzz_targets: list[dict[str, Any]]
 ) -> bool:
@@ -559,6 +581,7 @@ def run_sanitisers_check(config: VanguardConfig, build_dir: pathlib.Path) -> int
         _check_stateful_differential_policy(root, san_cfg, fuzz_targets),
         _check_no_ndebug_flags(san_cfg, fuzz_targets, test_suites),
         _check_unsigned_overflow_sanitiser(san_cfg, fuzz_targets, test_suites),
+        _check_all_fuzz_includes(root, san_cfg, fuzz_targets),
     )
     if False in policy_results:
         return 1

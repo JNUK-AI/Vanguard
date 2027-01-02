@@ -76,6 +76,14 @@ def _has_unwinding_override(harness: pathlib.Path, source_root: pathlib.Path) ->
     return "--no-unwinding-assertions" in extra_flags
 
 
+def _has_bmc_overflow_flag(harness: pathlib.Path, source_root: pathlib.Path) -> bool:
+    """Return True when a harness sets `--overflow-check` in its header flags.
+
+    @satisfies REQ-VG-005-11
+    """
+    return "--overflow-check" in _parse_bmc_directives(harness, source_root)[1]
+
+
 def _collect_transitive_includes(
     source_root: pathlib.Path,
     entry: pathlib.Path,
@@ -147,6 +155,8 @@ def _check_single_bmc_harness(
          f"BMC harness defines returning assume macro: {rel}"),
         (policies["unwind"] and rel not in policies["waivers"] and _has_unwinding_override(harness, source_root),
          f"Unwaived --no-unwinding-assertions in BMC harness: {rel}"),
+        (policies["overflow"] and rel not in policies["overflow_waivers"] and not _has_bmc_overflow_flag(harness, source_root),
+         f"Unwaived missing --overflow-check in BMC harness: {rel}"),
     )
     return [msg for failed, msg in checks if failed]
 
@@ -167,8 +177,10 @@ def _audit_bmc_harnesses(
         "sym": bool(proofs_cfg.get("require_bmc_symbolic_inputs", True)),
         "assume": bool(proofs_cfg.get("forbid_bmc_silent_assume_return", True)),
         "unwind": bool(proofs_cfg.get("forbid_no_unwinding_assertions", False)) or ("unwinding_waivers" in proofs_cfg),
+        "overflow": bool(proofs_cfg.get("require_bmc_overflow_checks", False)) and not bool(proofs_cfg.get("bmc_overflow_check", False)),
         "static": set(proofs_cfg.get("bmc_static_harnesses", [])),
         "waivers": set(proofs_cfg.get("unwinding_waivers", [])),
+        "overflow_waivers": set(proofs_cfg.get("bmc_overflow_waivers", [])),
     }
     findings: list[str] = []
     for harness in harnesses:

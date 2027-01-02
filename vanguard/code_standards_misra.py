@@ -29,6 +29,7 @@ from .misra_extra import (
     check_maybe_unused_discarded_calls,
     check_misra_extra_lexical,
     check_overflow_prone_ceil_div,
+    check_sentinel_only_enum_guards,
     discover_encapsulated_member_names,
     evaluate_misra_extra_ast,
 )
@@ -265,6 +266,7 @@ def _collect_opt_misra_hits(
     opt_specs = (
         ("forbid_void_cast_calls", check_discarded_void_calls, ()),
         ("forbid_maybe_unused_call_discard", check_maybe_unused_discarded_calls, ()),
+        ("forbid_sentinel_only_enum_check", check_sentinel_only_enum_guards, ()),
         ("forbid_overflow_prone_ceil_div", check_overflow_prone_ceil_div, ()),
         ("forbid_lossy_status_collapse", check_lossy_status_collapse, (tuple(cfg.get("status_collapse_enums", ())),)),
         ("forbid_inclusive_span_overflow", check_inclusive_span_overflow, ()),

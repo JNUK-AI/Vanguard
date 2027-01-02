@@ -180,6 +180,66 @@
       "variant": "legitimate_control",
       "profiles": ["cpp23"],
       "path": "tests/rule_corpus/thread_safety_ok.cpp"
+    },
+    {
+      "fixture_id": "FX-M23-045-NEG-001",
+      "rule_id": "MISRA-M23-045",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["cpp23"],
+      "path": "tests/rule_corpus/sentinel_enum_bad.cpp",
+      "expected": {
+        "rule_id": "MISRA-M23-045",
+        "line": 3
+      }
+    },
+    {
+      "fixture_id": "FX-M23-045-POS-001",
+      "rule_id": "MISRA-M23-045",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["cpp23"],
+      "path": "tests/rule_corpus/sentinel_enum_ok.cpp"
+    },
+    {
+      "fixture_id": "FX-BMC-OVF-NEG-001",
+      "rule_id": "BMC_MISSING_OVERFLOW_CHECK",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["cpp23"],
+      "path": "tests/rule_corpus/bmc_overflow_bad.json",
+      "expected": {
+        "rule_id": "BMC_MISSING_OVERFLOW_CHECK",
+        "line": 1
+      }
+    },
+    {
+      "fixture_id": "FX-BMC-OVF-POS-001",
+      "rule_id": "BMC_MISSING_OVERFLOW_CHECK",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["cpp23"],
+      "path": "tests/rule_corpus/bmc_overflow_ok.json"
+    },
+    {
+      "fixture_id": "FX-FUZZ-INC-NEG-001",
+      "rule_id": "FUZZ_UNUSED_PROJECT_INCLUDE",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["cpp23"],
+      "path": "tests/rule_corpus/fuzz_unused_inc_bad.json",
+      "expected": {
+        "rule_id": "FUZZ_UNUSED_PROJECT_INCLUDE",
+        "line": 1
+      }
+    },
+    {
+      "fixture_id": "FX-FUZZ-INC-POS-001",
+      "rule_id": "FUZZ_UNUSED_PROJECT_INCLUDE",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["cpp23"],
+      "path": "tests/rule_corpus/fuzz_unused_inc_ok.json"
     }
   ]
 }

@@ -16,8 +16,9 @@ from .config_schema import ManifestSchemaError, _validate_doxygen_ast_profiles
 from .cpp_parser import parse_cpp_source
 from .escape_registry import _is_ephemeral_evidence_path
 from .libclang_ast import check_clang_thread_safety_file
-from .misra_extra import check_maybe_unused_discarded_calls
-from .proof_hygiene import _audit_bmc_source_linkage, _is_implication_tautology
+from .misra_extra import check_maybe_unused_discarded_calls, check_sentinel_only_enum_guards
+from .proof_hygiene import _audit_bmc_harnesses, _audit_bmc_source_linkage, _is_implication_tautology
+from .sanitisers_check import _check_target_module_calls
 from .test_matrix import _check_python_runtime_test_targets
 
 CorpusDetector = Callable[[str, pathlib.Path], list[dict[str, Any]]]
@@ -44,6 +45,33 @@ def _detect_bmc_corpus(data: dict[str, Any], fixture_name: str) -> list[dict[str
     return [{"rule_id": "BMC_UNLINKED_IMPL_SOURCE", "file": fixture_name, "line": 1} for _ in findings]
 
 
+def _detect_hygiene_or_fuzz_corpus(rule_id: str, data: dict[str, Any], fixture_name: str) -> list[dict[str, Any]]:
+    """Evaluate BMC_MISSING_OVERFLOW_CHECK and FUZZ_UNUSED_PROJECT_INCLUDE inside a temporary tree.
+
+    @satisfies REQ-VG-019-01
+    """
+    with tempfile.TemporaryDirectory(prefix="vg_hygiene_corpus_") as td:
+        root = pathlib.Path(td)
+        if rule_id == "BMC_MISSING_OVERFLOW_CHECK":
+            bmc_file = root / "bmc" / "probe_bmc.cpp"
+            bmc_file.parent.mkdir(parents=True, exist_ok=True)
+            directive = str(data.get("directive", ""))
+            bmc_file.write_text(f"{directive}\nextern unsigned nondet_uint(void);\nint main() {{ return (int)nondet_uint(); }}\n", encoding="utf-8")
+            proofs_cfg = {"require_bmc_overflow_checks": True, "bmc_overflow_check": bool(data.get("bmc_overflow_check", False)), "bmc_overflow_waivers": list(data.get("waivers", [])), "forbid_orphan_bmc": False}
+            cfg = VanguardConfig(root, root / "vanguard.toml", {"proofs": proofs_cfg})
+            findings = _audit_bmc_harnesses(cfg, [bmc_file], [])
+            return [{"rule_id": rule_id, "file": fixture_name, "line": 1} for _ in findings]
+        inc_dir = root / "include" / "demo"
+        inc_dir.mkdir(parents=True, exist_ok=True)
+        (inc_dir / "used.hpp").write_text("int used_fn();\n", encoding="utf-8")
+        (inc_dir / "unused.hpp").write_text("int unused_fn();\n", encoding="utf-8")
+        inc_lines = "\n".join(f'#include "{inc}"' for inc in data.get("includes", []))
+        fz = root / "fuzz.cpp"
+        fz.write_text(f"{inc_lines}\n{data.get('body', '')}\n", encoding="utf-8")
+        _, unused = _check_target_module_calls(root, {"include_dirs": ["include"]}, fz)
+        return [{"rule_id": rule_id, "file": fixture_name, "line": 1} for _ in unused]
+
+
 def _detect_extended_rule(rule_id: str, text: str, fixture_name: str) -> list[dict[str, Any]]:
     """Run real Vanguard validators for extended corpus fixture rule IDs.
 
@@ -52,6 +80,8 @@ def _detect_extended_rule(rule_id: str, text: str, fixture_name: str) -> list[di
     if rule_id == "TLA_IMPLICATION_TAUTOLOGY":
         return [{"rule_id": rule_id, "file": fixture_name, "line": 1}] if _is_implication_tautology(text) else []
     data = json.loads(text)
+    if rule_id in {"BMC_MISSING_OVERFLOW_CHECK", "FUZZ_UNUSED_PROJECT_INCLUDE"}:
+        return _detect_hygiene_or_fuzz_corpus(rule_id, data, fixture_name)
     if rule_id == "DUPLICATE_DOXYGEN_AST_PROFILE_DIR":
         try:
             _validate_doxygen_ast_profiles(list(data.get("ast_profiles", [])))
@@ -109,6 +139,10 @@ def _default_detector(rule_id: str, fixture_path: pathlib.Path) -> list[dict[str
     if rule_id == "MISRA-M23-044":
         unit = parse_cpp_source(text)
         hits = check_maybe_unused_discarded_calls(list(unit.masked_lines))
+        return [{"rule_id": rid, "file": fixture_path.name, "line": line} for line, rid, _msg in hits]
+    if rule_id == "MISRA-M23-045":
+        unit = parse_cpp_source(text)
+        hits = check_sentinel_only_enum_guards(list(unit.masked_lines))
         return [{"rule_id": rid, "file": fixture_path.name, "line": line} for line, rid, _msg in hits]
     if rule_id == "CPP-TS-001":
         return check_clang_thread_safety_file(fixture_path)

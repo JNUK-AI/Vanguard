@@ -237,7 +237,7 @@ package VanguardArchitecture {
         attribute proofsDeps : String = "config, proof_cache, toolchain";
         attribute python_coverageDeps : String = "";
         attribute release_assuranceDeps : String = "config, evidence_identity, evidence_schema, test_matrix, test_matrix_runtime";
-        attribute rule_corpusDeps : String = "adjudication, config, config_schema, cpp_parser, escape_registry, libclang_ast, misra_extra, proof_hygiene, rule_registry, test_matrix, test_matrix_runtime";
+        attribute rule_corpusDeps : String = "adjudication, config, config_schema, cpp_parser, escape_registry, libclang_ast, misra_extra, proof_hygiene, rule_registry, sanitisers_check, test_matrix, test_matrix_runtime";
         attribute rule_promotionDeps : String = "assurance_history, config, rule_corpus, rule_registry";
         attribute rule_registryDeps : String = "config, escape_registry";
         attribute sanitisers_checkDeps : String = "build_cache, config";
