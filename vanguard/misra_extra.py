@@ -475,6 +475,44 @@ def _check_direct_recursion_and_sizeof(node: dict[str, Any], ctx: dict[str, Any]
     return []
 
 
+def _sliced_construct_source(node: dict[str, Any]) -> tuple[str, str] | None:
+    """Return (src_ty, base_ty) when a CXXConstructExpr slices a derived operand to base_ty.
+
+    @satisfies REQ-VG-013-24
+    """
+    base_ty = _desugared_type(node.get("type", {}))
+    if not base_ty:
+        return None
+    for child in node.get("inner", ()):
+        if not isinstance(child, dict) or child.get("kind") != "ImplicitCastExpr":
+            continue
+        if child.get("castKind") != "DerivedToBase" or _desugared_type(child.get("type", {})) != base_ty:
+            continue
+        inner = [sub for sub in child.get("inner", ()) if isinstance(sub, dict)]
+        src_ty = _desugared_type(inner[0].get("type", {})) if inner else ""
+        if src_ty and src_ty != base_ty:
+            return src_ty, base_ty
+    return None
+
+
+def _check_throw_object_slicing(node: dict[str, Any], ctx: dict[str, Any]) -> list[tuple[int, str, str]]:
+    """Flag CXXThrowExpr nodes that slice a derived exception object to a base type by value.
+
+    @satisfies REQ-VG-013-24
+    """
+    if node.get("kind") != "CXXThrowExpr" or _is_external_node(node, ctx):
+        return []
+    stack = [c for c in node.get("inner", ()) if isinstance(c, dict)]
+    while stack:
+        cur = stack.pop()
+        if cur.get("kind") == "CXXConstructExpr":
+            hit = _sliced_construct_source(cur)
+            if hit is not None:
+                return [(0, "CPP_THROW_OBJECT_SLICING", f"Throw expression slices '{hit[0]}' to base '{hit[1]}' by value.")]
+        stack.extend(c for c in cur.get("inner", ()) if isinstance(c, dict))
+    return []
+
+
 def evaluate_misra_extra_ast(
     node: dict[str, Any],
     ctx: dict[str, Any],
@@ -491,4 +529,5 @@ def evaluate_misra_extra_ast(
     hits.extend(_check_noexcept_lifetime(node))
     hits.extend(_check_shadowing_and_ambiguous_names(node, ctx))
     hits.extend(_check_direct_recursion_and_sizeof(node, ctx))
+    hits.extend(_check_throw_object_slicing(node, ctx))
     return hits

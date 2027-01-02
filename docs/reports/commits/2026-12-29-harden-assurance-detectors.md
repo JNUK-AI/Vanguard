@@ -63,3 +63,12 @@ xychart-beta
 | `tests/test_assurance_gates.py` | +56 | -0 | 56 |
 | `tests/test_proof_hygiene.py` | +53 | -0 | 53 |
 | `vanguard/proof_hygiene.py` | +2 | -2 | 4 |
+
+## 5. Verification Evidence
+
+Verification checks covering commit `a53b90a` execute inside `tools/vanguard`:
+
+- `tests/test_assurance_gates.py` verifies `SysML` port-binding checks, unused fuzz include detection, and cross-gate `src/` entrypoint checks.
+- `tests/test_proof_hygiene.py` verifies active-text enum coverage checks ignoring dead tuples and `TLA+` comments.
+- `python3 vanguard.py dag .`, `python3 vanguard.py code-standards .`, and `python3 vanguard.py ste100 .` confirm module layering, Clean Code compliance, and British English / SI unit prose.
+

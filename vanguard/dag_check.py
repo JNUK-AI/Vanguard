@@ -18,7 +18,7 @@ DAG_ATTR_RE = re.compile(r'^\s*attribute\s+([a-z0-9_]+)Deps\s*:\s*String\s*=\s*"
 def load_allowed_edges(sysml_path: pathlib.Path, spec_name: str = "ModuleDagSpec") -> dict[str, set[str]]:
     """Parse allowed module dependency edges from a SysML v2 part def.
 
-    @satisfies REQ-VG-007
+    @satisfies REQ-VG-007-01
     """
     if not sysml_path.is_file():
         raise RuntimeError(f"Missing SysML DAG model: {sysml_path}")
@@ -44,7 +44,7 @@ def check_library_isolation(
 ) -> list[str]:
     """Verify reusable sub-libraries do not include forbidden application headers.
 
-    @satisfies REQ-VG-007
+    @satisfies REQ-VG-007-01
     """
     base = root / lib_dir_rel
     if not base.exists():
@@ -70,7 +70,7 @@ def _check_file_dependencies(
 ) -> list[str]:
     """Check #include directives in a single source file against allowed module edges.
 
-    @satisfies REQ-VG-007
+    @satisfies REQ-VG-007-01
     """
     violations: list[str] = []
     for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
@@ -95,7 +95,7 @@ _PORT_LINK_RE = re.compile(
 def _strip_sysml_comments(text: str) -> str:
     """Strip SysML line and block comments before structural port parsing.
 
-    @satisfies REQ-VG-007
+    @satisfies REQ-VG-007-02
     """
     return re.sub(r"//[^\n]*|/\*.*?\*/", "", text, flags=re.DOTALL)
 
@@ -108,7 +108,7 @@ def _check_composition_bindings(
 ) -> list[str]:
     """Check one composition block for undefined, mismatched, or unconnected ports.
 
-    @satisfies REQ-VG-007
+    @satisfies REQ-VG-007-02
     """
     inst_types = {m.group(1): m.group(2) for m in _PART_INST_RE.finditer(body)}
     bound: set[str] = set()
@@ -138,7 +138,7 @@ def _check_composition_bindings(
 def _validate_port_bindings(sysml_rel: str, text: str) -> list[str]:
     """Validate that every composed module port is bound with matching base port types.
 
-    @satisfies REQ-VG-007
+    @satisfies REQ-VG-007-02
     """
     clean = _strip_sysml_comments(text)
     part_ports: dict[str, dict[str, str]] = {}
@@ -170,7 +170,7 @@ def _check_dag_completeness(
 ) -> list[str]:
     """Flag unused declared DAG edges and unconnected or mismatched SysML ports when opted in.
 
-    @satisfies REQ-VG-007
+    @satisfies REQ-VG-007-02
     """
     findings: list[str] = []
     if bool(dag_cfg.get("forbid_unused_dag_edges", False)):
@@ -190,7 +190,7 @@ def _check_dag_completeness(
 def _check_module_dag(root: pathlib.Path, dag_cfg: dict[str, Any]) -> list[str]:
     """Scan configured source roots for module include DAG violations.
 
-    @satisfies REQ-VG-007
+    @satisfies REQ-VG-007-01
     """
     spec_name = str(dag_cfg.get("spec_name", "ModuleDagSpec"))
     allowed = load_allowed_edges(root / str(dag_cfg["sysml_file"]), spec_name)
@@ -226,7 +226,7 @@ def _check_module_dag(root: pathlib.Path, dag_cfg: dict[str, Any]) -> list[str]:
 def _find_dag_cycles(allowed: dict[str, set[str]]) -> list[str]:
     """Detect cycles in the declared module dependency graph.
 
-    @satisfies REQ-VG-007
+    @satisfies REQ-VG-007-01
     """
     colour: dict[str, int] = {}
     violations: list[str] = []
@@ -250,7 +250,7 @@ def _find_dag_cycles(allowed: dict[str, set[str]]) -> list[str]:
 def _extract_python_imports(path: pathlib.Path, pkg_name: str) -> list[tuple[int, str]]:
     """Return intra-package (lineno, module) imports from a Python source file.
 
-    @satisfies REQ-VG-007
+    @satisfies REQ-VG-007-02
     """
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     imports: list[tuple[int, str]] = []
@@ -273,7 +273,7 @@ def _extract_python_imports(path: pathlib.Path, pkg_name: str) -> list[tuple[int
 def _check_python_import_dag(root: pathlib.Path, dag_cfg: dict[str, Any]) -> list[str]:
     """Scan a configured Python package for intra-package import DAG violations.
 
-    @satisfies REQ-VG-007
+    @satisfies REQ-VG-007-02
     """
     pkg_rel = str(dag_cfg["python_package"]).strip().strip("/")
     spec_name = str(dag_cfg.get("spec_name", "ModuleDagSpec"))
@@ -300,7 +300,7 @@ def _check_python_import_dag(root: pathlib.Path, dag_cfg: dict[str, Any]) -> lis
 def run_dag_check(config: VanguardConfig) -> int:
     """Run configured module DAG and reusable-library isolation checks.
 
-    @satisfies REQ-VG-007
+    @satisfies REQ-VG-007-01
     """
     root = config.source_root
     dag_cfg = config.dag

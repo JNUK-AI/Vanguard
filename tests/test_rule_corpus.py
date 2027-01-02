@@ -31,8 +31,18 @@ class RuleCorpusAndAdjudicationTests(unittest.TestCase):
     def test_repo_corpus_passes_cli(self) -> None:
         """Repository rule corpus passes rule-test with exit code 0."""
         self.assertEqual(run_rule_test_cli(REPO_ROOT), 0)
-        for rid in ("CC-005", "SMT_TAUTOLOGICAL_PROVE_CALL", "NORMATIVE_URI_SENTENCE_MATCH", "STATEFUL_FUZZ_SYMBOL_COVERAGE", "HEADER_SELF_CONTAINMENT"):
-            prof = "cpp23" if rid in {"STATEFUL_FUZZ_SYMBOL_COVERAGE", "HEADER_SELF_CONTAINMENT"} else "python"
+        for rid in (
+            "CC-005",
+            "SMT_TAUTOLOGICAL_PROVE_CALL",
+            "NORMATIVE_URI_SENTENCE_MATCH",
+            "STATEFUL_FUZZ_SYMBOL_COVERAGE",
+            "HEADER_SELF_CONTAINMENT",
+            "CPP_THROW_OBJECT_SLICING",
+            "PY_ARCHIVE_PATH_TRAVERSAL",
+            "PY_UNBOUNDED_NETWORK_CALL",
+            "ESCAPE_FILENAME_ID_MISMATCH",
+        ):
+            prof = "cpp23" if rid in {"STATEFUL_FUZZ_SYMBOL_COVERAGE", "HEADER_SELF_CONTAINMENT", "CPP_THROW_OBJECT_SLICING"} else "python"
             self.assertEqual(run_rule_test_cli(REPO_ROOT, rule_id=rid, profile=prof), 0)
 
     def test_exact_diagnostic_matching_rejects_wrong_rule_or_line(self) -> None:

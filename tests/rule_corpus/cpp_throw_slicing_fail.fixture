@@ -1,0 +1,4 @@
+#include <stdexcept>
+void slice_bad(bool cond) {
+    throw cond ? std::range_error("a") : std::runtime_error("b");
+}

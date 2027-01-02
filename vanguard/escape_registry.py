@@ -126,6 +126,19 @@ def _missing_offline_paths(source_root: pathlib.Path, paths: list[Any], label: s
     return errors
 
 
+def _check_escape_filename_id(record: dict[str, Any], name: str) -> list[str]:
+    """Reject ESC-* filenames whose stem differs from the record escape_id.
+
+    @satisfies REQ-VG-018-01
+    """
+    src = str(record.get("_source_file", "")).strip()
+    eid = str(record.get("escape_id", "")).strip()
+    stem = pathlib.PurePosixPath(src).stem if src else ""
+    if stem.upper().startswith("ESC-") and eid and stem != eid:
+        return [f"{name}: ESCAPE_FILENAME_ID_MISMATCH: filename stem '{stem}' does not match escape_id '{eid}'"]
+    return []
+
+
 def validate_escape_schema(record: dict[str, Any], source_root: pathlib.Path) -> list[str]:
     """Validate versioned escape fields, offline evidence references, and exposure class.
 
@@ -137,6 +150,7 @@ def validate_escape_schema(record: dict[str, Any], source_root: pathlib.Path) ->
         for field in _REQUIRED_FIELDS
         if record.get(field) is None or (isinstance(record.get(field), str) and not str(record.get(field)).strip())
     ]
+    errors.extend(_check_escape_filename_id(record, name))
     exposure = str(record.get("exposure_class", ""))
     if exposure and exposure not in {"pre_release", "post_release"}:
         errors.append(f"{name}: invalid exposure_class {exposure!r} (use 'pre_release' or 'post_release')")

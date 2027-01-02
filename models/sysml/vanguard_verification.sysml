@@ -735,9 +735,45 @@ package VanguardVerification {
     }
 
     verification def VerifyModuleDagAndIsolation {
-        doc /* Traces module include DAG and library isolation checks to SMT and unit tests. */
+        doc /* Parent trace for module include DAG, SysML port binding, Python import DAG, and library isolation checks. */
         @VerificationTrace {
             requirementId = "REQ-VG-007";
+            subsystem = "Architecture";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/dag_check.py";
+            smtProof = "verification/smt/dag_isolation_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_vanguard.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifyModuleIncludeAndIsolationChecks {
+        doc /* Traces C++ module include graph, cycle detection, and library isolation checks to SMT and unit tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-007-01";
+            parentRequirementId = "REQ-VG-007";
+            subsystem = "Architecture";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/dag_check.py";
+            smtProof = "verification/smt/dag_isolation_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_vanguard.py";
+            testCategories = "unit";
+            testTargets = "unit_core";
+        }
+    }
+
+    verification def VerifySysmlPortAndPythonImportDagChecks {
+        doc /* Traces SysML port binding, unused DAG edge, and Python package import DAG checks to SMT and unit tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-007-02";
+            parentRequirementId = "REQ-VG-007";
             subsystem = "Architecture";
             status = "verified";
             targetPhase = "Phase 1";
@@ -1912,6 +1948,24 @@ package VanguardVerification {
             runtimeTest = "tests/test_assurance_gates.py";
             testCategories = "unit, coverage";
             testTargets = "unit_core, coverage_python";
+        }
+    }
+
+    verification def VerifyCodeStandardsInventoryAndPythonSafety {
+        doc /* Traces suppression ceilings, source entrypoint checks, safe archive extraction, and network timeouts to unit and security tests. */
+        @VerificationTrace {
+            requirementId = "REQ-VG-013-26";
+            parentRequirementId = "REQ-VG-013";
+            subsystem = "Standards";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "vanguard/code_standards.py";
+            smtProof = "verification/smt/code_standards_soundness.py";
+            bmcProof = "";
+            tlaModel = "";
+            runtimeTest = "tests/test_code_standards.py";
+            testCategories = "unit, security";
+            testTargets = "unit_core, security_static";
         }
     }
 

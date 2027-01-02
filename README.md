@@ -370,7 +370,7 @@ python3 vanguard.py incident-eval .
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): Pipeline stages, module map, traceability layers, test matrix, and proof summary.
 - [AGENTS.md](AGENTS.md): Contributor and agent workflow, requirement ownership map, and mandatory checks.
-- [verification/CORRESPONDENCE_AUDIT.md](verification/CORRESPONDENCE_AUDIT.md): Level 1 formal verification correspondence matrix for all `275` requirements.
+- [verification/CORRESPONDENCE_AUDIT.md](verification/CORRESPONDENCE_AUDIT.md): Level 1 formal verification correspondence matrix for all `278` requirements.
 - [docs/guides/incident-escalation-migration.md](docs/guides/incident-escalation-migration.md): Opt-in migration guide for automatic incident escalation in consuming repositories.
 - [docs/guides/evidence-migration.md](docs/guides/evidence-migration.md): Migration guide from legacy v1 reports to typed v2 release bundles.
 - [docs/guides/offline-environment-operator.md](docs/guides/offline-environment-operator.md): Offline `OCI` environment build, inventory, and qualification operator guide.

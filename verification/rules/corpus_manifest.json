@@ -220,6 +220,86 @@
       "variant": "legitimate_control",
       "profiles": ["cpp23"],
       "path": "tests/rule_corpus/header_self_containment_pass.json"
+    },
+    {
+      "fixture_id": "FX-CTOS-NEG-001",
+      "rule_id": "CPP_THROW_OBJECT_SLICING",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["cpp23"],
+      "path": "tests/rule_corpus/cpp_throw_slicing_fail.fixture",
+      "expected": {
+        "rule_id": "CPP_THROW_OBJECT_SLICING",
+        "line": 3
+      }
+    },
+    {
+      "fixture_id": "FX-CTOS-POS-001",
+      "rule_id": "CPP_THROW_OBJECT_SLICING",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["cpp23"],
+      "path": "tests/rule_corpus/cpp_throw_slicing_pass.fixture"
+    },
+    {
+      "fixture_id": "FX-PAPT-NEG-001",
+      "rule_id": "PY_ARCHIVE_PATH_TRAVERSAL",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["python"],
+      "path": "tests/rule_corpus/py_archive_traversal_fail.fixture",
+      "expected": {
+        "rule_id": "PY_ARCHIVE_PATH_TRAVERSAL",
+        "line": 5
+      }
+    },
+    {
+      "fixture_id": "FX-PAPT-POS-001",
+      "rule_id": "PY_ARCHIVE_PATH_TRAVERSAL",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["python"],
+      "path": "tests/rule_corpus/py_archive_traversal_pass.fixture"
+    },
+    {
+      "fixture_id": "FX-PUNC-NEG-001",
+      "rule_id": "PY_UNBOUNDED_NETWORK_CALL",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["python"],
+      "path": "tests/rule_corpus/py_unbounded_net_fail.fixture",
+      "expected": {
+        "rule_id": "PY_UNBOUNDED_NETWORK_CALL",
+        "line": 4
+      }
+    },
+    {
+      "fixture_id": "FX-PUNC-POS-001",
+      "rule_id": "PY_UNBOUNDED_NETWORK_CALL",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["python"],
+      "path": "tests/rule_corpus/py_unbounded_net_pass.fixture"
+    },
+    {
+      "fixture_id": "FX-EFIM-NEG-001",
+      "rule_id": "ESCAPE_FILENAME_ID_MISMATCH",
+      "kind": "negative",
+      "variant": "minimal_failing",
+      "profiles": ["python", "cpp23"],
+      "path": "tests/rule_corpus/escape_filename_id_fail.json",
+      "expected": {
+        "rule_id": "ESCAPE_FILENAME_ID_MISMATCH",
+        "line": 1
+      }
+    },
+    {
+      "fixture_id": "FX-EFIM-POS-001",
+      "rule_id": "ESCAPE_FILENAME_ID_MISMATCH",
+      "kind": "positive",
+      "variant": "legitimate_control",
+      "profiles": ["python", "cpp23"],
+      "path": "tests/rule_corpus/escape_filename_id_pass.json"
     }
   ]
 }

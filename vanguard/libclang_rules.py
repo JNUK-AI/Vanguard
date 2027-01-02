@@ -39,6 +39,7 @@ _CK_CXX_REINTERPRET_CAST = 126
 _CK_CXX_CONST_CAST = 127
 _CK_CXX_FUNCTIONAL_CAST = 128
 _CK_CXX_THIS_EXPR = 132
+_CK_CXX_THROW_EXPR = 133
 _CK_UNARY_EXPR = 136
 _CK_LAMBDA_EXPR = 144
 _CK_COMPOUND_STMT = 202
@@ -699,6 +700,39 @@ def _check_shadow_and_recursion(api: LibClangApi, cursor: CXCursor, ctx: dict[st
     return hits
 
 
+def _is_sliced_copy_arg(api: LibClangApi, arg: CXCursor, base_ty: str) -> str:
+    """Return the derived source type when a constructor argument slices to base_ty.
+
+    @satisfies REQ-VG-013-17
+    """
+    if arg.kind != _CK_UNEXPOSED_EXPR or _norm_type(api, api.get_cursor_type(arg)) != base_ty:
+        return ""
+    akids = api.children(arg)
+    src_ty = _norm_type(api, api.get_cursor_type(akids[0])) if akids else ""
+    return src_ty if src_ty and src_ty != base_ty else ""
+
+
+def _check_throw_slicing(api: LibClangApi, cursor: CXCursor) -> list[tuple[int, str, str]]:
+    """Detect throw expressions that slice a derived exception to a base type by value.
+
+    @satisfies REQ-VG-013-17
+    """
+    if cursor.kind != _CK_CXX_THROW_EXPR:
+        return []
+    for desc in api.descendants(cursor):
+        if desc.kind != _CK_CALL_EXPR:
+            continue
+        ref = api.get_referenced(desc)
+        if ref.kind != _CK_CONSTRUCTOR or not (api.is_copy_ctor(ref) or api.is_move_ctor(ref)):
+            continue
+        base_ty = _norm_type(api, api.get_cursor_type(desc))
+        for arg in api.children(desc):
+            src_ty = _is_sliced_copy_arg(api, arg, base_ty)
+            if src_ty:
+                return [(0, "CPP_THROW_OBJECT_SLICING", f"Throw expression slices '{src_ty}' to base '{base_ty}' by value.")]
+    return []
+
+
 def evaluate_cursor_rules(
     api: LibClangApi,
     cursor: CXCursor,
@@ -725,4 +759,5 @@ def evaluate_cursor_rules(
     hits.extend(_check_operators_safety(api, cursor))
     hits.extend(_check_sizeof_side_effects(api, cursor, prov, ctx))
     hits.extend(_check_shadow_and_recursion(api, cursor, ctx))
+    hits.extend(_check_throw_slicing(api, cursor))
     return hits

@@ -145,7 +145,7 @@ def provision_tlc(tools_dir: pathlib.Path, force: bool) -> dict[str, str]:
         jar_dst.unlink()
     if not jar_dst.exists():
         print(f"Downloading {TLC_JAR_URL} -> {jar_dst} ...")
-        with urllib.request.urlopen(TLC_JAR_URL) as resp, jar_dst.open("wb") as out:
+        with urllib.request.urlopen(TLC_JAR_URL, timeout=30) as resp, jar_dst.open("wb") as out:
             shutil.copyfileobj(resp, out)
 
     sha = sha256_file(jar_dst)

@@ -12,9 +12,14 @@ from collections.abc import Callable
 from typing import Any
 
 from .clang_ast import ClangAstOptions, _check_standalone_headers
+from .code_standards import (
+    analyse_cpp_misra_clang_ast,
+    analyse_python_clean_code,
+    resolve_code_standards_config,
+)
 from .config import VanguardConfig
 from .config_schema import ManifestSchemaError, _validate_doxygen_ast_profiles
-from .escape_registry import _is_ephemeral_evidence_path
+from .escape_registry import _check_escape_filename_id, _is_ephemeral_evidence_path
 from .proof_hygiene import _audit_bmc_source_linkage, _is_implication_tautology
 from .sanitisers_check import _check_required_fuzz_symbols
 from .smt_hygiene import _callee_name, _has_vacuous_mutant_pattern, _is_tautological_bindings, _top_level_bindings
@@ -121,12 +126,41 @@ def _detect_extended_rules(rule_id: str, fixture_path: pathlib.Path) -> list[dic
     return []
 
 
+def _detect_standards_or_escape_rule(rule_id: str, fixture_path: pathlib.Path) -> list[dict[str, Any]]:
+    """Run code-standards or escape filename validators against isolated corpus fixtures.
+
+    @satisfies REQ-VG-019-01
+    """
+    text = fixture_path.read_text(encoding="utf-8")
+    if rule_id == "ESCAPE_FILENAME_ID_MISMATCH":
+        data = json.loads(text)
+        errs = _check_escape_filename_id({"_source_file": data["source_file"], "escape_id": data["escape_id"]}, fixture_path.name)
+        return [{"rule_id": rule_id, "file": fixture_path.name, "line": 1} for _ in errs]
+    cfg = resolve_code_standards_config(VanguardConfig(fixture_path.parent, None, {}))
+    suffix = ".cpp" if rule_id == "CPP_THROW_OBJECT_SLICING" else ".py"
+    sample = fixture_path.parent / f"sample{suffix}"
+    sample.write_text(text, encoding="utf-8")
+    hits = (
+        analyse_cpp_misra_clang_ast([sample], fixture_path.parent, cfg, {})
+        if suffix == ".cpp"
+        else analyse_python_clean_code(sample, fixture_path.parent, cfg)
+    )
+    return [{"rule_id": h.rule_id, "file": fixture_path.name, "line": h.line} for h in hits if h.rule_id == rule_id]
+
+
 def _default_detector(rule_id: str, fixture_path: pathlib.Path) -> list[dict[str, Any]]:
     """Run deterministic built-in corpus checks for Python AST and JSON gate fixtures.
 
     @satisfies REQ-VG-019-01
     """
     text = fixture_path.read_text(encoding="utf-8")
+    if rule_id in {
+        "CPP_THROW_OBJECT_SLICING",
+        "PY_ARCHIVE_PATH_TRAVERSAL",
+        "PY_UNBOUNDED_NETWORK_CALL",
+        "ESCAPE_FILENAME_ID_MISMATCH",
+    }:
+        return _detect_standards_or_escape_rule(rule_id, fixture_path)
     if rule_id == "CC-005":
         tree = ast.parse(text, filename=fixture_path.name)
         return [{"rule_id": "CC-005", "file": fixture_path.name, "line": int(node.lineno)} for node in ast.walk(tree) if isinstance(node, ast.ExceptHandler) and node.type is None]

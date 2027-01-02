@@ -90,6 +90,22 @@ class EscapeRegistryTests(unittest.TestCase):
                 self.assertFalse(ok_e)
                 self.assertTrue(any("ephemeral or non-portable" in e for e in errs_e), (bad_ref, errs_e))
 
+    def test_escape_filename_id_mismatch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "vanguard.toml").write_text('[project]\nname = "demo"\n', encoding="utf-8")
+            (root / "tests.py").write_text("# test\n", encoding="utf-8")
+            edir = root / "verification" / "escapes"
+            edir.mkdir(parents=True)
+            cfg = load_config(root)
+            (edir / "ESC-2027-007.json").write_text(json.dumps(_valid_escape("ESC-2027-006")), encoding="utf-8")
+            ok_m, errs_m, _ = audit_escape_registry(cfg, edir, known_obligations={"REQ-VG-016-01"})
+            self.assertFalse(ok_m)
+            self.assertTrue(any("ESCAPE_FILENAME_ID_MISMATCH" in e for e in errs_m), errs_m)
+            (edir / "ESC-2027-007.json").write_text(json.dumps(_valid_escape("ESC-2027-007")), encoding="utf-8")
+            ok_ok, errs_ok, _ = audit_escape_registry(cfg, edir, known_obligations={"REQ-VG-016-01"})
+            self.assertTrue(ok_ok, errs_ok)
+
     def test_repo_escape_record_passes_cli(self) -> None:
         self.assertEqual(vanguard_main(["escape-check", str(ROOT)]), 0)
 

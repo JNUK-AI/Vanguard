@@ -241,7 +241,7 @@ def _check_normative_uri_sentences(
         return
     for req in requirements:
         uri = str(req["normative_ref"].get("uri", "")).strip()
-        if not uri or uri.startswith(("http://", "https://")):
+        if not uri or uri.startswith(("http://", "https://")):  # sec-allow scheme-check
             continue
         target = source_root / uri.split("#", 1)[0]
         if not target.is_file():

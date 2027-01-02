@@ -251,6 +251,9 @@ class ProofHygieneAndVacuityTests(unittest.TestCase):
             self.assertTrue(any("SMT_TAUTOLOGICAL_PROVE_CALL" in e for e in audit_smt_hygiene(load_config(root), rows)[1]))
             (smt_dir / "p.py").write_text("from z3 import *\na = Bool('a')\nprove('bad', a, a, And(a, Bool('fresh_m')))\ns = Solver()\n# sat unsat\n", encoding="utf-8")
             self.assertTrue(any("SMT_TAUTOLOGICAL_PROVE_CALL" in e for e in audit_smt_hygiene(load_config(root), rows)[1]))
+            for bad_expr in ("Implies(a, a)", "And(a, False)", "And(a, BoolVal(False))"):
+                (smt_dir / "p.py").write_text(f"from z3 import *\na = Bool('a')\nprove('bad', {bad_expr}, a, a)\ns = Solver()\n# sat unsat\n", encoding="utf-8")
+                self.assertTrue(any("SMT_TAUTOLOGICAL_PROVE_CALL" in e for e in audit_smt_hygiene(load_config(root), rows)[1]), bad_expr)
             (smt_dir / "p.py").write_text("from z3 import *\nx = Int('x')\nprove('ok', And(x >= 0, x < 0), x == 1, And(x == -1, Not(x >= 0)))\ns = Solver()\nassert s.check() == sat\nassert s.check() == unsat\n", encoding="utf-8")
             self.assertEqual(audit_smt_hygiene(load_config(root), rows), (1, []))
 

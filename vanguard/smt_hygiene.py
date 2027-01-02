@@ -78,26 +78,35 @@ def _is_claim_not_mutant_and(node: ast.Call) -> bool:
 
 
 def _is_tautological_bindings(bindings: dict[str, ast.expr], tree: ast.Module | None = None) -> bool:
-    """Return True when claim duplicates domain or an And call has complementary conjuncts.
+    """Return True when claim duplicates domain or an And/Implies call is tautological.
 
     @satisfies REQ-VG-005-07
     """
-    if "domain" in bindings and "claim" in bindings:
-        dom_dump = ast.dump(bindings["domain"], include_attributes=False)
-        claim_dump = ast.dump(bindings["claim"], include_attributes=False)
-        dom_conj = _and_conjunct_dumps(bindings["domain"])
-        if dom_dump == claim_dump or set(_and_conjunct_dumps(bindings["claim"])).issubset(set(dom_conj)):
+    if {"domain", "claim"}.issubset(bindings):
+        dom_conj = set(_and_conjunct_dumps(bindings["domain"]))
+        if set(_and_conjunct_dumps(bindings["claim"])).issubset(dom_conj):
             return True
     if tree is None:
         return False
+    false_dumps = {
+        "Constant(value=False)",
+        "Call(func=Name(id='BoolVal', ctx=Load()), args=[Constant(value=False)])",
+        "Call(func=Attribute(value=Name(id='z3', ctx=Load()), attr='BoolVal', ctx=Load()), args=[Constant(value=False)])",
+    }
     for call in ast.walk(tree):
-        if not isinstance(call, ast.Call) or _callee_name(call.func) != "And":
+        if not isinstance(call, ast.Call):
+            continue
+        cname = _callee_name(call.func)
+        if cname == "Implies" and len(call.args) == 2 and ast.dump(call.args[0], include_attributes=False) == ast.dump(call.args[1], include_attributes=False):
+            return True
+        if cname != "And":
             continue
         dumps = {ast.dump(arg, include_attributes=False) for arg in call.args}
         neg_hits = {f"Call(func=Name(id='Not', ctx=Load()), args=[{d}])" for d in dumps}
-        eq_flips = {m.replace("ops=[Eq()]", "ops=[NotEq()]") for m in dumps if "ops=[Eq()]" in m}
-        eq_swaps = {re.sub(r"Compare\(left=(.+?), ops=\[Eq\(\)\], comparators=\[(.+?)\]\)$", r"Compare(left=\2, ops=[NotEq()], comparators=[\1])", m) for m in dumps if "ops=[Eq()]" in m}
-        if dumps & (neg_hits | eq_flips | eq_swaps):
+        eq_dumps = [m for m in dumps if m.startswith("Compare(") and "ops=[Eq()]" in m]
+        eq_flips = {m.replace("ops=[Eq()]", "ops=[NotEq()]") for m in eq_dumps}
+        eq_swaps = {re.sub(r"^Compare\(left=(.+?), ops=\[Eq\(\)\], comparators=\[(.+?)\]\)$", r"Compare(left=\2, ops=[NotEq()], comparators=[\1])", m) for m in eq_dumps}
+        if dumps & (false_dumps | neg_hits | eq_flips | eq_swaps):
             return True
     return False
 

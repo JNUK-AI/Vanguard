@@ -4,7 +4,7 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 
 ## Executive Summary
 
-- Total traced requirements: **275**.
+- Total traced requirements: **278**.
 - `verified` requirements backed only by `VanguardGatePipeline.tla` (no `SMT` or `BMC` proof): `REQ-VG-002`, `REQ-VG-002-01`, `REQ-VG-002-02`, `REQ-VG-002-03`, `REQ-VG-006-01`, `REQ-VG-006-02`, `REQ-VG-006-05`.
 - `vanguard.toml` runs aggregate `SMT` scripts rather than `per_requirement = true` (`verification/check_obligation.py`).
 - Every `SMT` script verifies symbolic invariants; it does not prove Python runtime equivalence.
@@ -57,6 +57,8 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 | `REQ-VG-006-16` | `vanguard/cli.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_consumer_portfolio.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
 | `REQ-VG-006-17` | `vanguard/cli.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_incident_policy.py` | `Python` 3.11+, `OS`, `Git` | `runtime` |
 | `REQ-VG-007` | `vanguard/dag_check.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_vanguard.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
+| `REQ-VG-007-01` | `vanguard/dag_check.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_vanguard.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
+| `REQ-VG-007-02` | `vanguard/dag_check.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_vanguard.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-008` | `vanguard/ste100_check.py, vanguard/ste100_prose.py, vanguard/ste100_uk_si.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_vanguard.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-008-01` | `vanguard/ste100_prose.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_vanguard.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
 | `REQ-VG-008-02` | `vanguard/ste100_uk_si.py` | runtime test, `TCB` audit | none | Heuristic or wrapper audited via unit, fuzz, and mutation tests inside `TCB`. | `tests/test_integration_gates.py` | `Python` 3.11+, `OS`, `Git` | `audited_tcb` |
@@ -122,6 +124,7 @@ This audit records Level 1 formal verification evidence and explicit scope limit
 | `REQ-VG-013-23` | `vanguard/libclang_abi.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_code_standards.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-013-24` | `vanguard/misra_extra.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_code_standards.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-013-25` | `vanguard/misra_extra.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_assurance_gates.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
+| `REQ-VG-013-26` | `vanguard/code_standards.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_code_standards.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-014` | `vanguard/project_init.py, vanguard/project_init_templates.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_system_workflow.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-014-01` | `vanguard/project_init.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_code_standards.py` | `Python` 3.11+, `OS`, `Git` | `verified` |
 | `REQ-VG-014-02` | `vanguard/project_init.py` | runtime test | none | Runtime behaviour verified directly through automated tests. | `tests/test_system_workflow.py` | `Python` 3.11+, `OS`, `Git` | `verified` |

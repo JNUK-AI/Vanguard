@@ -6,7 +6,7 @@ This guide defines the mandatory rules for agents and contributors working in Va
 
 - **Model First:** Update `models/sysml/*.sysml` before changing requirements, modules, or verification logic.
 - **Strict Zero-Orphan Traceability:** Trace every Python file in `vanguard/`, `scripts/`, `vanguard.py`, and `verification/check_obligation.py` to a requirement or `verification/TCB.md`.
-- **Leaf Symbol Binding:** Add `@satisfies REQ-VG-XXX-YY` (or standalone `REQ-VG-004`/`REQ-VG-007`) to every top-level function, class, and method docstring.
+- **Leaf Symbol Binding:** Add `@satisfies REQ-VG-XXX-YY` (or standalone `REQ-VG-004`) to every top-level function, class, and method docstring.
 - **Granular Requirements:** Keep every requirement to one `shall` sentence of `<= 25` words with bounded leaf fan-out (`<= 1` file, `<= 10` symbols).
 - **Standard Library Only:** Keep `vanguard/` strictly on Python 3.11+ standard library modules.
 - **British English and SI Units:** Write all identifiers, docstrings, comments, `SysML` models, diagnostics, and docs in British English with metric SI units.
@@ -22,13 +22,13 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-004` | standalone leaf | `vanguard/abi.py` | `verified` |
 | `REQ-VG-005` | `REQ-VG-005-01`..`REQ-VG-005-09` | `vanguard/proofs.py`, `vanguard/proof_hygiene.py`, `vanguard/smt_hygiene.py`, `verification/check_obligation.py` | `verified` |
 | `REQ-VG-006` | `REQ-VG-006-01`..`REQ-VG-006-17` | `vanguard/cli.py`, `vanguard.py`, `vanguard/config.py`, `vanguard/config_schema.py`, `vanguard/config_schema_tables.py`, `vanguard/release_assurance.py` | `verified` / `runtime` |
-| `REQ-VG-007` | standalone leaf | `vanguard/dag_check.py` | `verified` |
+| `REQ-VG-007` | `REQ-VG-007-01`, `REQ-VG-007-02` | `vanguard/dag_check.py` | `verified` |
 | `REQ-VG-008` | `REQ-VG-008-01`..`REQ-VG-008-05` | `vanguard/ste100_check.py`, `vanguard/ste100_prose.py`, `vanguard/ste100_uk_si.py` | `audited_tcb` |
 | `REQ-VG-009` | `REQ-VG-009-01`..`REQ-VG-009-06` | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py` | `audited_tcb` |
 | `REQ-VG-010` | `REQ-VG-010-01`..`REQ-VG-010-03` | `vanguard/hooks.py`, `vanguard/__init__.py` | `audited_tcb` |
 | `REQ-VG-011` | `REQ-VG-011-01`..`REQ-VG-011-15` | `vanguard/test_matrix.py`, `vanguard/test_matrix_drivers.py`, `vanguard/test_matrix_audit.py`, `vanguard/test_matrix_runtime.py`, `vanguard/assurance_drivers.py`, `vanguard/mutation_control.py`, `vanguard/svg_accessibility.py`, `vanguard/python_coverage.py` | `verified` |
 | `REQ-VG-012` | `REQ-VG-012-01`..`REQ-VG-012-05` | `vanguard/commit_report.py`, `vanguard/commit_report_validate.py`, `vanguard/commit_report_scaffold.py` | `verified` |
-| `REQ-VG-013` | `REQ-VG-013-01`..`REQ-VG-013-25` | `vanguard/code_standards.py`, `vanguard/code_standards_misra.py`, `vanguard/code_standards_const.py`, `vanguard/cpp_parser.py`, `vanguard/clang_ast.py`, `vanguard/misra_extra.py`, `vanguard/libclang_abi.py`, `vanguard/libclang_ast.py`, `vanguard/libclang_rules.py` | `verified` |
+| `REQ-VG-013` | `REQ-VG-013-01`..`REQ-VG-013-26` | `vanguard/code_standards.py`, `vanguard/code_standards_misra.py`, `vanguard/code_standards_const.py`, `vanguard/cpp_parser.py`, `vanguard/clang_ast.py`, `vanguard/misra_extra.py`, `vanguard/libclang_abi.py`, `vanguard/libclang_ast.py`, `vanguard/libclang_rules.py` | `verified` |
 | `REQ-VG-014` | `REQ-VG-014-01`..`REQ-VG-014-03` | `vanguard/project_init.py`, `vanguard/project_init_templates.py` | `verified` |
 | `REQ-VG-015` | `REQ-VG-015-01`..`REQ-VG-015-18` | `vanguard/workbench_*.py`, `vanguard/workbench_assets/*` | `verified` / `runtime` |
 | `REQ-VG-016` | `REQ-VG-016-01`..`REQ-VG-016-06` | `vanguard/evidence_schema.py`, `vanguard/evidence_identity.py` | `verified` |

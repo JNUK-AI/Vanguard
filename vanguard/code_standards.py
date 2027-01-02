@@ -179,6 +179,104 @@ def _check_python_except_handler(node: ast.ExceptHandler, rel: str, lines: list[
     return [StandardsFinding(rel, node.lineno, "CC-005", "clean_code", "Bare except or silent pass handler.")]
 
 
+def _py_call_name(node: ast.Call) -> tuple[str, str]:
+    """Return (qualifier, name) for a Python AST call expression.
+
+    @satisfies REQ-VG-013-26
+    """
+    func = node.func
+    if isinstance(func, ast.Name):
+        return "", func.id
+    if isinstance(func, ast.Attribute):
+        qual = ast.unparse(func.value) if isinstance(func.value, (ast.Name, ast.Attribute)) else ""
+        return qual, func.attr
+    return "", ""
+
+
+def _iter_python_scope_calls(scope: ast.AST) -> list[ast.Call]:
+    """Collect Call nodes within one Python scope without descending into nested scopes.
+
+    @satisfies REQ-VG-013-26
+    """
+    calls: list[ast.Call] = []
+    stack = list(ast.iter_child_nodes(scope))
+    while stack:
+        cur = stack.pop()
+        if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if isinstance(cur, ast.Call):
+            calls.append(cur)
+        stack.extend(ast.iter_child_nodes(cur))
+    calls.sort(key=lambda c: (c.lineno, c.col_offset))
+    return calls
+
+
+def _check_python_network_call(node: ast.Call, rel: str, lines: list[str]) -> list[StandardsFinding]:
+    """Flag unbounded Python urllib/http.client calls missing an explicit timeout.
+
+    @satisfies REQ-VG-013-26
+    """
+    _, name = _py_call_name(node)
+    if name not in {"urlretrieve", "urlopen", "HTTPConnection", "HTTPSConnection"}:
+        return []
+    prev = lines[node.lineno - 2] if node.lineno > 1 else ""
+    if parse_clean_suppression(lines[node.lineno - 1], prev, "PY_UNBOUNDED_NETWORK_CALL"):
+        return []
+    if name == "urlretrieve":
+        return [StandardsFinding(rel, node.lineno, "PY_UNBOUNDED_NETWORK_CALL", "security", "urlretrieve() has no timeout; use urlopen(..., timeout=...).")]
+    pos_cap = 5 if name == "HTTPSConnection" else 3
+    kw_timeout = next((kw.value for kw in node.keywords if kw.arg == "timeout"), None)
+    has_kw = kw_timeout is not None and not (isinstance(kw_timeout, ast.Constant) and kw_timeout.value is None)
+    if has_kw or len(node.args) >= pos_cap:
+        return []
+    return [StandardsFinding(rel, node.lineno, "PY_UNBOUNDED_NETWORK_CALL", "security", f"Network call '{name}()' requires an explicit non-None timeout.")]
+
+
+def _module_imports_archive(tree: ast.Module) -> bool:
+    """Return True when a Python module imports tarfile or zipfile.
+
+    @satisfies REQ-VG-013-26
+    """
+    archive_mods = {"tarfile", "zipfile"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import) and any(a.name.split(".", 1)[0] in archive_mods for a in node.names):
+            return True
+        if isinstance(node, ast.ImportFrom) and node.module and node.module.split(".", 1)[0] in archive_mods:
+            return True
+    return False
+
+
+def _check_python_archive_scope(
+    scope: ast.AST,
+    rel: str,
+    lines: list[str],
+    uses_archive: bool = True,
+) -> list[StandardsFinding]:
+    """Flag archive extraction calls lacking path-traversal containment or safe data filter.
+
+    @satisfies REQ-VG-013-26
+    """
+    if not uses_archive:
+        return []
+    calls = _iter_python_scope_calls(scope)
+    names = {_py_call_name(c)[1] for c in calls}
+    has_containment = bool(names & {"is_relative_to", "commonpath"})
+    has_disk_write = bool(names & {"write_bytes", "write_text", "open", "copyfileobj"})
+    findings: list[StandardsFinding] = []
+    for call in (c for c in calls if isinstance(c.func, ast.Attribute)):
+        _, name = _py_call_name(call)
+        prev = lines[call.lineno - 2] if call.lineno > 1 else ""
+        if parse_clean_suppression(lines[call.lineno - 1], prev, "PY_ARCHIVE_PATH_TRAVERSAL"):
+            continue
+        if name in {"extractall", "extract"}:
+            flt_val = next((getattr(kw.value, "value", "custom") for kw in call.keywords if kw.arg == "filter"), None)
+            if flt_val in {None, "fully_trusted"} and not has_containment:
+                findings.append(StandardsFinding(rel, call.lineno, "PY_ARCHIVE_PATH_TRAVERSAL", "security", f"Archive '{name}()' lacks filter='data' or path containment check."))
+        elif name == "extractfile" and has_disk_write and not has_containment:
+            findings.append(StandardsFinding(rel, call.lineno, "PY_ARCHIVE_PATH_TRAVERSAL", "security", "Archive 'extractfile()' writes to disk without path containment check."))
+    return findings
+
+
 def analyse_python_clean_code(
     path: pathlib.Path,
     source_root: pathlib.Path,
@@ -191,12 +289,19 @@ def analyse_python_clean_code(
     rel = path.relative_to(source_root).as_posix()
     lines = path.read_text(encoding="utf-8").splitlines()
     tree = ast.parse("\n".join(lines), filename=rel)
+    uses_arc = _module_imports_archive(tree)
     findings = _check_file_length(rel, lines, int(cfg.get("py_max_file_lines", 800)))
+    findings.extend(_check_python_archive_scope(tree, rel, lines, uses_arc))
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             findings.extend(_check_python_function(node, rel, lines, cfg))
-        elif isinstance(node, ast.ExceptHandler):
+            findings.extend(_check_python_archive_scope(node, rel, lines, uses_arc))
+        if isinstance(node, ast.ClassDef):
+            findings.extend(_check_python_archive_scope(node, rel, lines, uses_arc))
+        if isinstance(node, ast.ExceptHandler):
             findings.extend(_check_python_except_handler(node, rel, lines))
+        if isinstance(node, ast.Call):
+            findings.extend(_check_python_network_call(node, rel, lines))
     run = 0
     dead_cap = int(cfg["max_commented_code_lines"])
     for idx, line in enumerate(lines, start=1):
@@ -436,7 +541,7 @@ def _check_clean_allow_caps(
 ) -> list[StandardsFinding]:
     """Enforce per-rule `clean-allow` suppression count ceilings across C++ files.
 
-    @satisfies REQ-VG-013-03
+    @satisfies REQ-VG-013-26
     """
     if not caps:
         return []
@@ -462,7 +567,7 @@ def _check_clean_allow_caps(
 def _path_in_configured_roots(path: pathlib.Path, source_root: pathlib.Path, roots: list[str]) -> bool:
     """Return True when path resides inside at least one configured relative root directory.
 
-    @satisfies REQ-VG-013-03
+    @satisfies REQ-VG-013-26
     """
     resolved = path.resolve()
     for root_rel in roots:
@@ -475,7 +580,7 @@ def _path_in_configured_roots(path: pathlib.Path, source_root: pathlib.Path, roo
 def _missing_src_gate_names(path: pathlib.Path, config: VanguardConfig) -> list[str]:
     """Return configured verification gates that omit a src/ entrypoint file.
 
-    @satisfies REQ-VG-013-03
+    @satisfies REQ-VG-013-26
     """
     missing: list[str] = []
     fmt_targets = [str(t.get("dir", "")) for t in config.format.get("targets", []) if isinstance(t, dict)]
@@ -498,7 +603,7 @@ def _check_unscanned_src_entrypoints(
 ) -> list[StandardsFinding]:
     """Flag C and C++ entrypoints under src/ excluded from code_standards or sibling gates.
 
-    @satisfies REQ-VG-013-03
+    @satisfies REQ-VG-013-26
     """
     if not bool(cfg.get("forbid_unscanned_src_entrypoints", False)):
         return []

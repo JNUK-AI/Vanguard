@@ -475,6 +475,28 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-007-01'> ModuleIncludeAndIsolationChecks :> ModuleDagAndIsolation {
+        doc /* Vanguard shall verify declared module include graphs, cycle freedom, and library header isolation. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Module Include Isolation";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-007-02'> SysmlPortAndPythonImportDagChecks :> ModuleDagAndIsolation {
+        doc /* Vanguard shall verify SysML port bindings, unused DAG edge policies, and Python package import graphs. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Port and Python DAG Checks";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-008'> Ste100StyleEnforcement {
         doc /* Vanguard shall enforce ASD-STE100 rules, British English, and metric SI units. */
         @NormativeRef {
@@ -1185,6 +1207,17 @@ package VanguardRequirements {
             'standard' = "MISRA C++:2023";
             volume = "1";
             clause = "Extended Correctness Rules";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-26'> CodeStandardsInventoryAndPythonSafety :> CodeStandardsEnforcement {
+        doc /* Vanguard shall enforce suppression ceilings, source entrypoint coverage, safe archive extraction, and network timeouts. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Inventory and Python Safety";
             normType = "shall";
             uri = "rules/CODING_STANDARDS.md";
         }

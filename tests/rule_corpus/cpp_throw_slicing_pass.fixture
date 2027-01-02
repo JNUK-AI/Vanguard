@@ -1,0 +1,7 @@
+#include <stdexcept>
+void slice_ok(bool cond) {
+    if (cond) {
+        throw std::range_error("a");
+    }
+    throw std::runtime_error("b");
+}

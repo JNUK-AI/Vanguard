@@ -653,6 +653,108 @@ class CodeStandardsTests(unittest.TestCase):
             self.assertEqual(mod_cov["lines_covered"], mod_cov["lines_total"])
             self.assertEqual(mod_cov["line_pct"], 100.0)
 
+    def test_cpp_throw_object_slicing_both_backends(self) -> None:
+        """Detect derived-to-base throw slicing in both libclang and JSON AST backends."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            bad = root / "slice_bad.cpp"
+            bad.write_text(
+                "#include <stdexcept>\n"
+                "void f(bool c) {\n"
+                '    throw c ? std::range_error("a") : std::runtime_error("b");\n'
+                "}\n"
+                "void g() {\n"
+                '    throw static_cast<std::runtime_error>(std::range_error("a"));\n'
+                "}\n",
+                encoding="utf-8",
+            )
+            good = root / "slice_good.cpp"
+            good.write_text(
+                "#include <stdexcept>\n"
+                "void ok(bool c) {\n"
+                "    if (c) {\n"
+                '        throw std::range_error("a");\n'
+                "    }\n"
+                '    throw std::runtime_error("b");\n'
+                "}\n"
+                "void ok2(bool c) {\n"
+                '    throw c ? std::range_error("a") : std::range_error("b");\n'
+                "}\n",
+                encoding="utf-8",
+            )
+            for backend in ("libclang", "json"):
+                with self.subTest(backend=backend):
+                    cfg = self._cfg(root, f'clang_ast_backend = "{backend}"\n')
+                    bad_hits = [f for f in analyse_cpp_misra_clang_ast([bad], root, cfg, {}) if f.rule_id == "CPP_THROW_OBJECT_SLICING"]
+                    self.assertEqual([h.line for h in bad_hits], [3, 6])
+                    good_hits = [f for f in analyse_cpp_misra_clang_ast([good], root, cfg, {}) if f.rule_id == "CPP_THROW_OBJECT_SLICING"]
+                    self.assertEqual(good_hits, [])
+
+    def test_python_archive_traversal_and_unbounded_network_rules(self) -> None:
+        """Detect unguarded archive extraction and network calls without timeouts."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cfg = self._cfg(root)
+            bad_py = root / "unsafe.py"
+            bad_py.write_text(
+                "import tarfile, urllib.request\n"
+                "def bad_unpack(arc, dest):\n"
+                "    with tarfile.open(arc) as tf:\n"
+                "        tf.extractall(dest)\n"
+                "def bad_file(arc, out):\n"
+                "    with tarfile.open(arc) as tf:\n"
+                "        out.write_bytes(tf.extractfile('x').read())\n"
+                "def bad_net(url):\n"
+                "    urllib.request.urlretrieve(url, 'x')\n"
+                "    return urllib.request.urlopen(url)\n",
+                encoding="utf-8",
+            )
+            bad_hits = {(f.rule_id, f.line) for f in analyse_python_clean_code(bad_py, root, cfg)}
+            self.assertIn(("PY_ARCHIVE_PATH_TRAVERSAL", 4), bad_hits)
+            self.assertIn(("PY_ARCHIVE_PATH_TRAVERSAL", 7), bad_hits)
+            self.assertIn(("PY_UNBOUNDED_NETWORK_CALL", 9), bad_hits)
+            self.assertIn(("PY_UNBOUNDED_NETWORK_CALL", 10), bad_hits)
+            good_py = root / "safe.py"
+            good_py.write_text(
+                "import tarfile, urllib.request\n"
+                "def ok_filter(arc, dest):\n"
+                "    with tarfile.open(arc) as tf:\n"
+                "        tf.extractall(dest, filter='data')\n"
+                "def ok_contained(arc, dest_root, member):\n"
+                "    with tarfile.open(arc) as tf:\n"
+                "        out = (dest_root / member.name).resolve()\n"
+                "        if not out.is_relative_to(dest_root):\n"
+                "            raise ValueError('bad')\n"
+                "        out.write_bytes(tf.extractfile(member).read())\n"
+                "def ok_net(url):\n"
+                "    return urllib.request.urlopen(url, timeout=30)\n"
+                "def ok_suppressed(url):\n"
+                "    # clean-allow: PY_UNBOUNDED_NETWORK_CALL\n"
+                "    return urllib.request.urlopen(url)\n",
+                encoding="utf-8",
+            )
+            good_hits = [
+                f for f in analyse_python_clean_code(good_py, root, cfg)
+                if f.rule_id in {"PY_ARCHIVE_PATH_TRAVERSAL", "PY_UNBOUNDED_NETWORK_CALL"}
+            ]
+            self.assertEqual(good_hits, [])
+
+    def test_python_archive_rule_ignores_non_archive_extract(self) -> None:
+        """Ignore extract() helper calls in modules without tarfile or zipfile imports."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cfg = self._cfg(root)
+            non_arc = root / "text_extract.py"
+            non_arc.write_text(
+                "def extract(text):\n    return text.strip()\n"
+                "def parse_doc(rules, text):\n    return rules.extract(text), extract(text)\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                [f for f in analyse_python_clean_code(non_arc, root, cfg) if f.rule_id == "PY_ARCHIVE_PATH_TRAVERSAL"],
+                [],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

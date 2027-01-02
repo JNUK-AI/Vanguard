@@ -1,0 +1,5 @@
+import tarfile
+
+def unpack(archive, dest):
+    with tarfile.open(archive, "r:gz") as tf:
+        tf.extractall(dest, filter="data")
