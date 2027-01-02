@@ -42,6 +42,10 @@ export PATH="$HOME/.cargo/bin:$PATH"
 python3 scripts/provision_tools.py --write-lock
 ```
 
+By default, `scripts/provision_tools.py` sets `--tools-dir` to `<vanguard-repo>/.cache/verify-tools` and `--lock-file` to `<vanguard-repo>/verification/toolchain.lock`.
+When Vanguard is a Git submodule inside a consumer repository, do not run it with defaults inside `tools/vanguard/`.
+Pass `--tools-dir` (or set `VANGUARD_TOOLS_DIR`) to target the consumer repository's cache directory.
+
 Add `export PATH="$HOME/.cargo/bin:$PATH"` to your shell profile (`~/.bashrc` or `~/.zshrc`) so `syster` stays available in new shells.
 
 **`ESBMC` bounded model checker (optional):**
@@ -108,6 +112,15 @@ Add Vanguard to a project repository:
 ```bash
 git submodule add https://github.com/JNUK-AI/Vanguard.git tools/vanguard
 ```
+
+Provision formal tools into the consumer repository's cache directory rather than the submodule cache:
+
+```bash
+python3 tools/vanguard/scripts/provision_tools.py --tools-dir .cache/verify-tools
+```
+
+Passing `--write-lock` records only `sysml_validator`, `z3`, and `tlc` in `--lock-file`.
+Consumer repositories that also pin compilers or `esbmc` must preserve or add those entries manually.
 
 Create a `vanguard.toml` manifest at the repository root and register CTest gates in `CMakeLists.txt`:
 
