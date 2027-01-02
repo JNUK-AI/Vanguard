@@ -9,7 +9,7 @@ The first five commands consume records on standard input. Only the history pilo
 | WS-06 Warspite | `node scripts/migration/run.mjs scores` | Three exact Markdown tables. The first contains one initial pass, two final passes and 19 repair tokens. Empty input produces an unavailable ratio. |
 | VO-06 VictoriOS | `node scripts/migration/run.mjs ratios` | Seven, one and zero ratios. Input uses cycles per operation. Each result has no unit. Missing and zero samples omit the corresponding key. |
 | OR-05 Orion | `node scripts/migration/run.mjs rims` | Both feature IDs and all point counts matched. The comparison uses the absolute tolerance of 1e-9 grid units set in the inventory. |
-| CE-03 Centurion | `node scripts/migration/run.mjs totals` | 4798 passes and 11658 failures. Crashes account for 47 failures. No regression. |
+| CE-03 Centurion | `node scripts/migration/run.mjs totals` | 5052 passes and 11404 failures. No crash or regression. |
 | VG-08 Vanguard | `node scripts/migration/run.mjs decision` | Accepted current passing evidence only. Rejected stale, missing and failed observations. |
 | VG-07 Vanguard | [History pilot](../../assurance-history/v1/README.md#vg-02-paired-report) | All eight cases matched on the native runtime and the prior ECMAScript path. Compared streams, exit status and decoded JSON. No files changed. |
 

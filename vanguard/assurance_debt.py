@@ -45,6 +45,7 @@ def _collect_config_waiver_debt(config: VanguardConfig) -> list[dict[str, Any]]:
         ("bmc_mutator_symbol_waivers", "BMC_SYM_WAIVER"),
         ("bmc_mutator_waivers", "BMC_WAIVER"),
         ("unwinding_waivers", "UNWIND_WAIVER"),
+        ("bmc_overflow_waivers", "BMC_OVERFLOW_WAIVER"),
     )
     for key, prefix in proof_specs:
         for entry in config.proofs.get(key, []):

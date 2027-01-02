@@ -30,6 +30,7 @@ package VanguardArchitecture {
 
     part def ProofOrchestrator {
         doc /* Runs Z3 SMT proofs, TLA+ model checks, and ESBMC harnesses with vacuity probes.
+            Uses bounded parallel worker pools (workers) with synchronised logging.
             Enforces SMT, BMC, and TLA+ specification hygiene plus traced header linkage.
             In per-requirement mode, matches each obligation to its declared scope and records
             replayable queries for counterexamples, reachable witnesses, and faulty variants. */
@@ -38,12 +39,12 @@ package VanguardArchitecture {
     }
 
     part def StyleAndQualityGateRunner {
-        doc /* Executes formatting, Doxygen AST, ASD-STE100, British English, metric SI unit, coverage, sanitiser, and DAG gates. */
+        doc /* Executes formatting, parallel Clang AST Doxygen, ASD-STE100, British English, SI unit, parallel gcov coverage, parallel per-TU sanitiser, disjoint libFuzzer, and DAG gates. */
         port reportOut : VerificationReportPort;
     }
 
     part def TestMatrixRunner {
-        doc /* Executes domain-profile testing gates, ten standard-library drivers including cpp_coverage and cpp_sanitisers, resource budgets, and executed-test closure across all disciplines. */
+        doc /* Executes domain-profile testing gates, ten standard-library drivers including cpp_coverage and gate-isolated cpp_sanitisers (sanitisers_<gid>), resource budgets, and executed-test closure across all disciplines. */
         port reportIn : VerificationReportPort;
         port reportOut : VerificationReportPort;
     }
@@ -91,12 +92,12 @@ package VanguardArchitecture {
     }
 
     part def CliDispatcher {
-        doc /* Validates vanguard.toml against the manifest schema and dispatches fail-closed verification subcommands. */
+        doc /* Validates vanguard.toml against the manifest schema, supports opt-in --reuse-verified-matrix in sysml-verify, and dispatches fail-closed verification subcommands. */
         port reportIn : VerificationReportPort;
     }
 
     part def ReleaseAssuranceEvaluator {
-        doc /* Reconciles matrix plans, typed evidence, provenance digests, and run manifests before authorising release bundles. */
+        doc /* Reconciles matrix plans, typed evidence, provenance digests, and run manifests before authorising release bundles or cached test_matrix_report.json reuse. */
         port reportIn : VerificationReportPort;
         port reportOut : VerificationReportPort;
     }
@@ -190,24 +191,28 @@ package VanguardArchitecture {
         attribute assurance_debtDeps : String = "config, escape_registry, evidence_identity, rule_registry, traceability";
         attribute change_impactDeps : String = "config, dag_check, sysml, traceability, traceability_granularity";
         attribute mutation_controlDeps : String = "config";
-        attribute clang_astDeps : String = "libclang_abi";
-        attribute cliDeps : String = "abi, assurance_debt, assurance_history, code_standards, commit_report, config, consumer_portfolio, coverage_check, dag_check, doxygen_check, environment_identity, environment_runner, escape_registry, evidence_identity, evidence_schema, format_check, hooks, incident_eval, incident_policy, incident_reconcile, project_init, proof_hygiene, proofs, release_assurance, rule_corpus, rule_registry, sanitisers_check, ste100_check, sysml, test_matrix, toolchain, traceability, workbench_server";
+        attribute clang_astDeps : String = "ast_cache, libclang_abi";
+        attribute cliDeps : String = "abi, ctest_evidence, assurance_debt, assurance_history, code_standards, commit_report, config, consumer_portfolio, coverage_check, dag_check, doxygen_check, environment_identity, environment_runner, escape_registry, evidence_identity, evidence_schema, format_check, hooks, incident_eval, incident_policy, incident_reconcile, project_init, proof_hygiene, proofs, release_assurance, rule_corpus, rule_registry, sanitisers_check, ste100_check, sysml, test_matrix, toolchain, traceability, workbench_server";
         attribute code_standardsDeps : String = "clang_ast, code_standards_const, code_standards_misra, config, cpp_parser";
         attribute code_standards_constDeps : String = "";
         attribute code_standards_misraDeps : String = "clang_ast, code_standards_const, cpp_parser, misra_extra";
         attribute commit_reportDeps : String = "commit_report_scaffold, commit_report_validate, config";
         attribute commit_report_scaffoldDeps : String = "commit_report_validate, config";
         attribute commit_report_validateDeps : String = "config, ste100_check";
+        attribute ctest_evidenceDeps : String = "config, test_matrix_runtime";
+        attribute object_evidenceDeps : String = "";
         attribute configDeps : String = "config_schema";
         attribute config_schemaDeps : String = "config_schema_tables";
         attribute config_schema_tablesDeps : String = "";
         attribute consumer_portfolioDeps : String = "config, environment_runner, evidence_identity, rule_registry";
-        attribute evidence_identityDeps : String = "config, test_matrix_runtime";
+        attribute evidence_identityDeps : String = "config, ctest_evidence, test_matrix_runtime";
+        attribute ast_cacheDeps : String = "";
+        attribute build_cacheDeps : String = "";
         attribute evidence_schemaDeps : String = "config, coverage_check";
-        attribute coverage_checkDeps : String = "config";
+        attribute coverage_checkDeps : String = "build_cache, config";
         attribute cpp_parserDeps : String = "";
         attribute dag_checkDeps : String = "config";
-        attribute doxygen_checkDeps : String = "config";
+        attribute doxygen_checkDeps : String = "ast_cache, config";
         attribute environment_compareDeps : String = "config, environment_identity, evidence_identity";
         attribute environment_identityDeps : String = "config, toolchain";
         attribute environment_runnerDeps : String = "config, environment_identity, environment_workspace, test_matrix_runtime";
@@ -227,21 +232,22 @@ package VanguardArchitecture {
         attribute misra_extraDeps : String = "cpp_parser";
         attribute project_initDeps : String = "config, config_schema, hooks, project_init_templates";
         attribute project_init_templatesDeps : String = "config";
+        attribute proof_cacheDeps : String = "config";
         attribute proof_hygieneDeps : String = "config, proofs, smt_hygiene";
-        attribute proofsDeps : String = "config, toolchain";
+        attribute proofsDeps : String = "config, proof_cache, toolchain";
         attribute python_coverageDeps : String = "";
         attribute release_assuranceDeps : String = "config, evidence_identity, evidence_schema, test_matrix, test_matrix_runtime";
-        attribute rule_corpusDeps : String = "adjudication, clang_ast, code_standards, config, config_schema, escape_registry, proof_hygiene, rule_registry, sanitisers_check, smt_hygiene, test_matrix, test_matrix_runtime, traceability";
+        attribute rule_corpusDeps : String = "adjudication, code_standards, code_standards_misra, config, config_schema, cpp_parser, escape_registry, libclang_ast, misra_extra, proof_hygiene, rule_registry, sanitisers_check, smt_hygiene, test_matrix, test_matrix_runtime, traceability";
         attribute rule_promotionDeps : String = "assurance_history, config, rule_corpus, rule_registry";
         attribute rule_registryDeps : String = "config, escape_registry";
-        attribute sanitisers_checkDeps : String = "config";
+        attribute sanitisers_checkDeps : String = "build_cache, config";
         attribute smt_hygieneDeps : String = "config, proofs";
         attribute ste100_checkDeps : String = "config, ste100_prose, ste100_uk_si";
         attribute ste100_proseDeps : String = "config, ste100_uk_si";
         attribute ste100_uk_siDeps : String = "";
         attribute svg_accessibilityDeps : String = "config, test_matrix_runtime";
         attribute sysmlDeps : String = "config, toolchain";
-        attribute test_matrixDeps : String = "assurance_drivers, config, evidence_identity, svg_accessibility, test_matrix_audit, test_matrix_drivers, test_matrix_runtime";
+        attribute test_matrixDeps : String = "assurance_drivers, ctest_evidence, config, evidence_identity, svg_accessibility, test_matrix_audit, test_matrix_drivers, test_matrix_runtime";
         attribute test_matrix_auditDeps : String = "config, ste100_check, test_matrix_runtime";
         attribute test_matrix_driversDeps : String = "config, coverage_check, test_matrix_runtime";
         attribute test_matrix_runtimeDeps : String = "config";

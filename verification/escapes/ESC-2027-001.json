@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "escape_id": "ESC-2027-001",
+  "project": "vanguard",
+  "observed_revision": "421a0549c8693259ba3c6b078629bd6363181f28",
+  "vanguard_revision": "421a0549c8693259ba3c6b078629bd6363181f28",
+  "environment": "native-linux-x86_64",
+  "expected_behaviour": "An edit to an active angle-bracket header invalidates the cached translation unit.",
+  "actual_behaviour": "The quoted-include scanner returned the same key after an angle-bracket header changed. Existing tests covered quoted includes only.",
+  "reproduction": "Run python3 -m unittest tests.test_ast_cache.AstCacheTests.test_angle_and_macro_dependency_changes against the observed implementation.",
+  "severity": "high",
+  "violated_obligation": "REQ-VG-009-08",
+  "primary_cause": "ESC-PROVENANCE",
+  "secondary_causes": ["ESC-TEST"],
+  "exposure_class": "pre_release",
+  "state": "validated",
+  "disposition": "prevented",
+  "disposition_rationale": "Use compiler dependency output in both AST consumers. Bypass reuse when discovery fails. Reject previous cache records.",
+  "correction_ref": "vanguard/ast_cache.py",
+  "verification_link": "tests/test_ast_cache.py",
+  "evidence_refs": ["tests/test_ast_cache.py", "vanguard/clang_ast.py", "vanguard/doxygen_check.py"]
+}

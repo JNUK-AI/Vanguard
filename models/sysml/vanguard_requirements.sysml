@@ -168,7 +168,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-005-01'> ProofRunnerClosureAndVacuity :> ProofClosureAndVacuity {
-        doc /* Vanguard shall bound solver memory, verify proof execution closure, and fail vacuous BMC harnesses. */
+        doc /* Vanguard shall execute bounded parallel proof pools, enforce memory caps, verify closure, and fail vacuous BMC harnesses. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -190,7 +190,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-005-03'> ProofSubprocessHelpers :> ProofClosureAndVacuity {
-        doc /* Vanguard shall execute bounded SMT, TLA+, and BMC subprocesses with vacuity probe checks. */
+        doc /* Vanguard shall execute isolated SMT, TLA+, and BMC proof items with synchronised logging and vacuity probe checks. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -266,6 +266,28 @@ package VanguardRequirements {
         }
     }
 
+    requirement def <'REQ-VG-005-10'> ProofContentCache :> ProofClosureAndVacuity {
+        doc /* Vanguard shall cache passed proof results by toolchain, configuration, and transitive input digests, bypassing cache when disabled. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Proof Content Cache";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-005-11'> BmcOverflowCheckHygiene :> ProofClosureAndVacuity {
+        doc /* Vanguard shall reject unwaived BMC harnesses that omit arithmetic overflow flags under opt-in overflow hygiene policy. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "BMC Overflow Check Hygiene";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
     requirement def <'REQ-VG-006'> FailClosedCliAndConfig {
         doc /* Vanguard shall load TOML configuration deterministically and fail closed on verification errors. */
         @NormativeRef {
@@ -278,7 +300,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-006-01'> CliSubcommandOrchestration :> FailClosedCliAndConfig {
-        doc /* Vanguard shall dispatch verification subcommands in sequence and exit non-zero on failure. */
+        doc /* Vanguard shall dispatch verification subcommands, support provenance-verified matrix reuse, and exit non-zero on failure. */
         @NormativeRef {
             'standard' = "DO-330";
             volume = "1";
@@ -388,7 +410,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-006-11'> ConfigSchemaTableDefinitions :> FailClosedCliAndConfig {
-        doc /* The schema table module shall declare typed manifest sections, nested tables, and mutation expectation keys. */
+        doc /* The schema table module shall declare typed manifest sections, worker limits, nested tables, and mutation expectation keys. */
         @NormativeRef {
             'standard' = "DO-330";
             volume = "1";
@@ -470,28 +492,6 @@ package VanguardRequirements {
             'standard' = "Vanguard Rules";
             volume = "1";
             clause = "Architecture Isolation";
-            normType = "shall";
-            uri = "rules/VERIFICATION_RULES.md";
-        }
-    }
-
-    requirement def <'REQ-VG-007-01'> ModuleIncludeAndIsolationChecks :> ModuleDagAndIsolation {
-        doc /* Vanguard shall verify declared module include graphs, cycle freedom, and library header isolation. */
-        @NormativeRef {
-            'standard' = "Vanguard Rules";
-            volume = "1";
-            clause = "Module Include Isolation";
-            normType = "shall";
-            uri = "rules/VERIFICATION_RULES.md";
-        }
-    }
-
-    requirement def <'REQ-VG-007-02'> SysmlPortAndPythonImportDagChecks :> ModuleDagAndIsolation {
-        doc /* Vanguard shall verify SysML port bindings, unused DAG edge policies, and Python package import graphs. */
-        @NormativeRef {
-            'standard' = "Vanguard Rules";
-            volume = "1";
-            clause = "Port and Python DAG Checks";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }
@@ -586,7 +586,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-009-02'> DoxygenAstCoverageGate :> CppQualityGateWrappers {
-        doc /* Vanguard shall verify complete Clang AST comment coverage after generating Doxygen XML. */
+        doc /* Vanguard shall verify complete Clang AST comment coverage using bounded parallel workers after generating Doxygen XML. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -597,7 +597,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-009-03'> GcovBranchCoverageGate :> CppQualityGateWrappers {
-        doc /* Vanguard shall enforce aggregate and per-file gcov line, function, and branch thresholds with timeouts. */
+        doc /* Vanguard shall compile and measure gcov line, function, and branch thresholds using bounded parallel workers with timeouts. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -608,7 +608,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-009-04'> SanitiserAndFuzzGate :> CppQualityGateWrappers {
-        doc /* Vanguard shall verify sanitiser suite completeness, reject empty suites, and run bounded libFuzzer targets. */
+        doc /* Vanguard shall verify suite completeness, compile sanitiser units in parallel, reject empty suites, and run bounded libFuzzer targets. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -635,6 +635,61 @@ package VanguardRequirements {
             'standard' = "Vanguard Rules";
             volume = "1";
             clause = "Stateful Fuzz and Overflow Policies";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-009-07'> IncrementalCppObjectCache :> CppQualityGateWrappers {
+        doc /* Vanguard shall reuse unchanged compiled object files using dependency files and command digests, rebuilding when cache is disabled. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incremental C++ Object Cache";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-009-08'> IncrementalAstResultCache :> CppQualityGateWrappers {
+        doc /* Vanguard shall reuse enabled AST results only when compiler input dependencies and analysis settings match. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Incremental AST Result Cache";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-009-09'> CompilerDependencyDiscovery :> CppQualityGateWrappers {
+        doc /* Vanguard shall bypass AST reuse unless it can hash every active dependency from the compiler scan. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Compiler Dependency Discovery";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-009-10'> FuzzIncludeUsageHygiene :> CppQualityGateWrappers {
+        doc /* Vanguard shall reject fuzz targets that include project headers without referencing any declared symbol under opt-in hygiene policy. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Fuzz Include Usage Hygiene";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-009-11'> StatefulFuzzSymbolCoverage :> CppQualityGateWrappers {
+        doc /* Vanguard shall verify configured required symbol references across stateful differential C++ fuzz targets. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Stateful Fuzz Symbol Coverage";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }
@@ -707,7 +762,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-011-02'> ExecutionAndCoverageDrivers :> FullSpectrumTestTaxonomyAndExecution {
-        doc /* Vanguard shall execute bounded command, CTest, C++, coverage, and fuzz matrix drivers. */
+        doc /* Vanguard shall execute bounded command, CTest, coverage, and gate-isolated sanitiser matrix drivers. */
         @NormativeRef {
             'standard' = "ISO/IEC/IEEE 29119";
             volume = "1";
@@ -855,6 +910,39 @@ package VanguardRequirements {
             'standard' = "ISO/IEC/IEEE 29119";
             volume = "1";
             clause = "Executed Runtime Test Module Closure";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-16'> CTestProvenance :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall bind selected CTest results to the source, configuration, tools, environment, test inventory and input files. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "CTestProvenance";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-17'> CTestReuse :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall run the original test gate when current evidence cannot prove a complete successful execution. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "CTestReuse";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-011-18'> BootstrapObjectEvidence :> FullSpectrumTestTaxonomyAndExecution {
+        doc /* Vanguard shall reuse a bootstrap object only when its content, dependencies, compiler and build settings match validated evidence. */
+        @NormativeRef {
+            'standard' = "ISO/IEC/IEEE 29119";
+            volume = "1";
+            clause = "BootstrapObjectEvidence";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }
@@ -1212,12 +1300,56 @@ package VanguardRequirements {
         }
     }
 
-    requirement def <'REQ-VG-013-26'> CodeStandardsInventoryAndPythonSafety :> CodeStandardsEnforcement {
-        doc /* Vanguard shall enforce suppression ceilings, source entrypoint coverage, safe archive extraction, and network timeouts. */
+    requirement def <'REQ-VG-013-26'> MaybeUnusedCallDiscardRule :> CodeStandardsEnforcement {
+        doc /* Vanguard shall detect maybe_unused local declarations initialised from function calls in C++ sources. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Discarded Call Return Values";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-27'> ClangThreadSafetyEnforcement :> CodeStandardsEnforcement {
+        doc /* Vanguard shall collect Clang thread-safety lock-ownership diagnostics for project C++ files when enabled. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Static Lock Ownership";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-28'> SentinelOnlyEnumGuardRule :> CodeStandardsEnforcement {
+        doc /* Vanguard shall detect sentinel-only Invalid comparisons on scoped enumerations without range bounds in C++ functions. */
+        @NormativeRef {
+            'standard' = "MISRA C++:2023";
+            volume = "1";
+            clause = "Scoped Enum Validation Bounds";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-29'> PythonArchiveAndNetworkHygiene :> CodeStandardsEnforcement {
+        doc /* Vanguard shall detect unvalidated archive extraction calls and unbounded Python network requests. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
-            clause = "Inventory and Python Safety";
+            clause = "Python Archive and Network Safety";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
+        }
+    }
+
+    requirement def <'REQ-VG-013-30'> StandaloneHeaderSelfContainment :> CodeStandardsEnforcement {
+        doc /* Vanguard shall verify standalone C++ header syntax compilation under opt-in self-containment policy. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Header Self-Containment";
             normType = "shall";
             uri = "rules/CODING_STANDARDS.md";
         }
@@ -1532,7 +1664,7 @@ package VanguardRequirements {
     }
 
     requirement def <'REQ-VG-016-05'> RunManifestBinding :> ReleaseEvidenceIntegrity {
-        doc /* The run manifest checker shall bind gate artefacts to one run identifier and reject stale or interrupted outputs. */
+        doc /* The run manifest checker shall bind artefacts to one run identifier, authorise verified matrix reuse, and reject stale outputs. */
         @NormativeRef {
             'standard' = "Vanguard Rules";
             volume = "1";
@@ -1801,6 +1933,17 @@ package VanguardRequirements {
             'standard' = "Vanguard Rules";
             volume = "1";
             clause = "Governed Rule Promotion";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-019-07'> ExtendedRuleCorpusDetectors :> RuleEffectivenessAndHistory {
+        doc /* The corpus runner shall evaluate extended static, hygiene, standards, and escape detectors on isolated fixtures. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Extended Rule Corpus Detectors";
             normType = "shall";
             uri = "rules/VERIFICATION_RULES.md";
         }
@@ -3057,6 +3200,127 @@ package VanguardRequirements {
             clause = "LA-06";
             normType = "shall";
             uri = "data/local-agent/v3/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040'> CompilerContracts {
+        doc /* Compiler delegation shall restrict proposals to independently checked synthetic tasks. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040-01'> CompilerScope :> CompilerContracts {
+        doc /* The router shall reject compiler inputs outside the named synthetic domains. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040-02'> CompilerFixtures :> CompilerContracts {
+        doc /* The host shall generate bounded compiler fixtures from validated selections and reject incorrect answers. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040-03'> CompilerChecks :> CompilerContracts {
+        doc /* The host shall check positive and negative compiler fixtures with two independent C++23 compilers. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040-04'> CompilerAttempts :> CompilerContracts {
+        doc /* Each valid proposal shall receive independent semantic review within sixty seconds. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040-05'> CompilerEvidence :> CompilerContracts {
+        doc /* The router shall bind compiler approvals to the measured policy, evidence, tool identities and model profiles. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040-06'> CompilerMeasurement :> CompilerContracts {
+        doc /* The benchmark shall charge generation, review and fallback for each paired delivery. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040-07'> CompilerReplay :> CompilerContracts {
+        doc /* The auditor shall reproduce approvals from paired records, separate trials and disconnected verification. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-040-08'> CompilerRouting :> CompilerContracts {
+        doc /* The router shall restrict compiler requests to one approved local attempt and one reviewed Codex fallback. */
+        @NormativeRef {
+            'standard' = "JNUK-AI delivery plan";
+            volume = "Phase 0";
+            clause = "LA-06";
+            normType = "shall";
+            uri = "data/local-agent/v4/README.md";
+        }
+    }
+
+    requirement def <'REQ-VG-041'> PortBindings {
+        doc /* Vanguard shall check port names, types and connections in composition blocks. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Architecture Isolation";
+            normType = "shall";
+            uri = "rules/VERIFICATION_RULES.md";
+        }
+    }
+
+    requirement def <'REQ-VG-042'> SourceCoverage {
+        doc /* Vanguard shall detect source entry points outside configured checks. */
+        @NormativeRef {
+            'standard' = "Vanguard Rules";
+            volume = "1";
+            clause = "Source Coverage";
+            normType = "shall";
+            uri = "rules/CODING_STANDARDS.md";
         }
     }
 }

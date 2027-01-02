@@ -6,6 +6,8 @@ import pathlib
 import re
 from typing import Any
 
+from .cpp_parser import extract_cpp_functions, parse_cpp_source
+
 _COND_ASSIGN_RE = re.compile(r"\b(?:if|while)\s*\([^;]*?(?<![=!<>+\-*/%&|^])=(?!=)[^;]*\)")
 _OCTAL_LITERAL_RE = re.compile(r"\b0[0-7]+[uUlL]*\b")
 _MULTI_DECL_RE = re.compile(
@@ -31,6 +33,11 @@ _TERMINAL_KIND_NAMES = frozenset({"BreakStmt", "ReturnStmt", "CXXThrowExpr"})
 _VOID_CAST_CALL_RE = re.compile(
     r"(?:\(\s*void\s*\)|static_cast\s*<\s*void\s*>\s*\()\s*[A-Za-z_][A-Za-z0-9_:]*\s*\("
 )
+_MAYBE_UNUSED_DECL_RE = re.compile(r"^\s*\[\[\s*maybe_unused\s*\]\]\s+[^;,()=\n]+=\s*(.*)$")
+_MAYBE_UNUSED_CALL_RHS_RE = re.compile(
+    r"^\s*(?:!\s*)?(?:::|[A-Za-z_][A-Za-z0-9_]*::)*[A-Za-z_][A-Za-z0-9_]*"
+    r"(?:(?:\.|->)[A-Za-z_][A-Za-z0-9_]*)*\s*(?:<[^;()]+>\s*)?\("
+)
 _CEIL_DIV_OVERFLOW_RE = re.compile(
     r"\(\s*[A-Za-z0-9_.\->]+\s*\+\s*\(?\s*[A-Za-z0-9_.\->]+\s*-\s*1[uUlL]*\s*\)?\s*\)\s*/"
 )
@@ -50,6 +57,16 @@ _PREFIX_INC_DEC_FIELD_RE = re.compile(
     r"(?:\+\+|--)\s*(?:[A-Za-z_][A-Za-z0-9_]*(?:\.|->))*([A-Za-z_][A-Za-z0-9_]*)(?:\.|->)(entryCount\b|nextFreeBlock\b)"
 )
 _TYPE_DECL_RE = re.compile(r"\b(?:struct|class)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{")
+_SENTINEL_CMP_RE = re.compile(
+    r"\b([A-Za-z_][A-Za-z0-9_]*(?:(?:\.|->)[A-Za-z_][A-Za-z0-9_]*)*)\s*(?:==|!=)\s*"
+    r"((?:[A-Za-z_][A-Za-z0-9_]*::)+)Invalid\b"
+)
+_ENUM_ALIAS_CAST_RE = re.compile(
+    r"\b([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:static_cast\s*<[^>]+>|std::to_underlying)\s*\(\s*([A-Za-z_][A-Za-z0-9_.\->]*)\s*\)"
+)
+_PARAM_NAME_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\s*(?:=[^,)]+)?$")
+_VALIDATOR_CALL_RE = re.compile(r"\b((?:[A-Za-z_][A-Za-z0-9_]*::)*[A-Za-z_][A-Za-z0-9_]*)\s*\(([^;()]*)\)")
+_VALIDATOR_NAME_RE = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_]*::)*(?:is[A-Z]|has[A-Z]|valid|check|verify)[A-Za-z0-9_]*$")
 
 
 def check_discarded_void_calls(masked_lines: list[str]) -> list[tuple[int, str, str]]:
@@ -63,6 +80,133 @@ def check_discarded_void_calls(masked_lines: list[str]) -> list[tuple[int, str, 
             findings.append(
                 (lineno, "MISRA-M23-039", "Discarded function return value via void cast; handle status explicitly.")
             )
+    return findings
+
+
+def check_maybe_unused_discarded_calls(masked_lines: list[str]) -> list[tuple[int, str, str]]:
+    """Flag local maybe_unused declarations initialised directly from function calls.
+
+    @satisfies REQ-VG-013-26
+    """
+    findings: list[tuple[int, str, str]] = []
+    total = len(masked_lines)
+    for idx, line in enumerate(masked_lines):
+        match = _MAYBE_UNUSED_DECL_RE.match(line)
+        if match is None:
+            continue
+        rhs = match.group(1).strip()
+        candidate = rhs if rhs else (masked_lines[idx + 1] if idx + 1 < total else "")
+        if _MAYBE_UNUSED_CALL_RHS_RE.match(candidate):
+            findings.append(
+                (
+                    idx + 1,
+                    "MISRA-M23-044",
+                    "Discarded function return value via maybe_unused local; handle status explicitly.",
+                )
+            )
+    return findings
+
+
+def _function_span_and_params(masked_lines: list[str], start_idx: int) -> tuple[int, int, set[str]]:
+    """Extract body start line, end line, and parameter names for one C++ function.
+
+    @satisfies REQ-VG-013-28
+    """
+    depth = 0
+    opened = False
+    body_start = end_idx = start_idx
+    sig_parts: list[str] = []
+    for idx in range(start_idx, len(masked_lines)):
+        line = masked_lines[idx]
+        if not opened:
+            sig_parts.append(line.split("{", 1)[0])
+            if "{" in line:
+                opened, body_start = True, idx
+        depth += line.count("{") - line.count("}")
+        if opened and depth <= 0:
+            end_idx = idx
+            break
+    sig = " ".join(sig_parts)
+    p_open, p_close = sig.find("("), sig.rfind(")")
+    params: set[str] = set()
+    if 0 <= p_open < p_close:
+        for raw_param in sig[p_open + 1 : p_close].split(","):
+            match = _PARAM_NAME_RE.search(raw_param.strip())
+            if match is not None and match.group(1) != "void":
+                params.add(match.group(1))
+    return body_start, end_idx, params
+
+
+def _has_validator_call(esc_name: str, body: str) -> bool:
+    """Return True when body passes esc_name directly to a validator predicate call.
+
+    @satisfies REQ-VG-013-28
+    """
+    arg_pat = re.compile(rf"^\s*{esc_name}\s*$")
+    for match in _VALIDATOR_CALL_RE.finditer(body):
+        if _VALIDATOR_NAME_RE.match(match.group(1)) is None:
+            continue
+        if any(arg_pat.match(arg) is not None for arg in match.group(2).split(",")):
+            return True
+    return False
+
+
+def _has_non_sentinel_guard(expr: str, scope: str, aliases: dict[str, set[str]], body: str) -> bool:
+    """Return True when expr or a cast alias has a range, switch, validator, or enumerator guard.
+
+    @satisfies REQ-VG-013-28
+    """
+    for name in (expr, *sorted(aliases.get(expr, set()))):
+        esc = re.escape(name)
+        range_re = rf"\b{esc}\s*(?:<|<=|>|>=)|(?:<|<=|>|>=)\s*{esc}\b"
+        cast_re = rf"(?:static_cast\s*<[^>]+>|std::to_underlying)\s*\(\s*{esc}\s*\)\s*(?:<|<=|>|>=)"
+        switch_re = rf"\bswitch\s*\(\s*{esc}\s*\)"
+        if re.search(range_re, body) or re.search(cast_re, body) or re.search(switch_re, body):
+            return True
+        if _has_validator_call(esc, body):
+            return True
+        alt_pat = re.compile(rf"\b{esc}\s*(?:==|!=)\s*{re.escape(scope)}([A-Za-z_][A-Za-z0-9_]*)\b")
+        if any(m.group(1) != "Invalid" for m in alt_pat.finditer(body)):
+            return True
+    return False
+
+
+def _scan_body_sentinel_guards(
+    body_lines: list[str], body_start: int, params: set[str], aliases: dict[str, set[str]]
+) -> list[tuple[int, str, str]]:
+    """Scan one function body for parameter-rooted sentinel-only Invalid comparisons.
+
+    @satisfies REQ-VG-013-28
+    """
+    body = "\n".join(body_lines)
+    findings: list[tuple[int, str, str]] = []
+    for offset, line in enumerate(body_lines):
+        for match in _SENTINEL_CMP_RE.finditer(line):
+            expr, scope = match.group(1), match.group(2)
+            root_id = re.split(r"(?:\.|->)", expr, maxsplit=1)[0]
+            if root_id in params and not _has_non_sentinel_guard(expr, scope, aliases, body):
+                msg = f"Parameter enum '{expr}' checked only against {scope}Invalid without upper-bound or allowlist guard."
+                findings.append((body_start + offset + 1, "MISRA-M23-045", msg))
+    return findings
+
+
+def check_sentinel_only_enum_guards(masked_lines: list[str]) -> list[tuple[int, str, str]]:
+    """Flag parameter-rooted Invalid comparisons lacking range, switch, validator, or enumerator guards.
+
+    @satisfies REQ-VG-013-28
+    """
+    unit = parse_cpp_source("\n".join(masked_lines))
+    findings: list[tuple[int, str, str]] = []
+    for fn in extract_cpp_functions(unit):
+        body_start, end_idx, params = _function_span_and_params(masked_lines, int(fn["line"]) - 1)
+        if not params:
+            continue
+        first_line = masked_lines[body_start].split("{", 1)[1] if "{" in masked_lines[body_start] else masked_lines[body_start]
+        body_lines = [first_line, *masked_lines[body_start + 1 : end_idx + 1]]
+        aliases: dict[str, set[str]] = {}
+        for match in _ENUM_ALIAS_CAST_RE.finditer("\n".join(body_lines)):
+            aliases.setdefault(match.group(2), set()).add(match.group(1))
+        findings.extend(_scan_body_sentinel_guards(body_lines, body_start, params, aliases))
     return findings
 
 

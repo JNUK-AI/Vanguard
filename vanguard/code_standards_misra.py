@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import pathlib
 import re
 import shutil
 import subprocess
 from typing import Any
 
-from .clang_ast import ClangAstOptions, run_clang_ast_analysis
+from .clang_ast import (
+    ClangAstOptions,
+    build_base_clang_flags,
+    load_compile_commands,
+    resolve_tu_clang_flags,
+    run_clang_ast_analysis,
+)
 from .code_standards_const import (
     _ASSIGN_OPCODES,
     _INC_OPCODES,
@@ -26,8 +33,10 @@ from .misra_extra import (
     check_discarded_void_calls,
     check_inclusive_span_overflow,
     check_lossy_status_collapse,
+    check_maybe_unused_discarded_calls,
     check_misra_extra_lexical,
     check_overflow_prone_ceil_div,
+    check_sentinel_only_enum_guards,
     discover_encapsulated_member_names,
     evaluate_misra_extra_ast,
 )
@@ -263,6 +272,8 @@ def _collect_opt_misra_hits(
     """
     opt_specs = (
         ("forbid_void_cast_calls", check_discarded_void_calls, ()),
+        ("forbid_maybe_unused_call_discard", check_maybe_unused_discarded_calls, ()),
+        ("forbid_sentinel_only_enum_check", check_sentinel_only_enum_guards, ()),
         ("forbid_overflow_prone_ceil_div", check_overflow_prone_ceil_div, ()),
         ("forbid_lossy_status_collapse", check_lossy_status_collapse, (tuple(cfg.get("status_collapse_enums", ())),)),
         ("forbid_inclusive_span_overflow", check_inclusive_span_overflow, ()),
@@ -579,8 +590,44 @@ def _build_clang_ast_options(cfg: dict[str, Any]) -> ClangAstOptions:
         ast_backend=str(cfg.get("clang_ast_backend", "auto")),
         libclang_path=str(cfg.get("libclang_path", "")),
         max_memory_mb=int(cfg.get("clang_max_memory_mb", 0)),
-        check_header_self_containment=bool(cfg.get("check_header_self_containment", False)),
+        enforce_thread_safety=bool(cfg.get("enforce_clang_thread_safety", False)),
+        cache=bool(cfg.get("cache", False)),
     )
+
+
+def check_standalone_headers(
+    cpp_files: list[pathlib.Path],
+    source_root: pathlib.Path,
+    build_dir: pathlib.Path | None,
+    cfg: dict[str, Any],
+) -> list[tuple[str, int, str, str, str]]:
+    """Syntax-check headers standalone so TU-order dependencies cannot hide missing includes.
+
+    @satisfies REQ-VG-013-30
+    """
+    headers = [p for p in cpp_files if p.suffix in _CPP_HEADER_EXTS]
+    clang_bin = shutil.which(str(cfg.get("clang_bin", "clang++")))
+    if not headers or not clang_bin:
+        return []
+    opts = _build_clang_ast_options(cfg)
+    db = load_compile_commands(source_root, build_dir, opts.compile_commands)
+    base_flags = build_base_clang_flags(source_root, opts)
+
+    def _probe(header: pathlib.Path) -> tuple[str, int, str, str, str] | None:
+        rel = header.relative_to(source_root).as_posix()
+        flags = resolve_tu_clang_flags(header, True, base_flags, db)
+        try:
+            proc = subprocess.run([clang_bin, "-fsyntax-only", *flags, str(header)], capture_output=True, text=True, timeout=opts.timeout_s, check=False)
+        except subprocess.TimeoutExpired:
+            return (rel, 1, "HEADER_SELF_CONTAINMENT", "misra_cpp23_ast", f"Header '{rel}' standalone syntax check exceeded {opts.timeout_s:.1f} s.")
+        if proc.returncode == 0:
+            return None
+        first_err = next((ln.strip() for ln in proc.stderr.splitlines() if ln.strip()), "syntax check failed")
+        return (rel, 1, "HEADER_SELF_CONTAINMENT", "misra_cpp23_ast", f"Header '{rel}' is not self-contained: {first_err}")
+
+    workers = max(1, opts.workers if opts.workers > 0 else 1)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        return [item for item in pool.map(_probe, headers) if item is not None]
 
 
 def analyse_cpp_misra_clang_ast(
@@ -603,6 +650,9 @@ def analyse_cpp_misra_clang_ast(
         "is_exempt": _is_rule_exempt,
     }
     raw_findings, _ = run_clang_ast_analysis(cpp_files, source_root, build_dir, shared)
+    if bool(cfg.get("check_header_self_containment", False)):
+        extra = check_standalone_headers(cpp_files, source_root, build_dir, cfg)
+        raw_findings = sorted({*raw_findings, *extra}, key=lambda item: (item[0], item[1], item[2], item[4]))
     return [StandardsFinding(*item) for item in raw_findings]
 
 

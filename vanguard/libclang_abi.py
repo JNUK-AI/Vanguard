@@ -13,6 +13,7 @@ CXChildVisit_Break = 0
 CXChildVisit_Continue = 1
 CXChildVisit_Recurse = 2
 
+CXDiagnostic_Warning = 2
 CXDiagnostic_Error = 3
 CXDiagnostic_Fatal = 4
 
@@ -238,6 +239,8 @@ class LibClangApi:
         self.num_diagnostics = _bind_symbol(lib, "clang_getNumDiagnostics", [c_vp], c_u)
         self.get_diagnostic = _bind_symbol(lib, "clang_getDiagnostic", [c_vp, c_u], c_vp)
         self.diag_severity = _bind_symbol(lib, "clang_getDiagnosticSeverity", [c_vp], c_i)
+        self.get_diag_location = _bind_symbol(lib, "clang_getDiagnosticLocation", [c_vp], CXSourceLocation)
+        self.get_diag_option = _bind_symbol(lib, "clang_getDiagnosticOption", [c_vp, ctypes.POINTER(CXString)], CXString)
         self.format_diagnostic = _bind_symbol(lib, "clang_formatDiagnostic", [c_vp, c_u], CXString)
         self.dispose_diagnostic = _bind_symbol(lib, "clang_disposeDiagnostic", [c_vp], None)
 

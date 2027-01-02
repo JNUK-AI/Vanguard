@@ -3,20 +3,32 @@
 from __future__ import annotations
 
 import ast
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
+import os
 import pathlib
 import re
 try:
     import resource
 except ImportError:  # pragma: no cover - non-POSIX platforms
     resource = None  # type: ignore[assignment]
+import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from typing import Any, Callable
 
 from .config import VANGUARD_ROOT, VanguardConfig
+from .proof_cache import (
+    compute_proof_cache_key,
+    is_proof_cache_enabled,
+    load_proof_cache,
+    lookup_cached_proof,
+    save_proof_cache,
+    store_cached_proof,
+)
 from .toolchain import resolve_tool_path
 
 DEFAULT_SMT_MAX_MEM_MB = 4096
@@ -24,18 +36,11 @@ DEFAULT_TLA_MAX_HEAP = "2g"  # si-compat
 DEFAULT_BMC_MAX_MEM_MB = 6144
 DEFAULT_PROOF_TIMEOUT_S = 120.0
 DEFAULT_VACUITY_PROBE_ID = "VANGUARD_VACUITY_PROBE"
+_PROOF_OUTPUT_LOCK = threading.Lock()
 _ESBMC_INCONCLUSIVE_MARKERS: tuple[str, ...] = (
-    "Timed out",
-    "VERIFICATION UNKNOWN",
-    "VERIFICATION ERROR",
-    "INTERNAL ERROR",
-    "Out of memory",
-    "std::bad_alloc",
-    "PARSING ERROR",
-    "CONVERSION ERROR",
-    "ERROR: ",
-    "[ERROR]",
-    "Segmentation fault",
+    "Timed out", "VERIFICATION UNKNOWN", "VERIFICATION ERROR", "INTERNAL ERROR",
+    "Out of memory", "std::bad_alloc", "PARSING ERROR", "CONVERSION ERROR",
+    "ERROR: ", "[ERROR]", "Segmentation fault",
 )
 
 
@@ -92,28 +97,34 @@ def _run_proof_cmd(
     max_mem_mb: int = 0,
     cwd: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Execute one formal proof subprocess with timeout and optional RLIMIT_AS cap.
+    """Execute one formal proof subprocess with timeout and thread-safe RLIMIT_AS cap.
 
     @satisfies REQ-VG-005-01
     """
     timeout = timeout_s if timeout_s > 0 else None
-    preexec = _make_rlimit_as_preexec(max_mem_mb)
+    run_cmd = cmd
+    preexec: Callable[[], None] | None = None
+    has_rlimit = max_mem_mb > 0 and resource is not None and hasattr(resource, "RLIMIT_AS")
+    if has_rlimit:
+        if threading.current_thread() is threading.main_thread():
+            preexec = _make_rlimit_as_preexec(max_mem_mb)
+        else:
+            limit_bytes = max_mem_mb * 1024 * 1024
+            _soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+            new_hard = limit_bytes if hard == resource.RLIM_INFINITY else min(limit_bytes, hard)
+            new_soft = min(limit_bytes, new_hard)
+            prlimit_bin = shutil.which("prlimit")
+            run_cmd = (
+                [prlimit_bin, f"--as={new_soft}:{new_hard}", "--", *cmd]
+                if prlimit_bin
+                else ["/bin/sh", "-c", f'ulimit -v {max(1, new_soft // 1024)} && exec "$@"', "_", *cmd]
+            )
     try:
-        return subprocess.run(
-            cmd,
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            preexec_fn=preexec,
-        )
+        return subprocess.run(run_cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, preexec_fn=preexec)
     except subprocess.TimeoutExpired as exc:
-        out = exc.stdout.decode("utf-8", errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
-        err = exc.stderr.decode("utf-8", errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
-        if out:
-            sys.stderr.write(out)
-        if err:
-            sys.stderr.write(err)
+        with _PROOF_OUTPUT_LOCK:
+            for stream in (exc.stdout, exc.stderr):
+                sys.stderr.write(stream.decode("utf-8", errors="replace") if isinstance(stream, bytes) else (stream or ""))
         raise RuntimeError(f"{label} timed out after {timeout_s} s") from exc
 
 
@@ -136,33 +147,18 @@ def _parse_smt_evidence(stdout: str, rel: str) -> dict[str, Any]:
 
 
 def _build_tlc_command(
-    java_path: pathlib.Path,
-    jar_path: pathlib.Path,
-    spec: pathlib.Path,
-    tmpdir: str,
-    max_heap: str,
+    java_path: pathlib.Path, jar_path: pathlib.Path, spec: pathlib.Path, tmpdir: str, heap_and_workers: str | tuple[str, int]
 ) -> list[str]:
     """Build the Java command line for executing TLC on one TLA+ specification.
 
     @satisfies REQ-VG-005-03
     """
-    cfg = spec.with_suffix(".cfg")
-    cmd = [str(java_path)]
-    if max_heap:
-        cmd.append(f"-Xmx{max_heap}")
+    max_heap, workers = heap_and_workers if isinstance(heap_and_workers, tuple) else (heap_and_workers, 1)
+    cmd = [str(java_path), f"-Djava.io.tmpdir={tmpdir}", *([f"-Xmx{max_heap}"] if max_heap else [])]
     cmd.extend([
-        "-XX:+UseParallelGC",
-        "-cp",
-        str(jar_path),
-        "tlc2.TLC",
-        "-workers",
-        "1",
-        "-cleanup",
-        "-metadir",
-        tmpdir,
-        "-config",
-        str(cfg),
-        str(spec),
+        "-XX:+UseParallelGC", "-cp", str(jar_path), "tlc2.TLC",
+        "-workers", str(max(1, int(workers))), "-cleanup",
+        "-metadir", tmpdir, "-config", str(spec.with_suffix(".cfg")), str(spec),
     ])
     return cmd
 
@@ -272,11 +268,9 @@ def _extract_esbmc_violated_properties(output: str) -> list[str]:
     stop_prefixes = ("VERIFICATION FAILED", "Counterexample:", "[Counterexample]", "** Results:", "Violated property:")
     while idx < len(lines):
         if lines[idx].strip().startswith("Violated property:"):
-            parts: list[str] = []
-            idx += 1
+            parts, idx = [], idx + 1
             while idx < len(lines):
-                raw = lines[idx]
-                stripped = raw.strip()
+                stripped = lines[idx].strip()
                 if not stripped or any(stripped.startswith(prefix) for prefix in stop_prefixes):
                     break
                 parts.append(stripped)
@@ -338,6 +332,64 @@ def _verify_bmc_vacuity_output(
     return props[0], _extract_esbmc_counterexample(vac_out)
 
 
+def _run_bmc_normal_and_vac_tasks(
+    harness: pathlib.Path,
+    esbmc_bin: pathlib.Path,
+    config: VanguardConfig,
+    limits: tuple[float, int],
+    is_vacuity: bool,
+) -> tuple[subprocess.CompletedProcess[str], str, float]:
+    """Run either the normal or vacuity ESBMC invocation for one harness.
+
+    @satisfies REQ-VG-005-04
+    """
+    bmc_timeout_s, max_mem_mb = limits
+    rel = str(harness.relative_to(config.source_root))
+    outer_timeout_s = bmc_timeout_s + 15.0 if bmc_timeout_s > 0 else 0.0
+    base_cmd, extra_sources = _build_bmc_base_cmd(esbmc_bin, harness, config, max_mem_mb, int(bmc_timeout_s))
+    extra_flag = [f"-D{config.proofs.get('vacuity_macro', 'BMC_VACUITY_PROBE')}"] if is_vacuity else []
+    label = f"BMC vacuity probe {rel}" if is_vacuity else f"BMC proof {rel}"
+    t0 = time.monotonic()
+    proc = _run_proof_cmd([*base_cmd, *extra_flag, str(harness), *extra_sources], label, outer_timeout_s, max_mem_mb=max_mem_mb)
+    return proc, proc.stdout + "\n" + proc.stderr, round(time.monotonic() - t0, 3)
+
+
+def _finalise_bmc_pair(
+    harness: pathlib.Path,
+    config: VanguardConfig,
+    normal_res: tuple[subprocess.CompletedProcess[str], str, float],
+    vac_res: tuple[subprocess.CompletedProcess[str], str, float],
+    max_mem_mb: int,
+) -> dict[str, Any]:
+    """Validate paired normal and vacuity ESBMC results and emit a PASS record.
+
+    @satisfies REQ-VG-005-04
+    """
+    rel = str(harness.relative_to(config.source_root))
+    probe_id = _parse_bmc_probe_id(harness, config)
+    normal_proc, normal_out, norm_s = normal_res
+    vac_proc, vac_out, vac_s = vac_res
+    if normal_proc.returncode != 0 or "VERIFICATION SUCCESSFUL" not in normal_out:
+        with _PROOF_OUTPUT_LOCK:
+            sys.stderr.write(normal_out)
+        if max_mem_mb > 0 and ("Out of memory" in normal_out or "std::bad_alloc" in normal_out or normal_proc.returncode < 0):
+            raise RuntimeError(f"BMC proof exceeded memory limit ({max_mem_mb} MB; check loop --unwind bounds): {rel}")
+        raise RuntimeError(f"BMC proof failed: {rel}")
+    try:
+        violated_property, counterexample = _verify_bmc_vacuity_output(vac_proc, vac_out, probe_id, rel)
+    except RuntimeError:
+        with _PROOF_OUTPUT_LOCK:
+            sys.stderr.write(vac_out)
+        raise
+    elapsed = round(max(norm_s, vac_s), 3)
+    with _PROOF_OUTPUT_LOCK:
+        print(f"[PASS] BMC {rel} + vacuity probe '{probe_id}' ({elapsed} s)")
+    return {
+        "file": rel, "seconds": elapsed, "status": "PASS", "vacuity_probe": "FAILED_AS_EXPECTED",
+        "vacuity_probe_id": probe_id, "violated_property": violated_property, "counterexample": counterexample,
+    }
+
+
 def _run_single_bmc_harness(
     harness: pathlib.Path,
     esbmc_bin: pathlib.Path,
@@ -349,42 +401,117 @@ def _run_single_bmc_harness(
 
     @satisfies REQ-VG-005-03
     """
-    rel = str(harness.relative_to(config.source_root))
-    outer_timeout_s = bmc_timeout_s + 15.0 if bmc_timeout_s > 0 else 0.0
-    vacuity_macro = str(config.proofs.get("vacuity_macro", "BMC_VACUITY_PROBE"))
-    probe_id = _parse_bmc_probe_id(harness, config)
-    base_cmd, extra_sources = _build_bmc_base_cmd(esbmc_bin, harness, config, max_mem_mb, int(bmc_timeout_s))
-    start = time.monotonic()
-    normal_proc = _run_proof_cmd(
-        [*base_cmd, str(harness), *extra_sources], f"BMC proof {rel}", outer_timeout_s, max_mem_mb=max_mem_mb
-    )
-    normal_out = normal_proc.stdout + "\n" + normal_proc.stderr
-    if normal_proc.returncode != 0 or "VERIFICATION SUCCESSFUL" not in normal_out:
-        sys.stderr.write(normal_out)
-        if max_mem_mb > 0 and (
-            "Out of memory" in normal_out or "std::bad_alloc" in normal_out or normal_proc.returncode < 0
-        ):
-            raise RuntimeError(f"BMC proof exceeded memory limit ({max_mem_mb} MB; check loop --unwind bounds): {rel}")
-        raise RuntimeError(f"BMC proof failed: {rel}")
-    vac_proc = _run_proof_cmd(
-        [*base_cmd, f"-D{vacuity_macro}", str(harness), *extra_sources],
-        f"BMC vacuity probe {rel}", outer_timeout_s, max_mem_mb=max_mem_mb,
-    )
-    vac_out = vac_proc.stdout + "\n" + vac_proc.stderr
+    limits = (bmc_timeout_s, max_mem_mb)
+    normal_res = _run_bmc_normal_and_vac_tasks(harness, esbmc_bin, config, limits, False)
+    vac_res = _run_bmc_normal_and_vac_tasks(harness, esbmc_bin, config, limits, True)
+    return _finalise_bmc_pair(harness, config, normal_res, vac_res, max_mem_mb)
+
+
+def _resolve_proof_workers(proofs_cfg: dict[str, Any]) -> int:
+    """Resolve the bounded worker count for formal proof runners.
+
+    @satisfies REQ-VG-005-01
+    """
+    raw = int(proofs_cfg.get("workers", 0))
+    return raw if raw > 0 else max(1, min(4, os.cpu_count() or 1))
+
+
+def _run_pool_fail_fast(fn: Callable[[Any], Any], items: list[Any], workers: int) -> list[Any]:
+    """Execute items in parallel, cancel remaining work on failure, and preserve order.
+
+    @satisfies REQ-VG-005-01
+    """
+    if workers <= 1 or len(items) <= 1:
+        return [fn(item) for item in items]
+    pool = ThreadPoolExecutor(max_workers=workers)
     try:
-        violated_property, counterexample = _verify_bmc_vacuity_output(vac_proc, vac_out, probe_id, rel)
-    except RuntimeError:
-        sys.stderr.write(vac_out)
+        futures = [pool.submit(fn, item) for item in items]
+        for fut in as_completed(futures):
+            fut.result()
+        return [fut.result() for fut in futures]
+    except BaseException:
+        pool.shutdown(wait=True, cancel_futures=True)
         raise
+    else:
+        pool.shutdown(wait=True)
+
+
+def _run_single_smt_script(
+    script: pathlib.Path,
+    z3_py: pathlib.Path,
+    config: VanguardConfig,
+    timeout_s: float,
+    max_mem_mb: int,
+) -> dict[str, Any]:
+    """Execute one Z3 SMT proof script and validate optional obligation evidence.
+
+    @satisfies REQ-VG-005-03
+    """
+    rel = str(script.relative_to(config.source_root))
+    scoped = bool(config.proofs.get("per_requirement", False))
+    start = time.monotonic()
+    command = [str(z3_py)]
+    if scoped:
+        command.append(str(VANGUARD_ROOT / "verification" / "check_obligation.py"))
+    proc = _run_proof_cmd([*command, str(script)], f"SMT proof {rel}", timeout_s, max_mem_mb=max_mem_mb)
     elapsed = round(time.monotonic() - start, 3)
-    print(f"[PASS] BMC {rel} + vacuity probe '{probe_id}' ({elapsed} s)")
-    return {
-        "file": rel, "seconds": elapsed, "status": "PASS", "vacuity_probe": "FAILED_AS_EXPECTED",
-        "vacuity_probe_id": probe_id, "violated_property": violated_property, "counterexample": counterexample,
-    }
+    if proc.returncode != 0:
+        with _PROOF_OUTPUT_LOCK:
+            sys.stderr.write(proc.stdout)
+            sys.stderr.write(proc.stderr)
+        combined = proc.stdout + "\n" + proc.stderr
+        if max_mem_mb > 0 and ("MemoryError" in combined or proc.returncode < 0):
+            raise RuntimeError(f"SMT proof exceeded memory limit ({max_mem_mb} MB): {rel}")
+        raise RuntimeError(f"SMT proof failed: {rel}")
+    evidence = _parse_smt_evidence(proc.stdout, rel) if scoped else {}
+    with _PROOF_OUTPUT_LOCK:
+        print(f"[PASS] SMT {rel} ({elapsed} s)")
+    return {**evidence, "file": rel, "seconds": elapsed, "status": "PASS"}
 
 
-def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[str, Any]]:
+def _run_single_tla_spec(
+    spec: pathlib.Path,
+    tlc_paths: tuple[pathlib.Path, pathlib.Path],
+    config: VanguardConfig,
+    timeout_s: float,
+    max_heap: str,
+) -> dict[str, Any]:
+    """Execute TLC on one TLA+ specification and reject degenerate state spaces.
+
+    @satisfies REQ-VG-005-03
+    """
+    java_path, jar_path = tlc_paths
+    rel = str(spec.relative_to(config.source_root))
+    tla_workers = max(1, int(config.proofs.get("tla_workers", 1)))
+    start = time.monotonic()
+    with tempfile.TemporaryDirectory(prefix="vanguard-tlc-") as tmpdir:
+        cmd = _build_tlc_command(java_path, jar_path, spec, tmpdir, (max_heap, tla_workers))
+        # OpenJDK reserves multi-GB virtual address space; cap heap with -Xmx instead of RLIMIT_AS.
+        proc = _run_proof_cmd(cmd, f"TLA+ model check {rel}", timeout_s, max_mem_mb=0, cwd=tmpdir)
+    elapsed = round(time.monotonic() - start, 3)
+    combined = proc.stdout + "\n" + proc.stderr
+    if proc.returncode != 0 or "No error has been found." not in combined:
+        with _PROOF_OUTPUT_LOCK:
+            sys.stderr.write(combined)
+        raise RuntimeError(f"TLA+ model check failed: {rel}")
+    states_match = re.search(r"(\d+)\s+distinct states found", combined)
+    if states_match is not None:
+        distinct_states = int(states_match.group(1))
+        min_states = int(config.proofs.get("min_tla_distinct_states", 2))
+        if distinct_states < min_states:
+            raise RuntimeError(
+                f"TLA+ model check explored degenerate state space ({distinct_states} distinct states): {rel}"
+            )
+    with _PROOF_OUTPUT_LOCK:
+        print(f"[PASS] TLA+ {rel} ({elapsed} s)")
+    return {"file": rel, "seconds": elapsed, "status": "PASS"}
+
+
+def run_smt_proofs(
+    config: VanguardConfig,
+    tools: dict[str, Any],
+    build_dir: pathlib.Path | None = None,
+) -> list[dict[str, Any]]:
     """Run all configured Z3 SMT proof scripts.
 
     @satisfies REQ-VG-005-01
@@ -393,41 +520,107 @@ def run_smt_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
     default_timeout_s = float(proofs_cfg.get("timeout_s", proofs_cfg.get("timeout_sec", DEFAULT_PROOF_TIMEOUT_S)))  # si-compat
     timeout_s = float(proofs_cfg.get("smt_timeout_s", proofs_cfg.get("smt_timeout_sec", default_timeout_s)))  # si-compat
     max_mem_mb = int(proofs_cfg.get("smt_max_mem_mb", DEFAULT_SMT_MAX_MEM_MB))
-    scripts = _collect_files(
-        config.source_root,
-        list(proofs_cfg.get("smt_dirs", [])),
-        list(proofs_cfg.get("smt_globs", [])),
-        ".py",
-    )
+    scripts = _collect_files(config.source_root, list(proofs_cfg.get("smt_dirs", [])), list(proofs_cfg.get("smt_globs", [])), ".py")
     if not scripts:
         if proofs_cfg.get("smt_dirs"):
             raise RuntimeError(f"No SMT proofs found in {proofs_cfg.get('smt_dirs')}")
         return []
     z3_py = resolve_tool_path(config.source_root, tools["z3"]["python"])
-    results: list[dict[str, Any]] = []
-    scoped = proofs_cfg.get("per_requirement", False)
-    for script in scripts:
+    use_cache = build_dir is not None and is_proof_cache_enabled(proofs_cfg)
+    cache = load_proof_cache(build_dir) if use_cache else {}
+
+    def _exec(script: pathlib.Path) -> dict[str, Any]:
         rel = str(script.relative_to(config.source_root))
-        start = time.monotonic()
-        command = [str(z3_py)]
-        if scoped:
-            command.append(str(VANGUARD_ROOT / "verification" / "check_obligation.py"))
-        proc = _run_proof_cmd([*command, str(script)], f"SMT proof {rel}", timeout_s, max_mem_mb=max_mem_mb)
-        elapsed = round(time.monotonic() - start, 3)
-        if proc.returncode != 0:
-            sys.stderr.write(proc.stdout)
-            sys.stderr.write(proc.stderr)
-            combined = proc.stdout + "\n" + proc.stderr
-            if max_mem_mb > 0 and ("MemoryError" in combined or proc.returncode < 0):
-                raise RuntimeError(f"SMT proof exceeded memory limit ({max_mem_mb} MB): {rel}")
-            raise RuntimeError(f"SMT proof failed: {rel}")
-        evidence = _parse_smt_evidence(proc.stdout, rel) if scoped else {}
-        print(f"[PASS] SMT {rel} ({elapsed} s)")
-        results.append({**evidence, "file": rel, "seconds": elapsed, "status": "PASS"})
+        key = compute_proof_cache_key("smt", script, config) if use_cache else None
+        hit = lookup_cached_proof(cache, rel, key) if use_cache else None
+        if hit is not None:
+            with _PROOF_OUTPUT_LOCK:
+                print(f"[PASS] SMT {rel} (cached)")
+            return hit
+        res = _run_single_smt_script(script, z3_py, config, timeout_s, max_mem_mb)
+        if use_cache:
+            with _PROOF_OUTPUT_LOCK:
+                store_cached_proof(cache, rel, key, res)
+        return res
+
+    results = _run_pool_fail_fast(_exec, scripts, min(_resolve_proof_workers(proofs_cfg), len(scripts)))
+    if use_cache:
+        save_proof_cache(build_dir, cache)
     return results
 
 
-def run_tla_checks(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[str, Any]]:
+def _partition_and_sort_proofs(
+    kind: str,
+    targets: list[pathlib.Path],
+    config: VanguardConfig,
+    cache: dict[str, Any],
+    use_cache: bool,
+) -> tuple[dict[int, dict[str, Any]], list[tuple[int, pathlib.Path, str, str | None]]]:
+    """Split proofs into cached hits and LPT-ordered uncached items preserving indices.
+
+    @satisfies REQ-VG-005-04
+    """
+    hits: dict[int, dict[str, Any]] = {}
+    uncached: list[tuple[int, pathlib.Path, str, str | None]] = []
+    label = kind.upper() if kind != "tla" else "TLA+"
+    for idx, target in enumerate(targets):
+        rel = str(target.relative_to(config.source_root))
+        extras = _parse_bmc_directives(target, config.source_root)[2] if (use_cache and kind == "bmc") else []
+        key = compute_proof_cache_key(kind, target, config, tuple(extras)) if use_cache else None
+        hit = lookup_cached_proof(cache, rel, key) if use_cache else None
+        if hit is not None:
+            with _PROOF_OUTPUT_LOCK:
+                print(f"[PASS] {label} {rel} (cached)")
+            hits[idx] = hit
+        else:
+            uncached.append((idx, target, rel, key))
+    entries = cache.get("entries", {}) if isinstance(cache, dict) else {}
+    uncached.sort(
+        key=lambda it: (float((entries.get(it[2], {}).get("result") or {}).get("seconds", 0.0)), it[1].stat().st_size),
+        reverse=True,
+    )
+    return hits, uncached
+
+
+def _run_bmc_uncached_batch(
+    uncached: list[tuple[int, pathlib.Path, str, str | None]],
+    esbmc_bin: pathlib.Path,
+    config: VanguardConfig,
+    limits: tuple[float, int],
+    workers: int,
+) -> list[tuple[int, str, str | None, dict[str, Any]]]:
+    """Run uncached BMC harnesses with paired normal/vacuity tasks in one bounded pool.
+
+    @satisfies REQ-VG-005-04
+    """
+    bmc_timeout_s, max_mem_mb = limits
+    if not uncached:
+        return []
+    if workers <= 1:
+        return [
+            (idx, rel, key, _run_single_bmc_harness(h, esbmc_bin, config, bmc_timeout_s, max_mem_mb))
+            for idx, h, rel, key in uncached
+        ]
+    pool = ThreadPoolExecutor(max_workers=min(workers, len(uncached) * 2))
+    try:
+        pairs = [
+            (idx, h, rel, key, pool.submit(_run_bmc_normal_and_vac_tasks, h, esbmc_bin, config, limits, False),
+             pool.submit(_run_bmc_normal_and_vac_tasks, h, esbmc_bin, config, limits, True))
+            for idx, h, rel, key in uncached
+        ]
+        return [(idx, rel, key, _finalise_bmc_pair(h, config, nf.result(), vf.result(), max_mem_mb)) for idx, h, rel, key, nf, vf in pairs]
+    except BaseException:
+        pool.shutdown(wait=True, cancel_futures=True)
+        raise
+    else:
+        pool.shutdown(wait=True)
+
+
+def run_tla_checks(
+    config: VanguardConfig,
+    tools: dict[str, Any],
+    build_dir: pathlib.Path | None = None,
+) -> list[dict[str, Any]]:
     """Run TLC model checking on all configured TLA+ specs with sibling .cfg files.
 
     @satisfies REQ-VG-005-01
@@ -436,47 +629,39 @@ def run_tla_checks(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
     default_timeout_s = float(proofs_cfg.get("timeout_s", proofs_cfg.get("timeout_sec", DEFAULT_PROOF_TIMEOUT_S)))  # si-compat
     timeout_s = float(proofs_cfg.get("tla_timeout_s", proofs_cfg.get("tla_timeout_sec", default_timeout_s)))  # si-compat
     max_heap = str(proofs_cfg.get("tla_max_heap", DEFAULT_TLA_MAX_HEAP)).strip()
-    specs = _collect_files(
-        config.source_root,
-        list(proofs_cfg.get("tla_dirs", [])),
-        list(proofs_cfg.get("tla_globs", [])),
-        ".tla",
-    )
+    specs = _collect_files(config.source_root, list(proofs_cfg.get("tla_dirs", [])), list(proofs_cfg.get("tla_globs", [])), ".tla")
     if not specs:
         if proofs_cfg.get("tla_dirs"):
             raise RuntimeError(f"No TLA+ specs found in {proofs_cfg.get('tla_dirs')}")
         return []
-    java_path = resolve_tool_path(config.source_root, tools["tlc"]["java"])
-    jar_path = resolve_tool_path(config.source_root, tools["tlc"]["jar"])
-    results: list[dict[str, Any]] = []
-    for spec in specs:
-        if not spec.with_suffix(".cfg").exists():
-            continue
-        rel = str(spec.relative_to(config.source_root))
-        start = time.monotonic()
-        with tempfile.TemporaryDirectory(prefix="vanguard-tlc-") as tmpdir:
-            cmd = _build_tlc_command(java_path, jar_path, spec, tmpdir, max_heap)
-            # OpenJDK reserves multi-GB virtual address space; cap heap with -Xmx instead of RLIMIT_AS.
-            proc = _run_proof_cmd(cmd, f"TLA+ model check {rel}", timeout_s, max_mem_mb=0, cwd=tmpdir)
-        elapsed = round(time.monotonic() - start, 3)
-        combined = proc.stdout + "\n" + proc.stderr
-        if proc.returncode != 0 or "No error has been found." not in combined:
-            sys.stderr.write(combined)
-            raise RuntimeError(f"TLA+ model check failed: {rel}")
-        states_match = re.search(r"(\d+)\s+distinct states found", combined)
-        if states_match is not None:
-            distinct_states = int(states_match.group(1))
-            min_states = int(proofs_cfg.get("min_tla_distinct_states", 2))
-            if distinct_states < min_states:
-                raise RuntimeError(
-                    f"TLA+ model check explored degenerate state space ({distinct_states} distinct states): {rel}"
-                )
-        print(f"[PASS] TLA+ {rel} ({elapsed} s)")
-        results.append({"file": rel, "seconds": elapsed, "status": "PASS"})
-    return results
+    cfg_specs = [spec for spec in specs if spec.with_suffix(".cfg").exists()]
+    if not cfg_specs:
+        return []
+    tlc_paths = (resolve_tool_path(config.source_root, tools["tlc"]["java"]), resolve_tool_path(config.source_root, tools["tlc"]["jar"]))
+    use_cache = build_dir is not None and is_proof_cache_enabled(proofs_cfg)
+    cache = load_proof_cache(build_dir) if use_cache else {}
+
+    results_by_idx, uncached = _partition_and_sort_proofs("tla", cfg_specs, config, cache, use_cache)
+
+    def _exec(item: tuple[int, pathlib.Path, str, str | None]) -> tuple[int, str, str | None, dict[str, Any]]:
+        idx, spec, rel, key = item
+        return idx, rel, key, _run_single_tla_spec(spec, tlc_paths, config, timeout_s, max_heap)
+
+    for idx, rel, key, res in _run_pool_fail_fast(_exec, uncached, min(_resolve_proof_workers(proofs_cfg), len(uncached) or 1)):
+        results_by_idx[idx] = res
+        if use_cache:
+            with _PROOF_OUTPUT_LOCK:
+                store_cached_proof(cache, rel, key, res)
+    if use_cache:
+        save_proof_cache(build_dir, cache)
+    return [results_by_idx[i] for i in range(len(cfg_specs))]
 
 
-def run_bmc_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[str, Any]]:
+def run_bmc_proofs(
+    config: VanguardConfig,
+    tools: dict[str, Any],
+    build_dir: pathlib.Path | None = None,
+) -> list[dict[str, Any]]:
     """Run ESBMC harnesses with mandatory vacuity probes.
 
     @satisfies REQ-VG-005-01
@@ -485,21 +670,23 @@ def run_bmc_proofs(config: VanguardConfig, tools: dict[str, Any]) -> list[dict[s
     default_timeout_s = float(proofs_cfg.get("timeout_s", proofs_cfg.get("timeout_sec", DEFAULT_PROOF_TIMEOUT_S)))  # si-compat
     bmc_timeout_s = float(proofs_cfg.get("bmc_timeout_s", proofs_cfg.get("bmc_timeout_sec", default_timeout_s)))  # si-compat
     max_mem_mb = int(proofs_cfg.get("bmc_max_mem_mb", DEFAULT_BMC_MAX_MEM_MB))
-    harnesses = _collect_files(
-        config.source_root,
-        list(proofs_cfg.get("bmc_dirs", [])),
-        list(proofs_cfg.get("bmc_globs", [])),
-        ".cpp",
-    )
+    harnesses = _collect_files(config.source_root, list(proofs_cfg.get("bmc_dirs", [])), list(proofs_cfg.get("bmc_globs", [])), ".cpp")
     if not harnesses:
         if proofs_cfg.get("bmc_dirs"):
             raise RuntimeError(f"No BMC harnesses found in {proofs_cfg.get('bmc_dirs')}")
         return []
     esbmc_bin = resolve_tool_path(config.source_root, tools["esbmc"]["executable"])
-    return [
-        _run_single_bmc_harness(harness, esbmc_bin, config, bmc_timeout_s, max_mem_mb)
-        for harness in harnesses
-    ]
+    use_cache = build_dir is not None and is_proof_cache_enabled(proofs_cfg)
+    cache = load_proof_cache(build_dir) if use_cache else {}
+
+    results_by_idx, uncached = _partition_and_sort_proofs("bmc", harnesses, config, cache, use_cache)
+    for idx, rel, key, res in _run_bmc_uncached_batch(uncached, esbmc_bin, config, (bmc_timeout_s, max_mem_mb), _resolve_proof_workers(proofs_cfg)):
+        results_by_idx[idx] = res
+        if use_cache:
+            store_cached_proof(cache, rel, key, res)
+    if use_cache:
+        save_proof_cache(build_dir, cache)
+    return [results_by_idx[i] for i in range(len(harnesses))]
 
 
 def verify_executed_proofs(

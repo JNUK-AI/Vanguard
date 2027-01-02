@@ -8,6 +8,8 @@ Vanguard trusts these external components during verification runs:
 
 - The Python 3.11+ interpreter and standard library modules (`ast`, `ctypes`, `decimal`, `hashlib`, `importlib`, `json`, `re`, `resource`, `runpy`, `subprocess`, `tokenize`, `tomllib`, `xml.etree`).
 - The host `OS` kernel, filesystem semantics, and process exit codes.
+- The trusted runner passes a fresh session identifier and the original CTest receipt directly between processes.
+  Digests detect changes. They cannot authenticate an untrusted producer.
 - `Git` for commit diff classification and test-evidence source provenance digests.
 - `syster` (`0.5.1-alpha`) for `SysML` v2 parsing and syntax validation.
 - `Z3` (`4.13.4`) for `SMT` soundness and non-vacuity proofs.
@@ -25,10 +27,10 @@ These repository files form the thin I/O and bootstrap boundary:
 
 ## Audited Gate Modules
 
-Seven traced modules carry `audited_tcb` status in `models/sysml/vanguard_verification.sysml` rather than formal `SMT` or `TLA+` proofs:
+Nine traced modules carry `audited_tcb` status in `models/sysml/vanguard_verification.sysml` rather than formal `SMT` or `TLA+` proofs:
 
 - Style scanners (`REQ-VG-008`): `vanguard/ste100_check.py`, `vanguard/ste100_prose.py`, and `vanguard/ste100_uk_si.py`.
-- C++ gate wrappers (`REQ-VG-009`): `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, and `vanguard/sanitisers_check.py`.
+- C++ gate wrappers (`REQ-VG-009`): `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py`, `vanguard/build_cache.py`, and `vanguard/ast_cache.py`.
 
 Vanguard audits these prose heuristics and subprocess wrappers through unit, integration, fuzz, and mutation test suites.
 

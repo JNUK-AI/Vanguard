@@ -1,0 +1,16 @@
+{
+  "interfaces": [
+    "lo"
+  ],
+  "error": "transport_error",
+  "exit_code": 0,
+  "lock": "verification/toolchain.fedora.lock",
+  "run_id": "cd5e8a72bfc549b18986221b0b8aee87",
+  "pre_source_digest": "20f82ca6a6600b23c628ebc4ff756623df4c7a543a6baf0656ec1f0f7c27bde8",
+  "post_source_digest": "20f82ca6a6600b23c628ebc4ff756623df4c7a543a6baf0656ec1f0f7c27bde8",
+  "status": "COMPLETE",
+  "blocked": [
+    "herald",
+    "mac"
+  ]
+}

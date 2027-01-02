@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "escape_id": "ESC-2027-002",
+  "project": "vanguard",
+  "observed_revision": "8501c5468d192b678c891cf2e3359aaabddbb0b3",
+  "vanguard_revision": "8501c5468d192b678c891cf2e3359aaabddbb0b3",
+  "environment": "native-linux-x86_64",
+  "expected_behaviour": "Consumer code-standards checks flag parameter-rooted Invalid comparisons on scoped enumerations lacking range, switch, validator, or enumerator allowlist guards.",
+  "actual_behaviour": "During Dreadnought security auditing, validation functions checked only == Enum::Invalid without bounding out-of-range underlying integer values.",
+  "reproduction": "Run python3 vanguard.py rule-test . --rule MISRA-M23-045 and python3 -m unittest tests.test_code_standards_misra to verify negative fixtures trigger MISRA-M23-045.",
+  "severity": "high",
+  "violated_obligation": "REQ-VG-013-28",
+  "primary_cause": "ESC-ENFORCE",
+  "secondary_causes": ["ESC-BOUND", "ESC-TEST"],
+  "exposure_class": "pre_release",
+  "state": "validated",
+  "disposition": "prevented",
+  "disposition_rationale": "misra_extra.py now implements opt-in MISRA-M23-045 (forbid_sentinel_only_enum_check) with paired positive and negative fixtures.",
+  "correction_ref": "vanguard/misra_extra.py",
+  "verification_link": "tests/test_code_standards_misra.py",
+  "evidence_refs": [
+    "tests/test_code_standards_misra.py",
+    "tests/rule_corpus/sentinel_enum_bad.cpp",
+    "tests/rule_corpus/sentinel_enum_ok.cpp"
+  ]
+}

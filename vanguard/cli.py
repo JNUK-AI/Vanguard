@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -13,10 +14,12 @@ from .abi import verify_abi_refinement
 from .code_standards import run_code_standards_check
 from .commit_report import run_commit_report_check, scaffold_commit_report
 from .config import VanguardConfig, load_config
+from .ctest_evidence import record_cli
 from .coverage_check import run_coverage_check
 from .dag_check import run_dag_check
 from .doxygen_check import run_doxygen_check
 from .escape_registry import run_escape_check_cli
+from .evidence_identity import load_verified_test_matrix_report
 from .format_check import run_format_check
 from .hooks import HookRunContext, install_pre_commit_hook, load_hook_module, run_hook_gates
 from .project_init import InitOptions, format_init_summary, init_project
@@ -28,15 +31,10 @@ from .rule_registry import run_rule_audit_cli
 from .sanitisers_check import run_sanitisers_check
 from .ste100_check import run_ste100_check
 from .sysml import validate_sysml_models
-from .test_matrix import run_test_matrix, verify_executed_test_closure
+from .test_matrix import resolve_test_matrix_plan, run_test_matrix, verify_executed_test_closure
 from .toolchain import verify_toolchain_lock
-from .traceability import (
-    audit_requirements_and_traceability,
-    audit_zero_orphan_code,
-    print_traceability_summary,
-    trace_gtest,
-    write_traceability_markdown,
-)
+from .traceability import audit_requirements_and_traceability, audit_zero_orphan_code
+from .traceability import print_traceability_summary, trace_gtest, write_traceability_markdown
 from .workbench_server import serve_workbench
 
 
@@ -82,17 +80,18 @@ def _run_sysml_proofs_and_gates(
     tools: dict[str, Any],
     trace_rows: list[dict[str, Any]],
     build_dir: pathlib.Path | None,
+    reuse_verified_matrix: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], dict[str, Any] | None]:
     """Execute SMT, TLA+, BMC proofs and optional verification gates for sysml-verify.
 
     @satisfies REQ-VG-006-01
     """
     audit_proof_hygiene(config, trace_rows)
-    smt_results = run_smt_proofs(config, tools)
+    smt_results = run_smt_proofs(config, tools, build_dir)
     if config.proofs.get("per_requirement", False):
         check_smt_coverage(trace_rows, smt_results)
-    tla_results = run_tla_checks(config, tools)
-    bmc_results = run_bmc_proofs(config, tools)
+    tla_results = run_tla_checks(config, tools, build_dir)
+    bmc_results = run_bmc_proofs(config, tools, build_dir)
 
     executed_files = {r["file"] for r in (*smt_results, *tla_results, *bmc_results)}
     verify_executed_proofs(
@@ -103,7 +102,14 @@ def _run_sysml_proofs_and_gates(
 
     test_matrix_report: dict[str, Any] | None = None
     if config.testing or any(r.get("test_categories") or r.get("test_targets") for r in trace_rows):
-        test_matrix_report = run_test_matrix(config, build_dir)
+        if reuse_verified_matrix and build_dir is not None:
+            profile, plan_gates, _ = resolve_test_matrix_plan(config)
+            expected_ids = [str(g["id"]) for g in plan_gates]
+            test_matrix_report = load_verified_test_matrix_report(config, build_dir, profile, expected_ids)
+        if test_matrix_report is not None:
+            print(f"[PASS] Reused provenance-verified test matrix report (run_id={test_matrix_report.get('run_id', '')})")
+        else:
+            test_matrix_report = run_test_matrix(config, build_dir)
         verify_executed_test_closure(trace_rows, test_matrix_report)
 
     if bool(config.code_standards.get("enforce_in_sysml_verify", False)):
@@ -141,7 +147,8 @@ def _cmd_sysml_verify(args: argparse.Namespace) -> int:
         requirements, trace_rows = audit_requirements_and_traceability(config, sysml_files)
         orphan_audit = audit_zero_orphan_code(config, trace_rows, doxygen_xml)
         extra_report = _run_post_trace_hooks(hook_mod, config.source_root, trace_rows, orphan_audit)
-        smt_res, tla_res, bmc_res, tm_rep = _run_sysml_proofs_and_gates(config, tools, trace_rows, build_dir)
+        reuse_matrix = bool(getattr(args, "reuse_verified_matrix", False))
+        smt_res, tla_res, bmc_res, tm_rep = _run_sysml_proofs_and_gates(config, tools, trace_rows, build_dir, reuse_matrix)
         counts = print_traceability_summary(trace_rows)
         report: dict[str, Any] = {
             "status": "PASS",
@@ -305,12 +312,7 @@ def _dispatch_hook_gate(gate: str, config: VanguardConfig, context: HookRunConte
         return 0
     if gate == "sysml-verify":
         return _cmd_sysml_verify(
-            argparse.Namespace(
-                source_root=config.source_root,
-                build_dir=context.build_dir,
-                config=config.config_path,
-                doxygen_xml=None,
-            )
+            argparse.Namespace(source_root=config.source_root, build_dir=context.build_dir, config=config.config_path, doxygen_xml=None, reuse_verified_matrix=True)
         )
     handlers = {
         "format": lambda: run_format_check(config),
@@ -337,6 +339,8 @@ def _cmd_hook_run(args: argparse.Namespace) -> int:
     @satisfies REQ-VG-006-05
     """
     try:
+        if getattr(args, "no_cache", False):
+            os.environ["VANGUARD_NO_CACHE"] = "1"
         config = load_config(args.source_root, args.config)
         context = HookRunContext(hook_name=args.hook_name, build_dir=args.build_dir, commit_msg_file=args.commit_msg_file)
         return run_hook_gates(config, context, _dispatch_hook_gate)
@@ -358,6 +362,7 @@ def _register_hook_parsers(sub: argparse._SubParsersAction[argparse.ArgumentPars
     p_run.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
     p_run.add_argument("--config", type=pathlib.Path, default=None)
     p_run.add_argument("--commit-msg-file", type=pathlib.Path, default=None)
+    p_run.add_argument("--no-cache", action="store_true", help="Bypass proof and incremental object caches")
 
 
 def _cmd_workbench(args: argparse.Namespace) -> int:
@@ -366,6 +371,8 @@ def _cmd_workbench(args: argparse.Namespace) -> int:
     @satisfies REQ-VG-006-08
     """
     try:
+        if getattr(args, "no_cache", False):
+            os.environ["VANGUARD_NO_CACHE"] = "1"
         config = load_config(args.source_root, args.config)
         build_dir = args.build_dir.resolve() if args.build_dir else None
         opts = {"build_dir": build_dir, "read_only": bool(args.read_only), "no_browser": bool(args.no_browser)}
@@ -716,11 +723,20 @@ def build_parser() -> argparse.ArgumentParser:
         p_opt.add_argument("source_root", type=pathlib.Path)
         p_opt.add_argument("build_dir", type=pathlib.Path, nargs="?", default=None)
         p_opt.add_argument("--config", type=pathlib.Path, default=None)
+        if cmd_name == "test-matrix":
+            p_opt.add_argument("--ctest-receipt", default="", help="Check a receipt from the current standard test run")
         if cmd_name in {"sysml-verify", "ste100"}:
             p_opt.add_argument("--doxygen-xml", type=pathlib.Path, default=None)
+        if cmd_name == "sysml-verify":
+            p_opt.add_argument("--reuse-verified-matrix", action="store_true", help="Reuse verified test matrix report")
+        if cmd_name in {"sysml-verify", "test-matrix"}:
+            p_opt.add_argument("--no-cache", action="store_true", help="Bypass proof and incremental object caches")
         if has_ctr:
             p_opt.add_argument("--container", action="store_true", help="Execute inside the configured OCI container")
 
+    capture = sub.add_parser("record-ctest", help="Run CTest and bind smoke evidence to this invocation")
+    add_common(capture, need_build=True)
+    capture.add_argument("--exclude", required=True)
     p_trace = sub.add_parser("gtest-trace", help="Match SysML objectives to compiled GoogleTest suites")
     add_common(p_trace)
     p_trace.add_argument("executables", type=pathlib.Path, nargs="+")
@@ -730,8 +746,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_format.add_argument("--formatter", default="clang-format")
     p_format.add_argument("--file-list", type=pathlib.Path)
     add_common(sub.add_parser("doxygen", help="Run Doxygen and verify AST comment coverage"), need_build=True)
-    add_common(sub.add_parser("coverage", help="Run gcov host test coverage check"), need_build=True)
-    add_common(sub.add_parser("sanitisers", aliases=["sanitizers"], help="Run libFuzzer and ASan/UBSan host tests"), need_build=True)  # uk-compat
+    for cname, chelp in (("coverage", "Run gcov host test coverage check"), ("sanitisers", "Run libFuzzer and ASan/UBSan host tests")):
+        p_c = sub.add_parser(cname, aliases=["sanitizers"] if cname == "sanitisers" else [], help=chelp)  # uk-compat
+        add_common(p_c, need_build=True)
+        p_c.add_argument("--no-cache", action="store_true", help="Bypass incremental object cache")
     add_common(sub.add_parser("dag", help="Check module DAG and library isolation rules"))
     _register_report_and_init_parsers(sub)
     return parser
@@ -743,6 +761,8 @@ def main(argv: list[str] | None = None) -> int:
     @satisfies REQ-VG-006-01
     """
     args = build_parser().parse_args(argv)
+    if getattr(args, "no_cache", False):
+        os.environ["VANGUARD_NO_CACHE"] = "1"
     direct_handlers = {
         "sysml-verify": _cmd_sysml_verify, "install-hooks": lambda a: install_pre_commit_hook(a.source_root),
         "hook-run": _cmd_hook_run, "commit-report": _cmd_commit_report,
@@ -758,13 +778,13 @@ def main(argv: list[str] | None = None) -> int:
         return direct(args)
     config = load_config(args.source_root, args.config)
     config_handlers = {
+        "record-ctest": record_cli,
         "gtest-trace": _cmd_gtest_trace, "format": lambda c, a: run_format_check(c, a.file_list, a.formatter),
         "doxygen": lambda c, a: run_doxygen_check(c, a.build_dir), "ste100": lambda c, a: run_ste100_check(c, a.build_dir, a.doxygen_xml),
         "coverage": lambda c, a: run_coverage_check(c, a.build_dir), "dag": lambda c, _a: run_dag_check(c),
         "sanitisers": lambda c, a: run_sanitisers_check(c, a.build_dir), "sanitizers": lambda c, a: run_sanitisers_check(c, a.build_dir),  # uk-compat
     }
-    handler = config_handlers.get(args.command)
-    if handler is not None:
+    if (handler := config_handlers.get(args.command)) is not None:
         return handler(config, args)
     if args.command == "test-matrix":
         bdir = args.build_dir.resolve() if args.build_dir else None
@@ -772,7 +792,7 @@ def main(argv: list[str] | None = None) -> int:
         if rc_ctr is not None:
             return rc_ctr
         try:
-            run_test_matrix(config, bdir)
+            run_test_matrix(config, bdir, ctest_receipt=args.ctest_receipt)
             return 0
         except RuntimeError as exc:
             print(f"test-matrix FAILED: {exc}", file=sys.stderr)

@@ -66,9 +66,10 @@ xychart-beta
 
 ## 5. Verification Evidence
 
-Verification checks covering commit `a53b90a` execute inside `tools/vanguard`:
+The assurance tests check valid and invalid port bindings and source coverage.
+The proof hygiene tests compare valid proofs with defective controls.
+Run both suites with the following command.
 
-- `tests/test_assurance_gates.py` verifies `SysML` port-binding checks, unused fuzz include detection, and cross-gate `src/` entrypoint checks.
-- `tests/test_proof_hygiene.py` verifies active-text enum coverage checks ignoring dead tuples and `TLA+` comments.
-- `python3 vanguard.py dag .`, `python3 vanguard.py code-standards .`, and `python3 vanguard.py ste100 .` confirm module layering, Clean Code compliance, and British English / SI unit prose.
-
+```sh
+python3 -m unittest tests.test_assurance_gates tests.test_proof_hygiene
+```

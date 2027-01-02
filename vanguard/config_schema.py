@@ -273,7 +273,7 @@ def _validate_numeric_and_regex_semantics(table: dict[str, Any], prefix: str) ->
         if key in table and not (0.0 <= float(table[key]) <= 100.0):
             raise ManifestSchemaError(f"Key '{prefix}.{key}' must lie in [0, 100] (got {table[key]!r})")
     _check_int_floor(table, pos_ints, 1, prefix)
-    _check_int_floor(table, ("py_max_file_lines", "cpp_max_file_lines"), 0, prefix)
+    _check_int_floor(table, ("py_max_file_lines", "cpp_max_file_lines", "workers"), 0, prefix)
     _validate_regex_semantics(table, prefix)
 
 

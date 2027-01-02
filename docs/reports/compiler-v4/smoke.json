@@ -1,0 +1,188 @@
+[
+  {
+    "request": {
+      "package": "CC-TRIAGE",
+      "phase": "run",
+      "code": 1,
+      "version": 4
+    },
+    "result": {
+      "provider": "codex",
+      "accepted": true,
+      "proposal": {
+        "category": "wrong_result",
+        "retry": false
+      },
+      "attempts": [
+        {
+          "provider": "local",
+          "error": "fixture",
+          "elapsed_ms": 2636,
+          "usage": {
+            "input_tokens": 100,
+            "output_tokens": 12
+          },
+          "review_ms": 0,
+          "review_usage": null
+        },
+        {
+          "provider": "codex",
+          "error": null,
+          "elapsed_ms": 4280,
+          "usage": {
+            "input_tokens": 12630,
+            "cached_input_tokens": 10112,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 14,
+            "reasoning_output_tokens": 0
+          },
+          "review_ms": 4154,
+          "review_usage": {
+            "input_tokens": 12681,
+            "cached_input_tokens": 12288,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          }
+        }
+      ],
+      "error": null,
+      "case": "CC-TRIAGE",
+      "model": "Qwen3.8-27B GSQ-RCO",
+      "trace": {
+        "category": "wrong_result",
+        "retry": false
+      }
+    }
+  },
+  {
+    "request": {
+      "package": "CC-REDUCE",
+      "object": "mutable",
+      "rotation": 5,
+      "version": 4
+    },
+    "result": {
+      "provider": "codex",
+      "accepted": true,
+      "proposal": {
+        "source": "struct P { int operator+=(int n) { return n; } };\nint probe() { P p{}; return p += 2; }",
+        "compiles": true,
+        "control": "struct P { int operator+=(int n) { return n; } };\nint probe() { P p{}; return p += 2; }"
+      },
+      "attempts": [
+        {
+          "provider": "local",
+          "error": "fixture",
+          "elapsed_ms": 588,
+          "usage": {
+            "input_tokens": 149,
+            "output_tokens": 9
+          },
+          "review_ms": 0,
+          "review_usage": null
+        },
+        {
+          "provider": "codex",
+          "error": null,
+          "elapsed_ms": 4575,
+          "usage": {
+            "input_tokens": 12624,
+            "cached_input_tokens": 4992,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 13,
+            "reasoning_output_tokens": 0
+          },
+          "review_ms": 5800,
+          "review_usage": {
+            "input_tokens": 12677,
+            "cached_input_tokens": 12288,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5,
+            "reasoning_output_tokens": 0
+          }
+        }
+      ],
+      "error": null,
+      "case": "CC-REDUCE",
+      "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+      "trace": {
+        "member": 1,
+        "expression": 2
+      }
+    }
+  },
+  {
+    "request": {
+      "package": "CC-DOC",
+      "operation": "exchange",
+      "width": 4,
+      "version": 4
+    },
+    "result": {
+      "provider": "local",
+      "accepted": true,
+      "proposal": {
+        "source": "#include <cstdint>\n/** @brief Exchange one unsigned word.\n * @param[inout] buffer Word address.\n * @param[in] value New word.\n * @return Original word.\n */\nstd::uint32_t exchangeWord(std::uint32_t* buffer, std::uint32_t value) { auto old = *buffer; *buffer = value; return old; }",
+        "compiles": true
+      },
+      "attempts": [
+        {
+          "provider": "local",
+          "error": null,
+          "elapsed_ms": 915,
+          "usage": {
+            "input_tokens": 151,
+            "output_tokens": 17
+          },
+          "review_ms": 4941,
+          "review_usage": {
+            "input_tokens": 12676,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 21,
+            "reasoning_output_tokens": 14
+          }
+        }
+      ],
+      "error": null,
+      "case": "CC-DOC",
+      "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+      "trace": {
+        "bits": 32,
+        "pointee_const": false,
+        "direction": "inout"
+      }
+    }
+  },
+  {
+    "request": {
+      "package": "CC-SELECT",
+      "fault": "exact_int",
+      "rotation": 0,
+      "version": 4
+    },
+    "result": {
+      "provider": "orchestrator",
+      "accepted": false,
+      "proposal": null,
+      "attempts": [],
+      "error": "unqualified"
+    }
+  },
+  {
+    "request": {
+      "package": "CC-IMPLEMENT",
+      "edge": "inclusive",
+      "capacity": 96,
+      "version": 4
+    },
+    "result": {
+      "provider": "orchestrator",
+      "accepted": false,
+      "proposal": null,
+      "attempts": [],
+      "error": "unqualified"
+    }
+  }
+]

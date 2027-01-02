@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "escape_id": "ESC-2027-003",
+  "project": "vanguard",
+  "observed_revision": "8501c5468d192b678c891cf2e3359aaabddbb0b3",
+  "vanguard_revision": "8501c5468d192b678c891cf2e3359aaabddbb0b3",
+  "environment": "native-linux-x86_64",
+  "expected_behaviour": "Proof hygiene rejects unwaived BMC harnesses that omit arithmetic overflow checks when global bmc_overflow_check is disabled under require_bmc_overflow_checks.",
+  "actual_behaviour": "During Dreadnought auditing, bmc_overflow_check defaulted to false and multiple BMC harnesses omitted --overflow-check without explicit waivers or debt tracking.",
+  "reproduction": "Run python3 vanguard.py rule-test . --rule BMC_MISSING_OVERFLOW_CHECK and python3 -m unittest tests.test_proof_hygiene to verify negative fixtures trigger BMC_MISSING_OVERFLOW_CHECK.",
+  "severity": "high",
+  "violated_obligation": "REQ-VG-005-11",
+  "primary_cause": "ESC-CONFIG",
+  "secondary_causes": ["ESC-BOUND", "ESC-PROOF"],
+  "exposure_class": "pre_release",
+  "state": "validated",
+  "disposition": "prevented",
+  "disposition_rationale": "proof_hygiene.py enforces opt-in require_bmc_overflow_checks and assurance_debt.py inventories bmc_overflow_waivers as proof_waiver entries.",
+  "correction_ref": "vanguard/proof_hygiene.py",
+  "verification_link": "tests/test_proof_hygiene.py",
+  "evidence_refs": [
+    "tests/test_proof_hygiene.py",
+    "tests/rule_corpus/bmc_overflow_bad.json",
+    "tests/rule_corpus/bmc_overflow_ok.json"
+  ]
+}

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import pathlib
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -621,6 +622,168 @@ class TestMatrixIntegrationTests(unittest.TestCase):
                     '[[testing.gates]]\nid = "fi"\ncategory = "resilience"\ndriver = "command"\n'
                     'fault_injection = true\ntests_run = 3\ncmd = ["{python}", "-c", "pass"]\n',
                 ))
+
+
+class CTestReuseTests(unittest.TestCase):
+    def setUp(self):
+        from vanguard.config import VanguardConfig
+        from vanguard import ctest_evidence
+        self.ev = ctest_evidence
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = pathlib.Path(work.name).resolve()
+        self.build = self.root / "build"
+        self.build.mkdir()
+        self.binary = self.build / "compiler"
+        self.binary.write_bytes(b"v1")
+        self.gate = dict(id="boot", category="smoke", driver="ctest", label="^live$", min_tests=1)
+        policy = {"gates": ["boot"], "inputs": ["build/compiler"], "outputs": ["dashboard.html"]}
+        self.config = VanguardConfig(self.root, self.root / "vanguard.toml",
+                                     {"custom": {"ctest_reuse": policy}, "testing": {"gates": [self.gate]}})
+        self.inventory = self.build / "CTestTestfile.cmake"
+        self.inventory.write_text(f'add_test(boot "{sys.executable}" "-c" "print(42)")\n'
+                                  'set_tests_properties(boot PROPERTIES LABELS "live")\n')
+        self.token = self.ev.record(self.config, self.build, "^other$")
+        self.assertTrue(self.token)
+
+    def reuse(self):
+        return self.ev.verified(self.config, self.build, self.token)
+
+    def test_positive_and_tampered(self):
+        (self.root / "dashboard.html").write_text("generated")
+        row = self.reuse()["boot"]
+        self.assertEqual((row["status"], row["tests_run"]), ("PASS", 1))
+        path = pathlib.Path(row["details"]["summary_path"])
+        path.write_bytes(path.read_bytes() + b" ")
+        self.assertFalse(self.reuse())
+        path.unlink()
+        self.assertFalse(self.reuse())
+
+    def test_context(self):
+        for file in (self.binary, self.inventory, self.root / "source"):
+            original = file.read_bytes() if file.exists() else None
+            file.write_bytes((original or b"") + b"\n")
+            self.assertFalse(self.reuse())
+            if original is None:
+                file.unlink()
+            else:
+                file.write_bytes(original)
+        self.config.config_path.write_text("changed=true")
+        self.assertFalse(self.reuse())
+        self.config.config_path.unlink()
+        self.gate["min_tests"] = 2
+        self.assertFalse(self.reuse())
+
+    def test_fallback(self):
+        from unittest.mock import patch
+        import os
+        with patch.dict(os.environ, {"VANGUARD_CTEST_SESSION": "different-invocation"}):
+            self.assertFalse(self.reuse())
+        with patch.dict(os.environ, {"CTEST_PARALLEL_LEVEL": "29"}):
+            self.assertFalse(self.reuse())
+        for bad in ("", "bad", "../unknown", self.token + "0"):
+            self.assertFalse(self.ev.verified(self.config, self.build, bad))
+        self.assertFalse(self.ev.verified(self.config, self.root, self.token))
+
+    def test_failed_capture(self):
+        self.inventory.write_text('add_test(boot "unavailable-executable")\n')
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.ev.record(self.config, self.build, "^other$")
+
+    def test_ineligible(self):
+        for extra in ({"max_wall_s": 1}, {"max_rss_kb": 1}, {"driver": "command"},
+                      {"category": "performance"}, {"build_dir": "build-cov"}, {"min_tests": 2}):
+            self.assertFalse(self.ev.eligible({**self.gate, **extra}))
+
+    def test_matrix_consumption_and_fallback(self):
+        from unittest.mock import patch
+        from vanguard import test_matrix as matrix
+        plan = ("cli_tool", [self.gate], [])
+        with patch.object(matrix, "resolve_test_matrix_plan", return_value=plan):
+            report = matrix.run_test_matrix(self.config, self.build, ctest_receipt=self.token)
+            row, = report["gates"]
+            self.assertTrue(row["details"]["reused"])
+            self.assertTrue(self.ev.current(self.config, self.build, [row]))
+            self.assertFalse(self.ev.current(self.config, self.build, [{**row, "tests_run": 2}]))
+            manifest = json.loads((self.build / "verification/run_manifest.json").read_text())
+            self.assertIn(self.token.split(":")[0], manifest["artefacts"])
+            self.binary.write_bytes(b"v2")
+            self.assertFalse(self.ev.current(self.config, self.build, [row]))
+            fresh = matrix.run_test_matrix(self.config, self.build, ctest_receipt=self.token)
+            self.assertEqual(fresh["gates"][0]["details"], {"label": "^live$"})
+
+    def test_inventory_and_missing_evidence(self):
+        self.inventory.write_text(self.inventory.read_text() +
+                                  'add_test(second "unused")\nset_tests_properties(second PROPERTIES LABELS "live")\n')
+        self.assertFalse(self.reuse())
+        self.assertFalse(self.ev.snapshot(self.config, self.build)[0])
+        self.config.raw["custom"].clear()
+        self.assertFalse(self.reuse())
+
+    def test_incomplete_xml(self):
+        xml = '<testsuite tests="1" failures="0" skipped="0" disabled="0">' \
+              '<testcase name="boot" time="2" status="run"/></testsuite>'
+        self.assertEqual(self.ev.passing_cases(xml.encode()), {"boot": 2.0})
+        for old, new in [('status="run"', 'status="notrun"'), ('tests="1"', 'tests="2"'),
+                         ('time="2"', 'time="nan"'), ('time="2"', 'time="-1"'),
+                         ('/>', '><skipped/></testcase>'), ('/>', '><failure/></testcase>'),
+                         ('/>', '/><testcase name="boot" status="run" time="2"/>')]:
+            self.assertFalse(self.ev.passing_cases(xml.replace(old, new).encode()))
+
+
+class BootstrapEvidenceTests(unittest.TestCase):
+    def test_dependency_and_object_identity(self):
+        from vanguard.object_evidence import ObjectEvidence
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            src = root / "main.cpp"
+            header = root / "include.hpp"
+            obj = root / "unit.o"
+            dep = root / "unit.d"
+            src.write_text('#include "include.hpp"')
+            header.write_text("first")
+            dep.write_text(f"{obj}: {src} {header}\\\n  {header}\n")
+            obj.write_bytes(b"compiled")
+            def cache(key="stage2"):
+                return ObjectEvidence(root / "cache", [key], [src, header])
+            first = cache()
+            self.assertFalse(first.restore(src, obj))
+            first.store(src, obj, dep)
+            obj.unlink()
+            self.assertTrue(cache().restore(src, obj))
+            self.assertEqual(obj.read_bytes(), b"compiled")
+            self.assertFalse(cache("stage3").restore(src, obj))
+            header.write_text("other")
+            self.assertFalse(cache().restore(src, obj))
+            header.write_text("first")
+            src.write_text("different")
+            self.assertFalse(cache().restore(src, obj))
+            src.write_text('#include "include.hpp"')
+            for item in (root / "cache").rglob("*.o"):
+                item.write_bytes(b"damaged")
+            self.assertFalse(cache().restore(src, obj))
+            for item in (root / "cache").rglob("*.json"):
+                item.write_text("{")
+            self.assertFalse(cache().restore(src, obj))
+
+    def test_missing_inputs_and_shadowing(self):
+        from vanguard.object_evidence import ObjectEvidence
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            src, obj, dep = (root / name for name in ("main.cpp", "a.o", "a.d"))
+            src.write_text("source")
+            obj.write_bytes(b"object")
+            cache = ObjectEvidence(root / "cache", [], [src])
+            for invalid in ("", "broken", f"{obj}: {src} missing.hpp", f"{obj}: "):
+                dep.write_text(invalid)
+                cache.store(src, obj, dep)
+                self.assertFalse(cache.restore(src, obj))
+            dep.write_text(f"{obj}: {src}")
+            cache.store(src, obj, dep)
+            shadow = root / "shadow.hpp"
+            shadow.touch()
+            changed = ObjectEvidence(root / "cache", [], [src, shadow])
+            self.assertFalse(changed.restore(src, obj))
 
 
 if __name__ == "__main__":

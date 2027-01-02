@@ -20,21 +20,21 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-002` | `REQ-VG-002-01`..`REQ-VG-002-03` | `vanguard/sysml.py` | `verified` |
 | `REQ-VG-003` | `REQ-VG-003-01`..`REQ-VG-003-05` | `vanguard/traceability.py`, `vanguard/traceability_audit.py`, `vanguard/traceability_granularity.py` | `verified` |
 | `REQ-VG-004` | standalone leaf | `vanguard/abi.py` | `verified` |
-| `REQ-VG-005` | `REQ-VG-005-01`..`REQ-VG-005-09` | `vanguard/proofs.py`, `vanguard/proof_hygiene.py`, `vanguard/smt_hygiene.py`, `verification/check_obligation.py` | `verified` |
+| `REQ-VG-005` | `REQ-VG-005-01`..`REQ-VG-005-11` | `vanguard/proofs.py`, `vanguard/proof_cache.py`, `vanguard/proof_hygiene.py`, `vanguard/smt_hygiene.py`, `verification/check_obligation.py` | `verified` |
 | `REQ-VG-006` | `REQ-VG-006-01`..`REQ-VG-006-17` | `vanguard/cli.py`, `vanguard.py`, `vanguard/config.py`, `vanguard/config_schema.py`, `vanguard/config_schema_tables.py`, `vanguard/release_assurance.py` | `verified` / `runtime` |
-| `REQ-VG-007` | `REQ-VG-007-01`, `REQ-VG-007-02` | `vanguard/dag_check.py` | `verified` |
+| `REQ-VG-007` | standalone leaf | `vanguard/dag_check.py` | `verified` |
 | `REQ-VG-008` | `REQ-VG-008-01`..`REQ-VG-008-05` | `vanguard/ste100_check.py`, `vanguard/ste100_prose.py`, `vanguard/ste100_uk_si.py` | `audited_tcb` |
-| `REQ-VG-009` | `REQ-VG-009-01`..`REQ-VG-009-06` | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py` | `audited_tcb` |
+| `REQ-VG-009` | `REQ-VG-009-01`..`REQ-VG-009-11` | `vanguard/format_check.py`, `vanguard/doxygen_check.py`, `vanguard/coverage_check.py`, `vanguard/sanitisers_check.py`, `vanguard/build_cache.py`, `vanguard/ast_cache.py` | `audited_tcb` |
 | `REQ-VG-010` | `REQ-VG-010-01`..`REQ-VG-010-03` | `vanguard/hooks.py`, `vanguard/__init__.py` | `audited_tcb` |
-| `REQ-VG-011` | `REQ-VG-011-01`..`REQ-VG-011-15` | `vanguard/test_matrix.py`, `vanguard/test_matrix_drivers.py`, `vanguard/test_matrix_audit.py`, `vanguard/test_matrix_runtime.py`, `vanguard/assurance_drivers.py`, `vanguard/mutation_control.py`, `vanguard/svg_accessibility.py`, `vanguard/python_coverage.py` | `verified` |
+| `REQ-VG-011` | `REQ-VG-011-01`..`REQ-VG-011-18` | `vanguard/test_matrix.py`, `vanguard/ctest_evidence.py`, `vanguard/object_evidence.py`, `vanguard/test_matrix_drivers.py`, `vanguard/test_matrix_audit.py`, `vanguard/test_matrix_runtime.py`, `vanguard/assurance_drivers.py`, `vanguard/mutation_control.py`, `vanguard/svg_accessibility.py`, `vanguard/python_coverage.py` | `verified` |
 | `REQ-VG-012` | `REQ-VG-012-01`..`REQ-VG-012-05` | `vanguard/commit_report.py`, `vanguard/commit_report_validate.py`, `vanguard/commit_report_scaffold.py` | `verified` |
-| `REQ-VG-013` | `REQ-VG-013-01`..`REQ-VG-013-26` | `vanguard/code_standards.py`, `vanguard/code_standards_misra.py`, `vanguard/code_standards_const.py`, `vanguard/cpp_parser.py`, `vanguard/clang_ast.py`, `vanguard/misra_extra.py`, `vanguard/libclang_abi.py`, `vanguard/libclang_ast.py`, `vanguard/libclang_rules.py` | `verified` |
+| `REQ-VG-013` | `REQ-VG-013-01`..`REQ-VG-013-30` | `vanguard/code_standards.py`, `vanguard/code_standards_misra.py`, `vanguard/code_standards_const.py`, `vanguard/cpp_parser.py`, `vanguard/clang_ast.py`, `vanguard/misra_extra.py`, `vanguard/libclang_abi.py`, `vanguard/libclang_ast.py`, `vanguard/libclang_rules.py` | `verified` |
 | `REQ-VG-014` | `REQ-VG-014-01`..`REQ-VG-014-03` | `vanguard/project_init.py`, `vanguard/project_init_templates.py` | `verified` |
 | `REQ-VG-015` | `REQ-VG-015-01`..`REQ-VG-015-18` | `vanguard/workbench_*.py`, `vanguard/workbench_assets/*` | `verified` / `runtime` |
 | `REQ-VG-016` | `REQ-VG-016-01`..`REQ-VG-016-06` | `vanguard/evidence_schema.py`, `vanguard/evidence_identity.py` | `verified` |
 | `REQ-VG-017` | `REQ-VG-017-01`..`REQ-VG-017-08` | `vanguard/environment_identity.py`, `vanguard/environment_workspace.py`, `vanguard/environment_runner.py`, `vanguard/environment_compare.py` | `verified` / `runtime` |
 | `REQ-VG-018` | `REQ-VG-018-01`..`REQ-VG-018-06` | `vanguard/escape_registry.py`, `vanguard/rule_registry.py` | `verified` / `runtime` |
-| `REQ-VG-019` | `REQ-VG-019-01`..`REQ-VG-019-06` | `vanguard/adjudication.py`, `vanguard/rule_corpus.py`, `vanguard/assurance_history.py`, `vanguard/rule_promotion.py` | `verified` / `runtime` |
+| `REQ-VG-019` | `REQ-VG-019-01`..`REQ-VG-019-07` | `vanguard/adjudication.py`, `vanguard/rule_corpus.py`, `vanguard/assurance_history.py`, `vanguard/rule_promotion.py` | `verified` / `runtime` |
 | `REQ-VG-020` | `REQ-VG-020-01`..`REQ-VG-020-06` | `vanguard/consumer_portfolio.py`, `vanguard/change_impact.py`, `vanguard/assurance_debt.py` | `verified` / `runtime` |
 | `REQ-VG-021` | `REQ-VG-021-01`..`REQ-VG-021-13` | `vanguard/incident_routing.py`, `vanguard/incident_policy.py`, `vanguard/incident_reconcile.py`, `vanguard/incident_eval.py`, `vanguard/incident_eval_policy.py`, `vanguard/incident_eval_evidence.py` | `verified` / `runtime` |
 | `REQ-VG-022` | `REQ-VG-022-01`..`REQ-VG-022-03` | `data/local-agent/v1/` | `runtime` |
@@ -55,6 +55,9 @@ This guide defines the mandatory rules for agents and contributors working in Va
 | `REQ-VG-037` | `REQ-VG-037-01`..`REQ-VG-037-02` | `scripts/migration/decision.ws` | `runtime` |
 | `REQ-VG-038` | `REQ-VG-038-01`..`REQ-VG-038-04` | `scripts/migration/projects.py` | `runtime` |
 | `REQ-VG-039` | `REQ-VG-039-01`..`REQ-VG-039-07` | `scripts/local_agent/development.py`, `scripts/local_agent/delegate.py`, `tests/development_qualification.py` | `runtime` |
+| `REQ-VG-040` | `REQ-VG-040-01`..`REQ-VG-040-08` | `scripts/local_agent/compiler_tasks.py`, `scripts/local_agent/delegate.py`, `tests/compiler_qualification.py` | `runtime` |
+| `REQ-VG-042` | standalone leaf | `vanguard/code_standards.py` | `runtime` |
+| `REQ-VG-041` | standalone leaf | `vanguard/dag_check.py` | `runtime` |
 
 ## Mandatory Verification Commands
 
@@ -165,3 +168,10 @@ Use the exact fields in `data/local-agent/v3/README.md` for `VG-04` evidence, `V
 
 Send only public fixture values. Keep source, real identifiers and paths out of requests.
 Inspect the returned test and run project gates before integration. Leave all other work with Codex.
+
+### Parameterised compiler tasks
+
+For version 4, check `python3 -m scripts.local_agent.delegate --status` from Vanguard.
+Route exact approved synthetic inputs from `data/local-agent/v4/README.md` through the same command with `-`.
+Keep project assignments, review, source changes and fallback with the orchestrator.
+Never forward source, raw failures or paths. Inspect every proposal and run normal project gates.

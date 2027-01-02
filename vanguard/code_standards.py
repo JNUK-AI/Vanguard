@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ProcessPoolExecutor
 import ast
 import fnmatch
 import json
+import os
 import pathlib
 import re
 import time
@@ -25,6 +27,7 @@ from .code_standards_misra import (
     analyse_cpp_misra_clang_ast,
     analyse_cpp_misra_lexical,
     analyse_cpp_namespaces_and_architecture,
+    check_standalone_headers,
     discover_encapsulated_member_names,
     get_cpp23_exemption_catalogue,
     parse_cpp23_exemption,
@@ -182,7 +185,7 @@ def _check_python_except_handler(node: ast.ExceptHandler, rel: str, lines: list[
 def _py_call_name(node: ast.Call) -> tuple[str, str]:
     """Return (qualifier, name) for a Python AST call expression.
 
-    @satisfies REQ-VG-013-26
+    @satisfies REQ-VG-013-29
     """
     func = node.func
     if isinstance(func, ast.Name):
@@ -196,7 +199,7 @@ def _py_call_name(node: ast.Call) -> tuple[str, str]:
 def _iter_python_scope_calls(scope: ast.AST) -> list[ast.Call]:
     """Collect Call nodes within one Python scope without descending into nested scopes.
 
-    @satisfies REQ-VG-013-26
+    @satisfies REQ-VG-013-29
     """
     calls: list[ast.Call] = []
     stack = list(ast.iter_child_nodes(scope))
@@ -214,7 +217,7 @@ def _iter_python_scope_calls(scope: ast.AST) -> list[ast.Call]:
 def _check_python_network_call(node: ast.Call, rel: str, lines: list[str]) -> list[StandardsFinding]:
     """Flag unbounded Python urllib/http.client calls missing an explicit timeout.
 
-    @satisfies REQ-VG-013-26
+    @satisfies REQ-VG-013-29
     """
     _, name = _py_call_name(node)
     if name not in {"urlretrieve", "urlopen", "HTTPConnection", "HTTPSConnection"}:
@@ -235,7 +238,7 @@ def _check_python_network_call(node: ast.Call, rel: str, lines: list[str]) -> li
 def _module_imports_archive(tree: ast.Module) -> bool:
     """Return True when a Python module imports tarfile or zipfile.
 
-    @satisfies REQ-VG-013-26
+    @satisfies REQ-VG-013-29
     """
     archive_mods = {"tarfile", "zipfile"}
     for node in ast.walk(tree):
@@ -254,7 +257,7 @@ def _check_python_archive_scope(
 ) -> list[StandardsFinding]:
     """Flag archive extraction calls lacking path-traversal containment or safe data filter.
 
-    @satisfies REQ-VG-013-26
+    @satisfies REQ-VG-013-29
     """
     if not uses_archive:
         return []
@@ -442,6 +445,9 @@ def _resolve_misra_extra_config(cfg: dict[str, Any]) -> dict[str, Any]:
     """
     return {
         "forbid_void_cast_calls": bool(cfg.get("forbid_void_cast_calls", False)),
+        "forbid_maybe_unused_call_discard": bool(cfg.get("forbid_maybe_unused_call_discard", False)),
+        "forbid_sentinel_only_enum_check": bool(cfg.get("forbid_sentinel_only_enum_check", False)),
+        "enforce_clang_thread_safety": bool(cfg.get("enforce_clang_thread_safety", False)),
         "forbid_overflow_prone_ceil_div": bool(cfg.get("forbid_overflow_prone_ceil_div", False)),
         "forbid_lossy_status_collapse": bool(cfg.get("forbid_lossy_status_collapse", False)),
         "status_collapse_enums": [str(e).strip() for e in cfg.get("status_collapse_enums", ()) if str(e).strip()],
@@ -486,6 +492,7 @@ def resolve_code_standards_config(config: VanguardConfig) -> dict[str, Any]:
         "clang_timeout_s": float(cfg.get("clang_timeout_s", 30.0)),
         "clang_workers": int(cfg.get("clang_workers", 0)),
         "clang_max_json_mb": int(cfg.get("clang_max_json_mb", 1024)),
+        "cache": bool(cfg.get("cache", False)),
         "clang_ast_backend": str(cfg.get("clang_ast_backend", "auto")).strip().lower() or "auto",
         "libclang_path": str(cfg.get("libclang_path", "")).strip(),
         "clang_max_memory_mb": int(cfg.get("clang_max_memory_mb", 0)),
@@ -541,7 +548,7 @@ def _check_clean_allow_caps(
 ) -> list[StandardsFinding]:
     """Enforce per-rule `clean-allow` suppression count ceilings across C++ files.
 
-    @satisfies REQ-VG-013-26
+    @satisfies REQ-VG-013-03
     """
     if not caps:
         return []
@@ -567,7 +574,7 @@ def _check_clean_allow_caps(
 def _path_in_configured_roots(path: pathlib.Path, source_root: pathlib.Path, roots: list[str]) -> bool:
     """Return True when path resides inside at least one configured relative root directory.
 
-    @satisfies REQ-VG-013-26
+    @satisfies REQ-VG-042
     """
     resolved = path.resolve()
     for root_rel in roots:
@@ -580,7 +587,7 @@ def _path_in_configured_roots(path: pathlib.Path, source_root: pathlib.Path, roo
 def _missing_src_gate_names(path: pathlib.Path, config: VanguardConfig) -> list[str]:
     """Return configured verification gates that omit a src/ entrypoint file.
 
-    @satisfies REQ-VG-013-26
+    @satisfies REQ-VG-042
     """
     missing: list[str] = []
     fmt_targets = [str(t.get("dir", "")) for t in config.format.get("targets", []) if isinstance(t, dict)]
@@ -603,7 +610,7 @@ def _check_unscanned_src_entrypoints(
 ) -> list[StandardsFinding]:
     """Flag C and C++ entrypoints under src/ excluded from code_standards or sibling gates.
 
-    @satisfies REQ-VG-013-26
+    @satisfies REQ-VG-042
     """
     if not bool(cfg.get("forbid_unscanned_src_entrypoints", False)):
         return []
@@ -643,6 +650,55 @@ def _check_unscanned_src_entrypoints(
     return findings
 
 
+def _analyse_single_cpp_lexical(
+    args: tuple[pathlib.Path, pathlib.Path, dict[str, Any], set[str]],
+) -> tuple[str, list[StandardsFinding], dict[int, set[str]], int]:
+    """Run Clean Code, namespace, and lexical MISRA analysis for one C++ file.
+
+    @satisfies REQ-VG-013-03
+    """
+    cpp_path, source_root, cfg, arch_modules = args
+    raw_text = cpp_path.read_text(encoding="utf-8")
+    raw_lines, unit = raw_text.splitlines(), parse_cpp_source(raw_text)
+    file_findings = analyse_cpp_clean_code(cpp_path, source_root, cfg, parsed_unit=unit, raw_lines=raw_lines)
+    if cfg["enforce_namespace_matches_directory"]:
+        file_findings.extend(analyse_cpp_namespaces_and_architecture(cpp_path, source_root, cfg, arch_modules, parsed_unit=unit))
+    misra_hits, exempt_map, count = analyse_cpp_misra_lexical(cpp_path, source_root, cfg, parsed_unit=unit, raw_lines=raw_lines)
+    file_findings.extend(misra_hits)
+    return cpp_path.relative_to(source_root).as_posix(), file_findings, exempt_map, count
+
+
+def _run_cpp_lexical_batch(
+    cpp_files: list[pathlib.Path],
+    source_root: pathlib.Path,
+    cfg: dict[str, Any],
+    arch_modules: set[str],
+) -> tuple[list[StandardsFinding], dict[str, dict[int, set[str]]], int]:
+    """Execute C++ Clean Code and lexical MISRA checks across a bounded worker pool.
+
+    @satisfies REQ-VG-013-03
+    """
+    cpp_jobs = [(p, source_root, cfg, arch_modules) for p in cpp_files]
+    lex_workers = min(8, int(cfg["clang_workers"]) or (os.cpu_count() or 1))
+    results = []
+    if len(cpp_jobs) >= 32 and lex_workers > 1:
+        try:
+            with ProcessPoolExecutor(max_workers=lex_workers) as pool:
+                results = list(pool.map(_analyse_single_cpp_lexical, cpp_jobs, chunksize=8))
+        except (OSError, PermissionError):
+            results = []
+    if not results:
+        results = [_analyse_single_cpp_lexical(j) for j in cpp_jobs]
+    findings: list[StandardsFinding] = []
+    exemptions: dict[str, dict[int, set[str]]] = {}
+    exempt_count = 0
+    for rel, file_hits, exempt_map, count in results:
+        findings.extend(file_hits)
+        exemptions[rel] = exempt_map
+        exempt_count += count
+    return findings, exemptions, exempt_count
+
+
 def evaluate_code_standards(
     config: VanguardConfig,
     build_dir: pathlib.Path | None = None,
@@ -657,8 +713,7 @@ def evaluate_code_standards(
     cpp_files = _collect_standards_files(config.source_root, cfg["cpp_roots"], (".h", ".hh", ".hpp", ".hxx", ".c", ".cc", ".cpp", ".cxx"), cfg["exclude_globs"])
     if cfg.get("forbid_cross_module_field_mutation") and cfg.get("encapsulated_types"):
         cfg["encapsulated_member_names"] = discover_encapsulated_member_names(cpp_files, tuple(cfg["encapsulated_types"]))
-    findings: list[StandardsFinding] = []
-    findings.extend(_check_unscanned_src_entrypoints(config.source_root, cpp_files, cfg, config))
+    findings: list[StandardsFinding] = _check_unscanned_src_entrypoints(config.source_root, cpp_files, cfg, config)
     if cfg["fail_on_empty_inventory"]:
         for key, files, label in (("python_roots", py_files, "Python"), ("cpp_roots", cpp_files, "C++")):
             if cfg[key] and not files:
@@ -666,33 +721,21 @@ def evaluate_code_standards(
     t_py = time.perf_counter()
     for py_path in py_files:
         findings.extend(analyse_python_clean_code(py_path, config.source_root, cfg))
-    py_s = time.perf_counter() - t_py
-    t_cpp = time.perf_counter()
-    exemptions_by_file: dict[str, dict[int, set[str]]] = {}
-    exempt_count = 0
-    arch_modules = _load_architecture_modules(config.source_root, cfg)
-    for cpp_path in cpp_files:
-        raw_text = cpp_path.read_text(encoding="utf-8")
-        raw_lines, unit = raw_text.splitlines(), parse_cpp_source(raw_text)
-        findings.extend(analyse_cpp_clean_code(cpp_path, config.source_root, cfg, parsed_unit=unit, raw_lines=raw_lines))
-        if cfg["enforce_namespace_matches_directory"]:
-            findings.extend(analyse_cpp_namespaces_and_architecture(cpp_path, config.source_root, cfg, arch_modules, parsed_unit=unit))
-        misra_hits, exempt_map, count = analyse_cpp_misra_lexical(cpp_path, config.source_root, cfg, parsed_unit=unit, raw_lines=raw_lines)
-        findings.extend(misra_hits)
-        exemptions_by_file[cpp_path.relative_to(config.source_root).as_posix()] = exempt_map
-        exempt_count += count
-    cpp_s = time.perf_counter() - t_cpp
-    t_ast, ast_coverage = time.perf_counter(), {}
+    py_s, t_cpp = time.perf_counter() - t_py, time.perf_counter()
+    cpp_hits, exemptions_by_file, exempt_count = _run_cpp_lexical_batch(cpp_files, config.source_root, cfg, _load_architecture_modules(config.source_root, cfg))
+    findings.extend(cpp_hits)
+    cpp_s, t_ast, ast_coverage = time.perf_counter() - t_cpp, time.perf_counter(), {}
     if cfg["use_clang_ast"]:
         shared = {
-            "opts": _build_clang_ast_options(cfg),
-            "exemptions_by_file": exemptions_by_file,
-            "evaluator": _evaluate_clang_semantic_rules,
-            "stream_observer": _track_static_method_line,
-        "stream_filter": _STATIC_STREAM_FILTER,
-            "is_exempt": _is_rule_exempt,
+            "opts": _build_clang_ast_options(cfg), "exemptions_by_file": exemptions_by_file,
+            "evaluator": _evaluate_clang_semantic_rules, "stream_observer": _track_static_method_line,
+            "stream_filter": _STATIC_STREAM_FILTER, "is_exempt": _is_rule_exempt,
         }
         raw_ast, ast_coverage = run_clang_ast_analysis(cpp_files, config.source_root, build_dir, shared)
+        if bool(cfg.get("check_header_self_containment", False)):
+            extra_hdr = check_standalone_headers(cpp_files, config.source_root, build_dir, cfg)
+            ast_coverage["ast_errors"] = int(ast_coverage.get("ast_errors", 0)) + len(extra_hdr)
+            raw_ast = sorted({*raw_ast, *extra_hdr}, key=lambda item: (item[0], item[1], item[2], item[4]))
         findings.extend(StandardsFinding(*item) for item in raw_ast)
     ast_s, t_ext = time.perf_counter() - t_ast, time.perf_counter()
     findings.extend(_check_clean_allow_caps(cpp_files, config.source_root, cfg["max_clean_allow_per_rule"]))

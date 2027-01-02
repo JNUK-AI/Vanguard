@@ -287,6 +287,10 @@ class ManifestSchemaTests(unittest.TestCase):
             ('[coverage]\nmin_branch_pct = -0.5\n', "must lie in \\[0, 100\\]"),
             ('[code_standards]\npy_max_file_lines = -1\n', "must be >= 0"),
             ('[code_standards]\npy_max_function_lines = 0\n', "must be >= 1"),
+            ('[proofs]\nworkers = -1\n', "must be >= 0"),
+            ('[coverage]\nworkers = -1\n', "must be >= 0"),
+            ('[sanitisers]\nworkers = -1\n', "must be >= 0"),
+            ('[doxygen]\nworkers = -1\n', "must be >= 0"),
             ('[traceability]\ninline_req_regex = "[unclosed"\n', "valid regex"),
             ('[[testing.gates]]\nid = "u"\ncategory = "unit"\ndriver = "command"\ncmd = ["x"]\ntests_run_regex = "\\\\d+"\n', "capture group"),
             ('[[testing.gates]]\nid = "dup"\ncategory = "unit"\ndriver = "command"\ncmd = ["x"]\n[[testing.gates]]\nid = "dup"\ncategory = "smoke"\ndriver = "command"\ncmd = ["y"]\n', "Duplicate gate id"),
@@ -343,6 +347,16 @@ class ManifestSchemaTests(unittest.TestCase):
             '[[doxygen.ast_profiles]]\nname = "b"\ntu_dirs = ["shared/src"]\n'
         )
         self._assert_rejected(dup_tu, "Duplicate tu_dirs entry")
+
+    def test_accepts_non_negative_workers_across_sections(self) -> None:
+        validate_manifest_schema(
+            tomllib.loads(
+                "[proofs]\nworkers = 0\n"
+                "[coverage]\nworkers = 4\n"
+                "[sanitisers]\nworkers = 2\n"
+                "[doxygen]\nworkers = 4\n"
+            )
+        )
 
 
 if __name__ == "__main__":

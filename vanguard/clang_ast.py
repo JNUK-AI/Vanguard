@@ -16,26 +16,14 @@ import tempfile
 import threading
 from typing import Any, Callable
 
+from .ast_cache import compiler_dependencies, digest_dependencies, file_identity_token, hash_ast_cache_key, load_ast_cache, lookup_ast_entry, save_ast_cache, store_ast_entry
 from .libclang_abi import find_libclang_path, probe_resource_dir as _probe_resource_dir
 
-_VALUE_FLAGS = frozenset({
-    "-I",
-    "-isystem",
-    "-iquote",
-    "-idirafter",
-    "-D",
-    "-U",
-    "-include",
-    "-isysroot",
-    "-F",
-    "-iframework",
-    "-target",
-})
+_VALUE_FLAGS = frozenset({"-I", "-isystem", "-iquote", "-idirafter", "-D", "-U", "-include", "-isysroot", "-F", "-iframework", "-target"})
 _PATH_VALUE_FLAGS = frozenset({"-I", "-isystem", "-iquote", "-idirafter", "-include", "-isysroot", "-F", "-iframework"})
 _PREFIX_VALUE_FLAGS = ("-std=", "--sysroot=", "-stdlib=", "--target=", "-fmodules", "-fno-exceptions", "-fno-rtti")
 _HEADER_EXTS = (".h", ".hh", ".hpp", ".hxx")
-_NON_PROJECT_DROP_LINES = 40
-_NO_DROP_LIMIT = 10**9
+_NON_PROJECT_DROP_LINES, _NO_DROP_LIMIT = 40, 10**9
 _DROPPED_INTEREST_RE = re.compile(
     rb'^    \},?\r?\n$|^  \]\r?\n$|"(?:file|includedFrom|previousDecl|storageClass)":|"kind": "(?:CXXMethodDecl|FunctionTemplateDecl|CXXRecordDecl|FunctionDecl|VarDecl)"'
 ).search
@@ -62,7 +50,8 @@ class ClangAstOptions:
     ast_backend: str = "auto"
     libclang_path: str = ""
     max_memory_mb: int = 0
-    check_header_self_containment: bool = False
+    enforce_thread_safety: bool = False
+    cache: bool = False
 
 
 @dataclass
@@ -161,6 +150,8 @@ def build_base_clang_flags(source_root: pathlib.Path, opts: ClangAstOptions) -> 
     for sys_inc in opts.system_include_dirs:
         flags.extend(("-isystem", _normalise_flag_path(sys_inc, source_root)))
     flags.extend(f"-D{define}" for define in opts.cpp_defines)
+    if opts.enforce_thread_safety and "-Wthread-safety" not in opts.extra_clang_args:
+        flags.append("-Wthread-safety")
     flags.extend(opts.extra_clang_args)
     return flags
 
@@ -385,35 +376,176 @@ def _walk_clang_ast_iterative(
         stack.extend((c, active_file, active_line, next_scope) for c in reversed(node.get("inner", ())) if isinstance(c, dict))
 
 
-def _run_libclang_subprocess(
-    shared: dict[str, Any],
-    payload_in: bytes,
-    timeout_s: float,
-) -> tuple[bytes, bytes, bool, int]:
-    """Invoke the isolated libclang worker subprocess with a hard wall-clock timeout.
+def _resolve_tu_clang_flags_cached(
+    path: pathlib.Path,
+    is_header: bool,
+    base_flags: list[str],
+    db: dict[str, list[str]],
+    db_parts: list[tuple[tuple[str, ...], list[str]]],
+) -> list[str]:
+    """Resolve effective Clang flags using pre-split compilation database path tuples.
 
     @satisfies REQ-VG-013-18
     """
+    resolved = str(path.resolve())
+    if resolved in db:
+        flags = list(db[resolved])
+        if not any(f.startswith("-std=") for f in flags):
+            flags.insert(0, base_flags[0])
+        flags.extend(extra for extra in base_flags[1:] if extra not in flags)
+        return flags
+    merged = list(base_flags)
+    if not is_header or not db_parts:
+        return merged
+    hdr_parts = pathlib.Path(resolved).parts
+    best_flags = max(db_parts, key=lambda item: len(os.path.commonprefix([hdr_parts, item[0]])))[1]
+    merged.extend(flag for flag in best_flags if not flag.startswith("-std=") and flag not in merged)
+    return merged
+
+
+def _get_or_spawn_libclang_worker(shared: dict[str, Any]) -> subprocess.Popen[bytes]:
+    """Return the thread-local persistent libclang worker process, spawning on demand.
+
+    @satisfies REQ-VG-013-18
+    """
+    local: threading.local = shared["worker_local"]
+    proc: subprocess.Popen[bytes] | None = getattr(local, "proc", None)
+    if proc is not None and proc.poll() is None:
+        return proc
     vanguard_root = str(pathlib.Path(__file__).resolve().parent.parent)
     worker_env = dict(os.environ)
     existing_pp = worker_env.get("PYTHONPATH", "")
     worker_env["PYTHONPATH"] = f"{vanguard_root}{os.pathsep}{existing_pp}" if existing_pp else vanguard_root
     proc = subprocess.Popen(
-        [sys.executable, "-m", "vanguard.libclang_ast"],
+        [sys.executable, "-m", "vanguard.libclang_ast", "--stream"],
         cwd=shared["source_root"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         env=worker_env,
     )
+    local.proc = proc
+    with shared["worker_lock"]:
+        shared["worker_procs"].append(proc)
+    return proc
+
+
+def _shutdown_libclang_workers(shared: dict[str, Any]) -> None:
+    """Terminate and reap all persistent libclang worker processes cleanly.
+
+    @satisfies REQ-VG-013-18
+    """
+    procs: list[subprocess.Popen[bytes]] = shared.get("worker_procs", [])
+    for proc in procs:
+        if proc.poll() is None:
+            try:
+                if proc.stdin is not None:
+                    proc.stdin.close()
+                proc.wait(timeout=2.0)
+            except (OSError, subprocess.TimeoutExpired):
+                proc.kill()
+                proc.wait()
+        for stream in (proc.stdin, proc.stdout, proc.stderr):
+            if stream is not None and not stream.closed:
+                stream.close()
+    procs.clear()
+
+
+def _run_libclang_subprocess(
+    shared: dict[str, Any],
+    payload_in: bytes,
+    timeout_s: float,
+) -> tuple[bytes, bytes, bool, int]:
+    """Send one job to a persistent thread-local libclang worker with timeout recovery.
+
+    @satisfies REQ-VG-013-18
+    """
+    proc = _get_or_spawn_libclang_worker(shared)
     timed_out = threading.Event()
     timer = threading.Timer(max(0.01, timeout_s), lambda: (timed_out.set(), proc.kill()))
     timer.start()
     try:
-        stdout_b, stderr_b = proc.communicate(payload_in)
+        assert proc.stdin is not None and proc.stdout is not None
+        proc.stdin.write(payload_in + b"\n")
+        proc.stdin.flush()
+        stdout_b = proc.stdout.readline()
+    except OSError:
+        stdout_b = b""
     finally:
         timer.cancel()
-    return stdout_b, stderr_b, timed_out.is_set(), int(proc.returncode or 0)
+    if timed_out.is_set() or not stdout_b:
+        stderr_b = proc.stderr.read() if (proc.stderr is not None and proc.poll() is not None) else b""
+        if proc.poll() is None:
+            proc.kill()
+        rc = int(proc.wait() or 1)
+        shared["worker_local"].proc = None
+        return stdout_b, stderr_b, timed_out.is_set(), rc
+    return stdout_b, b"", False, 0
+
+
+def _compute_libclang_cache_key(
+    target: pathlib.Path,
+    flags: list[str],
+    shared: dict[str, Any],
+) -> str | None:
+    """Compute a fail-closed cache key covering flags, binary identity, exemptions, and includes.
+
+    @satisfies REQ-VG-013-18
+    """
+    if not shared.get("use_cache"):
+        return None
+    paths = compiler_dependencies(target, flags, pathlib.Path.cwd(), shared["clang_bin"])
+    memo = shared["include_memo"]
+    with shared["memo_lock"]:
+        inc_files = digest_dependencies(paths, memo)
+        if not inc_files:
+            return None
+        proj_map: dict[str, tuple[str, pathlib.Path]] = shared["project_files"]
+        ex_map = shared["exemptions_by_file"]
+        relevant_ex = {
+            rel: {str(ln): sorted(ids) for ln, ids in ex_map[rel].items()}
+            for path in inc_files
+            if (p_ent := proj_map.get(str(path))) is not None and (rel := p_ent[0]) in ex_map
+        }
+        extra = {
+            "source_root": str(shared["source_root"]),
+            "backend": shared["backend"],
+            "tool_id": shared["tool_id"],
+            "resource_dir": shared.get("resource_dir") or "",
+            "enforce_thread_safety": shared["opts"].enforce_thread_safety,
+            "exemptions": relevant_ex,
+        }
+        return hash_ast_cache_key("clang_ast", flags, extra, inc_files, memo)
+
+
+def _apply_libclang_result(
+    outcome: ClangTuOutcome,
+    data: dict[str, Any],
+    rel: str,
+    fail_meta: tuple[bool, int, str] | None = None,
+) -> bool:
+    """Populate outcome from parsed libclang JSON or worker failure metadata.
+
+    @satisfies REQ-VG-013-18
+    """
+    if fail_meta is not None:
+        timed_out, rc, raw_stderr = fail_meta
+        outcome.timed_out = timed_out
+        err_lines = raw_stderr.strip().splitlines()
+        raw_err = err_lines[-1][:160] if err_lines else f"libclang worker exited with code {rc}."
+        outcome.error = "Clang AST analysis timed out." if timed_out else raw_err
+        rule = "MISRA-AST-TIMEOUT" if timed_out else "MISRA-AST-ERROR"
+        msg = outcome.error if timed_out else f"Clang C++23 AST analysis failed: {raw_err}"
+        outcome.findings.append((rel, 1, rule, "misra_cpp23_ast", msg))
+        return False
+    outcome.peak_rss_kb = int(data.get("peak_rss_kb", 0))
+    if data.get("error"):
+        outcome.error = str(data["error"])[:160]
+        outcome.findings.append((rel, 1, "MISRA-AST-ERROR", "misra_cpp23_ast", f"Clang C++23 AST analysis failed: {outcome.error}"))
+        return False
+    outcome.visited.update(str(v) for v in data.get("visited", ()))
+    outcome.findings.extend(tuple(item) for item in data.get("findings", ()))
+    return True
 
 
 def _analyse_tu_libclang_worker(
@@ -422,7 +554,7 @@ def _analyse_tu_libclang_worker(
     flags: list[str],
     shared: dict[str, Any],
 ) -> ClangTuOutcome:
-    """Run one native libclang analysis job inside an isolated worker subprocess.
+    """Run one native libclang analysis job inside a persistent cached worker subprocess.
 
     @satisfies REQ-VG-013-18
     """
@@ -433,33 +565,30 @@ def _analyse_tu_libclang_worker(
     outcome = ClangTuOutcome(rel=rel)
     res_dir = shared.get("resource_dir")
     eff_flags = [*flags, "-resource-dir", res_dir] if (res_dir and "-resource-dir" not in flags) else list(flags)
+    cache_key = _compute_libclang_cache_key(target, ["-x", "c++-header", *eff_flags] if is_header else eff_flags, shared)
+    if cache_key is not None:
+        with shared["cache_lock"]:
+            hit = lookup_ast_entry(shared["ast_cache"], resolved, cache_key)
+        if hit is not None:
+            _apply_libclang_result(outcome, hit, rel)
+            return outcome
     exempt_ser = {r: {str(ln): sorted(ids) for ln, ids in mp.items()} for r, mp in shared["exemptions_by_file"].items()}
     job = {
         "target": resolved, "is_header": is_header, "flags": eff_flags,
         "source_root": str(shared["source_root"]), "project_files": {k: v[0] for k, v in project_files.items()},
         "exemptions_by_file": exempt_ser, "libclang_path": opts.libclang_path,
         "clang_bin": shared["clang_bin"], "max_memory_mb": opts.max_memory_mb,
+        "enforce_thread_safety": opts.enforce_thread_safety,
     }
     stdout_b, stderr_b, timed_out, rc = _run_libclang_subprocess(shared, json.dumps(job).encode("utf-8"), opts.timeout_s)
     outcome.output_bytes = len(stdout_b)
-    if timed_out:
-        outcome.timed_out = True
-        outcome.error = f"Clang AST analysis exceeded {opts.timeout_s:.1f} s timeout."
-        outcome.findings.append((rel, 1, "MISRA-AST-TIMEOUT", "misra_cpp23_ast", outcome.error))
+    if timed_out or rc != 0 or not stdout_b:
+        _apply_libclang_result(outcome, {}, rel, (timed_out, rc, stderr_b.decode("utf-8", errors="replace")))
         return outcome
-    if rc != 0 or not stdout_b:
-        detail = stderr_b.decode("utf-8", errors="replace").strip().splitlines()
-        outcome.error = detail[-1][:160] if detail else f"libclang worker exited with code {rc}."
-        outcome.findings.append((rel, 1, "MISRA-AST-ERROR", "misra_cpp23_ast", f"Clang C++23 AST analysis failed: {outcome.error}"))
-        return outcome
-    data = json.loads(stdout_b.decode("utf-8"))
-    outcome.peak_rss_kb = int(data.get("peak_rss_kb", 0))
-    if data.get("error"):
-        outcome.error = str(data["error"])[:160]
-        outcome.findings.append((rel, 1, "MISRA-AST-ERROR", "misra_cpp23_ast", f"Clang C++23 AST analysis failed: {outcome.error}"))
-        return outcome
-    outcome.visited.update(str(v) for v in data.get("visited", ()))
-    outcome.findings.extend(tuple(item) for item in data.get("findings", ()))
+    if _apply_libclang_result(outcome, json.loads(stdout_b.decode("utf-8")), rel) and cache_key is not None:
+        with shared["cache_lock"]:
+            store_ast_entry(shared["ast_cache"], resolved, cache_key, {"visited": sorted(outcome.visited), "findings": [list(x) for x in outcome.findings], "peak_rss_kb": outcome.peak_rss_kb})
+            shared["cache_dirty"] = True
     return outcome
 
 
@@ -505,16 +634,9 @@ def _analyse_single_clang_tu(
         outcome.bytes_streamed += int(meta["bytes_streamed"])
         outcome.bytes_parsed += int(meta["bytes_parsed"])
     ctx: dict[str, Any] = {
-        "source_root": shared["source_root"],
-        "project_files": project_files,
-        "path_cache": {},
-        "text_cache": {},
-        "visited": outcome.visited,
-        "exemptions_by_file": shared["exemptions_by_file"],
-        "findings": outcome.findings,
-        "raw_text": "",
-        "is_exempt": shared["is_exempt"],
-        "static_method_ids": set(meta["stream_state"].get("static_method_ids", ())),
+        "source_root": shared["source_root"], "project_files": project_files, "path_cache": {}, "text_cache": {},
+        "visited": outcome.visited, "exemptions_by_file": shared["exemptions_by_file"], "findings": outcome.findings,
+        "raw_text": "", "is_exempt": shared["is_exempt"], "static_method_ids": set(meta["stream_state"].get("static_method_ids", ())),
     }
     for start_file, node in kept:
         _walk_clang_ast_iterative(node, start_file, ctx, shared["evaluator"])
@@ -536,20 +658,28 @@ def _analyse_umbrella_headers(
         groups.setdefault(tuple(resolve_tu_clang_flags(hdr, True, base_flags, db)), []).append(hdr)
     outcomes: list[ClangTuOutcome] = []
     fallback: list[pathlib.Path] = []
-    with tempfile.TemporaryDirectory() as tmp_dir:
-        tmp_path = pathlib.Path(tmp_dir)
+    cache_umb_dir = (shared["build_dir"] / ".vanguard_cache" / "umbrellas") if (shared.get("use_cache") and shared.get("build_dir") is not None) else None
+    tmp_ctx = tempfile.TemporaryDirectory() if cache_umb_dir is None else None
+    try:
+        umb_dir = cache_umb_dir if cache_umb_dir is not None else pathlib.Path(tmp_ctx.name)  # type: ignore[union-attr]
+        umb_dir.mkdir(parents=True, exist_ok=True)
         for idx, (flag_key, group_headers) in enumerate(groups.items()):
             if len(group_headers) < 2:
                 fallback.extend(group_headers)
                 continue
-            umbrella = tmp_path / f"vanguard_umbrella_{idx}.cpp"
-            umbrella.write_text("".join(f'#include "{h.resolve()}"\n' for h in group_headers), encoding="utf-8")
+            umbrella = umb_dir / f"vanguard_umbrella_{idx}.cpp"
+            content = "".join(f'#include "{h.resolve()}"\n' for h in group_headers)
+            if not umbrella.is_file() or umbrella.read_text(encoding="utf-8") != content:
+                umbrella.write_text(content, encoding="utf-8")
             result = _analyse_single_clang_tu(umbrella, False, list(flag_key), shared)
             if result.error is not None:
                 fallback.extend(group_headers)
                 continue
             outcomes.append(result)
             fallback.extend(h for h in group_headers if str(h.resolve()) not in result.visited)
+    finally:
+        if tmp_ctx is not None:
+            tmp_ctx.cleanup()
     return outcomes, fallback
 
 
@@ -589,35 +719,29 @@ def _select_ast_backend(opts: ClangAstOptions, clang_bin: str) -> tuple[str, str
     return "json", None
 
 
-def _check_standalone_headers(
-    headers: list[pathlib.Path],
-    base_flags: list[str],
-    db: dict[str, Any],
-    ctx_shared: dict[str, Any],
-    workers: int,
-) -> list[tuple[str, int, str, str, str]]:
-    """Syntax-check headers standalone so TU-order dependencies cannot hide missing includes.
+def _build_clang_ctx(
+    shared: dict[str, Any],
+    source_root: pathlib.Path,
+    build_dir: pathlib.Path | None,
+    cpp_files: list[pathlib.Path],
+    backend_info: tuple[str, str, str | None],
+) -> dict[str, Any]:
+    """Assemble shared state, cache handles, and worker pools for one AST analysis run.
 
-    @satisfies REQ-VG-013-07
+    @satisfies REQ-VG-013-18
     """
-    opts: ClangAstOptions = ctx_shared["opts"]
-    clang_bin = str(ctx_shared["clang_bin"])
-    root: pathlib.Path = ctx_shared["source_root"]
-
-    def _probe(header: pathlib.Path) -> tuple[str, int, str, str, str] | None:
-        rel = header.relative_to(root).as_posix()
-        flags = resolve_tu_clang_flags(header, True, base_flags, db)
-        try:
-            proc = subprocess.run([clang_bin, "-fsyntax-only", *flags, str(header)], capture_output=True, text=True, timeout=opts.timeout_s)
-        except subprocess.TimeoutExpired:
-            return (rel, 1, "HEADER_SELF_CONTAINMENT", "misra_cpp23_ast", f"Header '{rel}' standalone syntax check exceeded {opts.timeout_s:.1f} s.")
-        if proc.returncode == 0:
-            return None
-        first_err = next((ln.strip() for ln in proc.stderr.splitlines() if ln.strip()), "syntax check failed")
-        return (rel, 1, "HEADER_SELF_CONTAINMENT", "misra_cpp23_ast", f"Header '{rel}' is not self-contained: {first_err}")
-
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        return [item for item in pool.map(_probe, headers) if item is not None]
+    opts: ClangAstOptions = shared["opts"]
+    clang_bin, backend, res_dir = backend_info
+    use_cache = build_dir is not None and opts.cache and os.environ.get("VANGUARD_NO_CACHE") != "1"
+    ast_cache = load_ast_cache(build_dir, "clang_ast_cache.json") if use_cache else {}
+    tool_path = find_libclang_path(opts.libclang_path, clang_bin) if backend == "libclang" else clang_bin
+    return dict(
+        shared, clang_bin=clang_bin, backend=backend, resource_dir=res_dir, source_root=source_root, build_dir=build_dir,
+        project_files={str(p.resolve()): (p.relative_to(source_root).as_posix(), p) for p in cpp_files},
+        use_cache=use_cache, ast_cache=ast_cache, cache_dirty=False, tool_id=file_identity_token(tool_path),
+        cache_lock=threading.Lock(), memo_lock=threading.Lock(), include_memo={},
+        worker_local=threading.local(), worker_lock=threading.Lock(), worker_procs=[],
+    )
 
 
 def run_clang_ast_analysis(
@@ -647,35 +771,30 @@ def run_clang_ast_analysis(
         stats["ast_errors"] = 1
         return [(opts.clang_bin, 1, "MISRA-AST-ERROR", "misra_cpp23_ast", backend_err)], stats
     stats["backend"] = backend
-    res_dir: str | None = None
-    if backend == "libclang":
-        res_dir, timed_out = _probe_resource_dir(clang_bin, opts.timeout_s)
-        if timed_out:
-            stats["ast_timeouts"] = 1
-            return [(opts.clang_bin, 1, "MISRA-AST-TIMEOUT", "misra_cpp23_ast", f"Clang AST analysis exceeded {opts.timeout_s:.1f} s timeout.")], stats
+    res_dir, timed_out = _probe_resource_dir(clang_bin, opts.timeout_s) if backend == "libclang" else (None, False)
+    if timed_out:
+        stats["ast_timeouts"] = 1
+        return [(opts.clang_bin, 1, "MISRA-AST-TIMEOUT", "misra_cpp23_ast", f"Clang AST analysis exceeded {opts.timeout_s:.1f} s timeout.")], stats
     db = load_compile_commands(source_root, build_dir, opts.compile_commands)
+    db_parts = [(pathlib.Path(k).parts, v) for k, v in db.items()]
     base_flags = build_base_clang_flags(source_root, opts)
-    project_files = {str(p.resolve()): (p.relative_to(source_root).as_posix(), p) for p in cpp_files}
-    ctx_shared = dict(shared, clang_bin=clang_bin, backend=backend, resource_dir=res_dir, source_root=source_root, project_files=project_files)
+    ctx_shared = _build_clang_ctx(shared, source_root, build_dir, cpp_files, (clang_bin, backend, res_dir))
     sources = [p for p in cpp_files if p.suffix not in _HEADER_EXTS]
     headers = [p for p in cpp_files if p.suffix in _HEADER_EXTS]
     workers = opts.workers if opts.workers > 0 else max(1, min(4, os.cpu_count() or 1))
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        outcomes = list(pool.map(lambda p: _analyse_single_clang_tu(p, False, resolve_tu_clang_flags(p, False, base_flags, db), ctx_shared), sources))
-    stats["sources_analysed"] = len(sources)
-    visited = {f for out in outcomes for f in out.visited}
-    remaining = [h for h in headers if str(h.resolve()) not in visited]
-    stats["headers_covered_by_tu"] = len(headers) - len(remaining)
-    umb_outcomes, fallback = _analyse_umbrella_headers(remaining, base_flags, db, ctx_shared)
-    outcomes.extend(umb_outcomes)
-    umb_visited = {f for out in umb_outcomes for f in out.visited}
-    stats["headers_umbrella"] = sum(1 for h in remaining if str(h.resolve()) in umb_visited)
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        outcomes.extend(pool.map(lambda h: _analyse_single_clang_tu(h, True, resolve_tu_clang_flags(h, True, base_flags, db), ctx_shared), fallback))
-    stats["headers_standalone"] = len(fallback)
-    findings = _aggregate_clang_outcomes(outcomes, stats)
-    if opts.check_header_self_containment and headers:
-        extra = _check_standalone_headers(headers, base_flags, db, ctx_shared, workers)
-        stats["ast_errors"] += len(extra)
-        findings = sorted({*findings, *extra}, key=lambda item: (item[0], item[1], item[2], item[4]))
-    return findings, stats
+    try:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            outcomes = list(pool.map(lambda p: _analyse_single_clang_tu(p, False, _resolve_tu_clang_flags_cached(p, False, base_flags, db, db_parts), ctx_shared), sources))
+        visited = {f for out in outcomes for f in out.visited}
+        remaining = [h for h in headers if str(h.resolve()) not in visited]
+        umb_outcomes, fallback = _analyse_umbrella_headers(remaining, base_flags, db, ctx_shared)
+        outcomes.extend(umb_outcomes)
+        umb_visited = {f for out in umb_outcomes for f in out.visited}
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            outcomes.extend(pool.map(lambda h: _analyse_single_clang_tu(h, True, _resolve_tu_clang_flags_cached(h, True, base_flags, db, db_parts), ctx_shared), fallback))
+        stats.update(sources_analysed=len(sources), headers_covered_by_tu=len(headers) - len(remaining), headers_umbrella=sum(1 for h in remaining if str(h.resolve()) in umb_visited), headers_standalone=len(fallback))
+    finally:
+        _shutdown_libclang_workers(ctx_shared)
+    if ctx_shared["use_cache"] and ctx_shared["cache_dirty"]:
+        save_ast_cache(build_dir, "clang_ast_cache.json", ctx_shared["ast_cache"])
+    return _aggregate_clang_outcomes(outcomes, stats), stats

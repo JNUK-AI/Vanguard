@@ -1,0 +1,5 @@
+{
+  "directive": "// @esbmc-extra-flags: --unwind 4 --overflow-check",
+  "bmc_overflow_check": false,
+  "waivers": []
+}

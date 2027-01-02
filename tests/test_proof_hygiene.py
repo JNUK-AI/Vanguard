@@ -623,6 +623,48 @@ class ProofHygieneAndVacuityTests(unittest.TestCase):
             )
             self.assertEqual(_audit_formal_enum_coverage(cfg, rows), [])
 
+    def test_require_bmc_overflow_checks_policy(self) -> None:
+        """Enforce --overflow-check or explicit waiver when require_bmc_overflow_checks is enabled."""
+        from vanguard.proof_hygiene import _audit_bmc_harnesses
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            bmc = root / "bmc"
+            bmc.mkdir()
+            harness = bmc / "probe_bmc.cpp"
+            harness.write_text(
+                "// @esbmc-extra-flags: --unwind 4\n"
+                "extern unsigned nondet_uint(void);\nint main() { return (int)nondet_uint(); }\n",
+                encoding="utf-8",
+            )
+            (root / "vanguard.toml").write_text('[proofs]\nbmc_dirs = ["bmc"]\n', encoding="utf-8")
+            self.assertEqual(_audit_bmc_harnesses(load_config(root), [harness], []), [])
+
+            (root / "vanguard.toml").write_text('[proofs]\nbmc_dirs = ["bmc"]\nrequire_bmc_overflow_checks = true\n', encoding="utf-8")
+            errs = _audit_bmc_harnesses(load_config(root), [harness], [])
+            self.assertEqual(len(errs), 1)
+            self.assertIn("--overflow-check", errs[0])
+
+            (root / "vanguard.toml").write_text(
+                '[proofs]\nbmc_dirs = ["bmc"]\nrequire_bmc_overflow_checks = true\nbmc_overflow_check = true\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(_audit_bmc_harnesses(load_config(root), [harness], []), [])
+
+            (root / "vanguard.toml").write_text(
+                '[proofs]\nbmc_dirs = ["bmc"]\nrequire_bmc_overflow_checks = true\nbmc_overflow_waivers = ["bmc/probe_bmc.cpp"]\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(_audit_bmc_harnesses(load_config(root), [harness], []), [])
+
+            harness.write_text(
+                "// @esbmc-extra-flags: --unwind 4 --overflow-check\n"
+                "extern unsigned nondet_uint(void);\nint main() { return (int)nondet_uint(); }\n",
+                encoding="utf-8",
+            )
+            (root / "vanguard.toml").write_text('[proofs]\nbmc_dirs = ["bmc"]\nrequire_bmc_overflow_checks = true\n', encoding="utf-8")
+            self.assertEqual(_audit_bmc_harnesses(load_config(root), [harness], []), [])
+
 
 if __name__ == "__main__":
     unittest.main()

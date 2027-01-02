@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ProcessPoolExecutor
+import os
 import pathlib
 import re
 import sys
@@ -44,15 +46,12 @@ from .ste100_uk_si import (
     check_metric_si_units,
 )
 
-def _is_markdown_break_line(stripped: str) -> bool:
-    """Return True when a stripped Markdown line terminates a prose paragraph.
-
-    @satisfies REQ-VG-008-03
-    """
-    if not stripped:
-        return True
-    prefixes = ("#", "|", "![", "<!--", "**Date:**", "**Status:**", "**Target:**")
-    return stripped.startswith(prefixes)
+_FENCE_RE = re.compile(r"^(`{3,}|~{3,})")
+_BULLET_RE = re.compile(r"^[-*]\s+")
+_NUMBERED_RE = re.compile(r"^\d+\.\s+")
+_SATISFIES_LINE_RE = re.compile(r"^@satisfies\b")
+_DOXY_BRIEF_RE = re.compile(r"^@(?:brief|return)\s*")
+_DOXY_PARAM_RE = re.compile(r"^@(?:param|tparam)\s+\S+\s*")
 
 
 def _flush_markdown_paragraph(
@@ -82,7 +81,7 @@ def _update_fence_state(stripped: str, fence_state: str) -> tuple[bool, str]:
 
     @satisfies REQ-VG-008-03
     """
-    fence_match = re.match(r"^(`{3,}|~{3,})", stripped)
+    fence_match = _FENCE_RE.match(stripped)
     if not fence_match:
         return bool(fence_state), fence_state
     marker = fence_match.group(1)
@@ -110,23 +109,18 @@ def _check_markdown_file(
     paragraph_lines: list[tuple[int, str, bool]] = []
     defined: set[str] = set()
     sentences_checked = 0
-    for idx, line in enumerate(lines, start=1):
-        if idx <= start_idx:
-            continue
+    for idx, line in enumerate(lines[start_idx:], start=start_idx + 1):
         stripped = line.strip()
-        prev_fence = fence_state
-        handled, fence_state = _update_fence_state(stripped, fence_state)
+        prev_fence, (handled, fence_state) = fence_state, _update_fence_state(stripped, fence_state)
         if handled:
-            if not prev_fence and fence_state:
-                sentences_checked += _flush_markdown_paragraph(rel, paragraph_lines, violations)
+            sentences_checked += _flush_markdown_paragraph(rel, paragraph_lines, violations) if (not prev_fence and fence_state) else 0
             continue
         if not stripped.startswith(("![", "<!--")):
             _check_line_acronyms((rel, idx), stripped, options, defined, violations)
-        if _is_markdown_break_line(stripped):
+        if not stripped or stripped.startswith(("#", "|", "![", "<!--", "**Date:**", "**Status:**", "**Target:**")):
             sentences_checked += _flush_markdown_paragraph(rel, paragraph_lines, violations)
             continue
-        is_bullet, is_numbered = bool(re.match(r"^[-*]\s+", stripped)), bool(re.match(r"^\d+\.\s+", stripped))
-        if is_bullet or is_numbered:
+        if (is_numbered := bool(_NUMBERED_RE.match(stripped))) or _BULLET_RE.match(stripped):
             sentences_checked += _flush_markdown_paragraph(rel, paragraph_lines, violations)
             paragraph_lines.append((idx, stripped, is_numbered))
             sentences_checked += _flush_markdown_paragraph(rel, paragraph_lines, violations)
@@ -158,10 +152,10 @@ def _check_cpp_file(
         if not stripped.startswith("///"):
             continue
         text = stripped[3:].strip()
-        if re.match(r"^@satisfies\b", text):
+        if _SATISFIES_LINE_RE.match(text):
             continue
-        text = re.sub(r"^@(?:brief|return)\s*", "", text)
-        text = re.sub(r"^@(?:param|tparam)\s+\S+\s*", "", text)
+        text = _DOXY_BRIEF_RE.sub("", text)
+        text = _DOXY_PARAM_RE.sub("", text)
         if not text:
             continue
         _check_line_acronyms((rel, idx), text, options, defined, violations)
@@ -192,6 +186,17 @@ def _build_style_options(config: VanguardConfig) -> _StyleOptions:
     )
 
 
+def _scan_cpp_chunk(args: tuple[list[pathlib.Path], _StyleOptions]) -> tuple[int, list[str]]:
+    """Scan a batch of C++ files for triple-slash STE-100, UK English, and SI compliance.
+
+    @satisfies REQ-VG-008-03
+    """
+    paths, options = args
+    chunk_violations: list[str] = []
+    sentences = sum(_check_cpp_file(cpp, options, chunk_violations) for cpp in paths)
+    return sentences, chunk_violations
+
+
 def _scan_markdown_and_cpp_targets(
     ste_cfg: dict[str, Any],
     options: _StyleOptions,
@@ -201,29 +206,29 @@ def _scan_markdown_and_cpp_targets(
 
     @satisfies REQ-VG-008-03
     """
-    files_checked = 0
-    sentences_checked = 0
-    for doc_rel in ste_cfg.get("markdown_files", []):
-        doc_path = options.root / doc_rel
-        if doc_path.exists():
-            files_checked += 1
-            sentences_checked += _check_markdown_file(doc_path, options, violations)
+    md_paths = [options.root / d for d in ste_cfg.get("markdown_files", []) if (options.root / d).exists()]
     for dir_rel in ste_cfg.get("markdown_dirs", []):
         base = options.root / dir_rel
-        if base.exists():
-            for md in sorted(base.rglob("*.[mM][dD]")):
-                files_checked += 1
-                sentences_checked += _check_markdown_file(md, options, violations)
-    for entry in ste_cfg.get("comment_targets", []):
-        base = options.root / entry["dir"]
-        if not base.exists():
-            continue
-        for ext in entry.get("extensions", [".hpp", ".cpp"]):
-            glob_pat = f"*{ext}" if ext.startswith(".") else ext
-            for cpp in sorted(base.rglob(glob_pat)):
-                files_checked += 1
-                sentences_checked += _check_cpp_file(cpp, options, violations)
-    return files_checked, sentences_checked
+        md_paths.extend(sorted(base.rglob("*.[mM][dD]")) if base.exists() else ())
+    sentences_checked = sum(_check_markdown_file(md, options, violations) for md in md_paths)
+    cpp_files = [
+        cpp
+        for entry in ste_cfg.get("comment_targets", [])
+        if (options.root / entry["dir"]).exists()
+        for ext in entry.get("extensions", [".hpp", ".cpp"])
+        for cpp in sorted((options.root / entry["dir"]).rglob(f"*{ext}" if ext.startswith(".") else ext))
+    ]
+    workers = min(8, os.cpu_count() or 1)
+    if len(cpp_files) >= 64 and workers > 1:
+        try:
+            with ProcessPoolExecutor(max_workers=workers) as pool:
+                for sent, chunk_v in pool.map(_scan_cpp_chunk, [(cpp_files[i::workers], options) for i in range(workers)]):
+                    sentences_checked += sent
+                    violations.extend(chunk_v)
+            return len(md_paths) + len(cpp_files), sentences_checked
+        except (OSError, PermissionError):
+            return len(md_paths) + len(cpp_files), sentences_checked + sum(_check_cpp_file(c, options, violations) for c in cpp_files)
+    return len(md_paths) + len(cpp_files), sentences_checked + sum(_check_cpp_file(c, options, violations) for c in cpp_files)
 
 
 def _scan_single_style_file(

@@ -1,0 +1,4 @@
+{
+  "includes": ["demo/used.hpp"],
+  "body": "int main() { return used_fn(); }"
+}
